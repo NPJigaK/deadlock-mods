@@ -23,6 +23,8 @@ Play Freedoom Phase 1 on the projector screen in Deadlock's Hideout. The mod run
 
 Pausing displays the controls on the projector screen and stops the audio. When you resume, gameplay continues where you left off and the music restarts from the beginning of the track. Quitting Deadlock resets your progress.
 
+![The in-game controls screen showing the key bindings and the F8 resume prompt](distribution/screenshots/04-controls.png)
+
 ## Compatibility and performance
 
 Tested with Deadlock builds 6864 and 6865 and DMM 2.3.0. On 6865, the distribution ZIP was installed into a fresh DMM profile and tested by launching the modded client, walking to the screening room, starting E1M1, and fighting the first enemy. Firing reduced the ammo count from 50 to 49. The projector renders gameplay at 160 × 100.
