@@ -1,0 +1,204 @@
+:root {
+  color-scheme: dark;
+  --bg: #07080b;
+  --panel: #0f1117;
+  --line: #252a37;
+  --muted: #7d879b;
+  --text: #edf2ff;
+  --accent: #e23f3f;
+  --accent-2: #ffb347;
+  --good: #62e6a4;
+}
+
+* { box-sizing: border-box; }
+
+html, body { min-height: 100%; }
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(circle at 50% -10%, #26202a 0, transparent 44rem),
+    var(--bg);
+  color: var(--text);
+  font: 14px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+button, input { font: inherit; }
+
+.projector {
+  width: min(920px, 100%);
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: clamp(14px, 3vw, 32px);
+  display: grid;
+  align-content: center;
+  gap: 14px;
+}
+
+.topbar, .mode-row, .telemetry, .doom-input-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.topbar { justify-content: space-between; }
+
+.eyebrow {
+  margin: 0 0 4px;
+  color: var(--accent-2);
+  font-size: 10px;
+  letter-spacing: .14em;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(22px, 5vw, 42px);
+  letter-spacing: .08em;
+  line-height: 1;
+}
+
+.title-state {
+  display: flex;
+  align-items: center;
+  color: var(--good);
+  font-size: 11px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.led {
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--good);
+  box-shadow: 0 0 12px var(--good);
+}
+
+.screen-shell {
+  position: relative;
+  width: 100%;
+  max-width: 800px;
+  aspect-ratio: 16 / 10;
+  margin: 0 auto;
+  overflow: hidden;
+  border: 1px solid #3c2d2d;
+  border-radius: 8px;
+  background: #000;
+  box-shadow: 0 24px 80px #0009, inset 0 0 0 5px #09090d;
+}
+
+#canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  outline: none;
+}
+
+#canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--accent-2); }
+
+.boot-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: 7px;
+  pointer-events: none;
+  background: #0008;
+  text-align: center;
+  transition: opacity .2s ease;
+}
+
+.boot-overlay.hidden { opacity: 0; }
+.boot-overlay strong { color: #ff5656; letter-spacing: .2em; }
+.boot-overlay span { color: #d0d5df; font-size: 11px; }
+
+.controls, .telemetry {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #0d1017e8;
+}
+
+.mode-row { flex-wrap: wrap; }
+
+.mode-button {
+  min-width: 82px;
+  padding: 8px 12px;
+  border: 1px solid #4b2429;
+  border-radius: 5px;
+  background: #291418;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.mode-button:hover, .mode-button:focus-visible { border-color: var(--accent-2); }
+.mode-button.active { background: var(--accent); color: #fff; }
+.mode-button.secondary { margin-left: auto; background: #151a24; border-color: var(--line); }
+
+.doom-input-row {
+  margin-top: 11px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.doom-input-row input { max-width: 100%; }
+.file-name { color: #aeb8ca; }
+.input-status, .notice { margin: 10px 0 0; color: var(--muted); font-size: 11px; }
+
+.telemetry {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.telemetry div { min-width: 0; }
+.telemetry span { display: block; color: var(--muted); font-size: 10px; text-transform: uppercase; }
+.telemetry code { display: block; margin-top: 2px; overflow: hidden; color: var(--good); text-overflow: ellipsis; white-space: nowrap; }
+
+code { color: var(--accent-2); }
+
+@media (max-width: 620px) {
+  .projector { align-content: start; padding-top: 18px; }
+  .topbar { align-items: start; flex-direction: column; }
+  .title-state { text-align: left; }
+  .mode-button.secondary { margin-left: 0; }
+  .telemetry { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Compact surface for a Source 2 in-world panel. Keep the canvas and its
+   boot/status overlay, but remove diagnostics that would be unreadable on a
+   320×200-ish projected surface. document.title remains the status channel. */
+body.screen-view {
+  overflow: hidden;
+  background: #000;
+}
+
+body.screen-view .projector {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  min-height: 100vh;
+  padding: 0;
+}
+
+body.screen-view .topbar,
+body.screen-view .controls,
+body.screen-view .telemetry,
+body.screen-view .notice {
+  display: none;
+}
+
+body.screen-view .screen-shell {
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+

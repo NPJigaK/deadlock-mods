@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <title>Doom Projector · probe</title>
+    <script>document.title = "DOOM_PROJECTOR|READY";</script>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="projector" aria-label="Deadlock Doom projector">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">DEADLOCK // SOURCE 2 HTML PANEL</p>
+          <h1>DOOM PROJECTOR</h1>
+        </div>
+        <div class="title-state" aria-live="polite">
+          <span class="led" aria-hidden="true"></span>
+          <span id="title-status">PROBE · BOOTING</span>
+        </div>
+      </header>
+
+      <section class="screen-shell" aria-label="Projected image">
+        <canvas id="canvas" data-projector-canvas="projected-screen" width="320" height="200" tabindex="0">
+          Canvas is required for the projector.
+        </canvas>
+        <div id="boot-overlay" class="boot-overlay" aria-live="polite">
+          <strong id="boot-title">PROBE</strong>
+          <span id="boot-message">Starting animated projection…</span>
+        </div>
+      </section>
+
+      <section class="controls" aria-label="Projector controls">
+        <div class="mode-row" role="group" aria-label="Mode">
+          <button id="probe-mode" class="mode-button" type="button" data-mode="probe">Probe</button>
+          <button id="doom-mode" class="mode-button" type="button" data-mode="doom">Doom</button>
+          <button id="reset-button" class="mode-button secondary" type="button">Reset</button>
+        </div>
+        <div class="doom-input-row" id="doom-input-row" hidden>
+          <label for="wad-input">Optional IWAD</label>
+          <input id="wad-input" type="file" accept=".wad" />
+          <span id="wad-name" class="file-name">Bundled Freedoom Phase 1 is the default.</span>
+        </div>
+        <p id="input-status" class="input-status" aria-live="polite">
+          Probe accepts keydown/keyup. Hold any arrow, WASD, Space, or Ctrl key.
+        </p>
+      </section>
+
+      <section class="telemetry" aria-label="Projection telemetry">
+        <div><span>mode</span><code id="mode-value">probe</code></div>
+        <div><span>frame</span><code id="frame-value">0</code></div>
+        <div><span>keys</span><code id="keys-value">-</code></div>
+        <div><span>title</span><code id="title-value">probe: booting</code></div>
+      </section>
+
+      <p class="notice">
+        The default is a self-contained visual probe. Doom mode uses the pinned open Chocolate Doom + Freedoom assets in
+        <code>assets/doom/</code>; a user-selected WAD stays in browser memory only.
+      </p>
+    </main>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

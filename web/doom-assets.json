@@ -1,0 +1,39 @@
+{
+  "upstream": {
+    "repository": "https://github.com/danborden1/doom-web",
+    "commit": "e0ba81004e27e7d66141925dfebb091a558e2fe8",
+    "sourceRevision": "Saketh-Chandra/doom-wasm-pwa@a77edfd8bbc7",
+    "engineLicense": "GPL-2.0",
+    "freedoomLicense": "BSD-3-Clause"
+  },
+  "files": {
+    "websockets-doom.js": {
+      "bytes": 266499,
+      "sha256": "F8670D5E86CC7A96426B56DA7A164B46473879F2338F2FE24C192CB1628A30B1"
+    },
+    "websockets-doom.wasm": {
+      "bytes": 7318145,
+      "sha256": "4A55E4381D374B9BF347116E8C6F52547BB990FD7FC28A5E21AF354830F80F78"
+    },
+    "freedoom1.wad": {
+      "bytes": 28795076,
+      "sha256": "7323BCC168C5A45FF10749B339960E98314740A734C30D4B9F3337001F9E703D"
+    },
+    "default.cfg": {
+      "bytes": 1593,
+      "sha256": "EACD68E8E254BD250BC559C1535AB88DF437340D0460CAE6085F5F29B49FB6E2"
+    },
+    "COPYING": {
+      "bytes": 17984,
+      "sha256": "EDAEF632CBB643E4E7A221717A6C441A4C1A7C918E6E4D56DEBC3D8739B233F6"
+    },
+    "FREEDOOM-COPYING.txt": {
+      "bytes": 1644,
+      "sha256": "7C62F2C520769C798774F416637EEC4921E5F0AAFDAC1245AE7C8A8CF65FE102"
+    },
+    "FREEDOOM-CREDITS.txt": {
+      "bytes": 15872,
+      "sha256": "72364333D295C598D75EF9553D3B3661AD0B60E27271C87B7637C74B2F46918A"
+    }
+  }
+}
