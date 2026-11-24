@@ -56,7 +56,7 @@ function run(maxStops, expectedSegment, initialLoadMs = 0) {
   const activate = new Panel("DeadlockDoomProjectorActivate", owner);
   const title = new Panel("DeadlockDoomTitle", activate);
   const pauseGuide = new Panel("DeadlockDoomPauseGuide", activate);
-  new Panel("DeadlockDoomProjectorClose", owner);
+  const close = new Panel("DeadlockDoomProjectorClose", owner);
   const timers = [];
   const input = [];
   const drawRequests = [];
@@ -130,6 +130,7 @@ function run(maxStops, expectedSegment, initialLoadMs = 0) {
   assert.equal(created, 1);
   assert.equal(api.status().active, true);
   assert.equal(screen.visible, true);
+  assert.equal(close.visible, false);
   assert.equal(activate.visible, false);
   assert.equal(keyEntry.visible, true);
   assert.equal(keyEntry.BHasKeyFocus(), true);
@@ -200,6 +201,7 @@ function run(maxStops, expectedSegment, initialLoadMs = 0) {
   binds.find(bind => bind.key === "key_f8" && bind.scope === context).callback();
   assert.equal(created, 1);
   assert.equal(screen.visible, true);
+  assert.equal(close.visible, false);
   assert.equal(keyEntry.BHasKeyFocus(), true);
   assert.equal(api.status().frames, 3);
   assert.equal(activate.visible, false);
@@ -209,6 +211,24 @@ function run(maxStops, expectedSegment, initialLoadMs = 0) {
   binds.find(bind => bind.key === "key_f8" && bind.scope === keyEntry).callback();
   assert.equal(api.status().active, false);
   assert.equal(playing.size, 0);
+
+  activate.events.onactivate();
+  assert.equal(api.status().active, true);
+  assert.equal(close.visible, true);
+  close.events.onactivate();
+  assert.equal(api.status().active, false);
+  assert.equal(close.visible, false);
+
+  activate.events.onactivate();
+  assert.equal(close.visible, true);
+  now += 200;
+  binds.find(bind => bind.key === "key_f8" && bind.scope === keyEntry).callback();
+  assert.equal(api.status().active, false);
+  assert.equal(close.visible, false);
+  now += 200;
+  binds.find(bind => bind.key === "key_f8" && bind.scope === context).callback();
+  assert.equal(api.status().active, true);
+  assert.equal(close.visible, false);
 }
 
 run(32, 16, 450);

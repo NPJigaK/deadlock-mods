@@ -23,7 +23,7 @@ Play Freedoom Phase 1 on the projector screen in Deadlock's Hideout. The Deadloc
 | **P** | Use doors and switches |
 | **F8** | Start, pause, or resume |
 
-Press **F8** during play to pause and see the controls on the projector. Press it again to resume. Quitting Deadlock resets your progress.
+Press **F8** during play to pause and see the controls on the projector. Press it again to resume. Starting or resuming with **F8** hides the on-screen **×**. If you start by clicking the projector, you can click **×** to pause. Quitting Deadlock resets your progress.
 
 <details>
 <summary>View the in-game controls screen</summary>

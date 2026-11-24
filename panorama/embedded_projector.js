@@ -16,6 +16,7 @@
   var owner, poster, title, pauseGuide, close, canvas, renderer, engine, inputBridge;
   var capabilities;
   var active = false;
+  var showCloseButton = false;
   var generation = 0;
   var keybindsReady = false;
   var retries = 0;
@@ -371,7 +372,7 @@
       accrued = 0;
       visible(poster, false);
       visible(canvas, true);
-      visible(close, true);
+      visible(close, showCloseButton);
       signalHudInput(true);
       log("playing");
       $.Schedule(1 / 35, function () { draw(epoch); });
@@ -395,9 +396,10 @@
     log("closed", {reason: reason});
   }
 
-  function start() {
+  function start(fromKeyboard) {
     if (active || !ownerVisible()) return false;
     active = true;
+    showCloseButton = !fromKeyboard;
     generation += 1;
     var epoch = generation;
     try {
@@ -434,7 +436,7 @@
     if (now - (lastKey.f8 || 0) < 200) return false;
     lastKey.f8 = now;
     try {
-      if (!active) return start();
+      if (!active) return start(true);
       stop("shortcut");
       return true;
     } finally {
@@ -509,7 +511,7 @@
     visible(pauseGuide, false);
     createHudBridge();
     registerKey("f8", toggle, [context, ""]);
-    poster.SetPanelEvent("onactivate", start);
+    poster.SetPanelEvent("onactivate", function () { return start(false); });
     close.SetPanelEvent("onactivate", function () { stop("button"); });
     $.RegisterForUnhandledEvent("CitadelActiveHideoutConnectionChanged", function () { stop("hideout_connection_changed"); });
     capabilities = probeCapabilities(config.embeddedProbe === true);
