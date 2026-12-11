@@ -11,9 +11,9 @@ These files adapt the generic parts of the Deadlock Build Translator build tools
 
 ## Build the DMM package
 
-The build takes a local Deadlock installation, Python 3.11+, Git, Node.js, and FFmpeg with the `libmp3lame` encoder. Build the embedded engine in Linux x86-64 or WSL using the same checkout for the packaging step. The engine build guide covers the pinned Freedoom download, DoomGeneric checkout, and toolchain. [Engine build instructions](../embedded/README.md)
+The build takes a local Deadlock installation, Python 3.11+, Git, Node.js, and FFmpeg with the `libmp3lame` encoder. Build the embedded engine in Linux x86-64 or WSL using the same checkout for the packaging step. Run the engine guide's checkout commands from `modules/doom-projector`. The guide covers the pinned Freedoom download, DoomGeneric checkout, and toolchain. [Engine build instructions](../embedded/README.md)
 
-After the engine build creates `embedded/out/manifest.json`, render the music and build the ZIP from the repository root in PowerShell. Set `$deadlockInstall` to the path shown by Steam's **Browse local files** action, and use a fresh output directory at `--output-dir`. The build uses Python 3.14 or newer if the client resources use Zstandard compression.
+After the engine build creates `embedded/out/manifest.json`, render the music and build the ZIP from `modules/doom-projector` in PowerShell. Set `$deadlockInstall` to the path shown by Steam's **Browse local files** action, and use a fresh output directory at `--output-dir`. The build uses Python 3.14 or newer if the client resources use Zstandard compression.
 
 ```powershell
 $deadlockInstall = 'C:/Program Files (x86)/Steam/steamapps/common/Deadlock'

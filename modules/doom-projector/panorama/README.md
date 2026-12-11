@@ -80,7 +80,7 @@ The public API is `$.DeadlockDoomProjector.activate(cause)`, `.close(reason)`,
 `.state()`, and `.diagnostics()`. A test-only `activateEvent` or `closeEvent`
 may be supplied, but production layouts should leave both empty.
 
-Run the mock tests from the repository root.
+Run the mock tests from `modules/doom-projector`.
 
 ```powershell
 node panorama/projector.mock.test.js

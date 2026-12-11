@@ -4,7 +4,7 @@ The Hideout rank board uses `info_offscreen_panorama_texture` to supply a 1024 Ã
 
 The build takes the installed rank-board model and layout and adds one quad at the screening room's projector screen. The quad has its own unlit material so that room lighting leaves the projection visible. The original vertex and index buffers remain byte-identical. The quad uses rank-board local coordinates, and the model and mesh bounds extend to include it. The package uses the stock Hideout map.
 
-Build a four-color test surface from the repository root in PowerShell. Set `$deadlockInstall` to the Deadlock installation path.
+Build a four-color test surface from `modules/doom-projector` in PowerShell. Set `$deadlockInstall` to the Deadlock installation path.
 
 ```powershell
 $deadlockInstall = 'C:/Program Files (x86)/Steam/steamapps/common/Deadlock'
