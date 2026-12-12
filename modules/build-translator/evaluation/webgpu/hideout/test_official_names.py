@@ -1,14 +1,39 @@
 # SPDX-License-Identifier: MPL-2.0
 import json
 from pathlib import Path
+import runpy
+import sys
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import official_names as names
 
 
 class NameTests(unittest.TestCase):
+    def test_four_name_package_requires_a_matching_stage(self):
+        with patch.object(sys, "path", sys.path.copy()):
+            endpoint = runpy.run_path(str(Path(__file__).with_name("pack-menu.py")))["endpoint"]
+        parser = Mock()
+        parser.error.side_effect = ValueError
+        config = dict(prompt="hy", nameHints=True, request={"test": True}, lock="a" * 64)
+        with TemporaryDirectory() as folder:
+            site = Path(folder)
+            address = site / "url.txt"
+            address.write_text("https://example.invalid/", encoding="utf-8")
+            for limit in (None, 3, 4):
+                if limit is not None:
+                    config["maxNameHints"] = limit
+                (site / "settings.js").write_text("export const settings = " + json.dumps(config) + ";",
+                                                  encoding="utf-8")
+                expected = (address.read_text(encoding="utf-8"), config["lock"])
+                self.assertEqual(endpoint(parser, site, address), expected)
+                if limit == 4:
+                    self.assertEqual(endpoint(parser, site, address, names=True), expected)
+                else:
+                    with self.assertRaises(ValueError):
+                        endpoint(parser, site, address, names=True)
+
     def test_scoped_ids_and_missing_flags(self):
         item = ('\t\tm_eAbilityType = "EAbilityType_Item"\n\t\tm_iItemTier = "EModTier_1"\n'
                 '\t\tm_eItemSlotType = "EItemSlotType_Tech"\n')

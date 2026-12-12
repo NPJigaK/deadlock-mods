@@ -5,6 +5,7 @@ import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {dirname,join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {ggufRequest, guidance} from '../translate.js';
+import {maxNameHints} from './translations.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const [out, packages, llamaLicense, mode = 'official', id = 'hy-q8'] = process.argv.slice(2);
@@ -52,6 +53,7 @@ if (id === 'plamo-8' || id === 'hy-q8-menu') {
     if (id === 'hy-q8-menu') {
         settings.prompt = model.prompt;
         settings.nameHints = true;
+        settings.maxNameHints = maxNameHints;
     }
     settings.terms = JSON.parse(read('../trial-terms.json')).map(({source,target}) => ({source,target}));
     settings.edition = 'download';

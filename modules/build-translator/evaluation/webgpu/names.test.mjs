@@ -73,9 +73,34 @@ test('unmatched, unavailable or over-budget names preserve the exact plain route
     const long=text+'a'.repeat(886);
     assert.ok(encodeURIComponent(long).length<=1000);
     assert.deepEqual(note(long),{text:long,names:[]});
-    const four={a:'Red One',b:'Red Two',c:'Red Three',d:'Red Four'};
-    const data=decodeNote(nameFragment('Red One, Red Two, Red Three, Red Four',four,()=> '赤'),true);
-    assert.equal(data.names.length,3);
+});
+
+test('four exact labels reach the request, including a previously omitted ability',async()=>{
+    const index={a:'Orange Lantern',b:'Yellow Ribbon',c:'Forest Stone',d:'Winter Storm',e:'Gold Leaf'};
+    const source="Use Winter Storm with Yellow Ribbon and Orange Lantern. Don't buy Forest Stone or Gold Leaf.";
+    const resolve=key=>({'#a':'橙の灯','#b':'黄の紐','#c':'森の石','#d':'冬の嵐','#e':'金の葉'})[key];
+    const four=decodeNote(nameFragment(source,index,resolve),true);
+    const three=decodeNote(nameFragment(source,{a:index.a,b:index.b,c:index.c},resolve),true);
+    assert.deepEqual(four.names,[...three.names,['Winter Storm','冬の嵐']]);
+    assert.equal(four.names.length,4);
+    assert.equal(four.text,source);
+    const req=requestFor(settings,source,four.names);
+    assert.ok(req.messages[0].content.endsWith(source));
+    assert.match(req.messages[0].content,/Winter Storm translates to 冬の嵐/);
+    assert.notEqual(await noteKey(settings,req),await noteKey(settings,requestFor(settings,source,three.names)));
+    const tooMany=[...four.names,['Gold Leaf','金の葉']];
+    assert.throws(()=>decodeNote('n/'+encodeURIComponent(JSON.stringify([source,tooMany])),true));
+});
+
+test('a fourth label over budget preserves the exact three-name fragment and the entire source',()=>{
+    const three={a:'Blue Hat',b:'Blue Gem',c:'Blue Pen'};
+    const four={...three,d:'Red Hat'};
+    const source='Blue Hat, Blue Gem, Blue Pen, Red Hat. '+'a'.repeat(730);
+    const resolve=key=>key==='#d' ? '帽'.repeat(24) : '青';
+    const prior=nameFragment(source,three,resolve);
+    assert.equal(decodeNote(prior,true).names.length,3);
+    assert.equal(nameFragment(source,four,resolve),prior);
+    assert.equal(decodeNote(prior,true).text,source);
 });
 
 test('a missing or unsafe long label does not activate an inner name or lose the rest of the note',()=>{

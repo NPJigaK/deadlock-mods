@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
+export const maxNameHints = 4;
+
 // Only accept the bounded name envelope on stages that advertise it. Old
 // tooltips still send a single URI-encoded note.
 export function decodeNote(fragment, allowNames) {
@@ -7,7 +9,7 @@ export function decodeNote(fragment, allowNames) {
     const body = JSON.parse(decodeURIComponent(fragment.slice(2)));
     if (!Array.isArray(body) || body.length !== 2) throw Error('Input');
     const [text,names] = body;
-    if (typeof text !== 'string' || !Array.isArray(names) || !names.length || names.length > 3)
+    if (typeof text !== 'string' || !Array.isArray(names) || !names.length || names.length > maxNameHints)
         throw Error('Input');
     for (const pair of names) {
         if (!Array.isArray(pair) || pair.length !== 2) throw Error('Input');
@@ -19,6 +21,21 @@ export function decodeNote(fragment, allowNames) {
     // Panorama cannot reliably classify every Unicode control. A formatting
     // mark in one localized label should not cost the entire translation.
     return {text,names:names.filter(([,target]) => !/[\p{C}\p{Zl}\p{Zp}]/u.test(target))};
+}
+
+// Count only labels that survived decodeNote. Reuse each output span at most
+// once, including when one label is the suffix of another.
+export function nameCounts(names, text) {
+    if (!names.length) return {};
+    let found = 0;
+    const targets = names.map(pair => pair[1]).sort((a,b) => b.length - a.length);
+    for (const target of targets) {
+        const index = text.indexOf(target);
+        if (index < 0) continue;
+        found++;
+        text = text.slice(0,index) + '\n' + text.slice(index+target.length);
+    }
+    return {hints:names.length,found};
 }
 
 export function requestFor(settings,text,names=[]) {

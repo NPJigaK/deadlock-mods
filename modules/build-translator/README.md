@@ -40,6 +40,8 @@ can supply matching item and ability labels to Hy-MT3. The installed
 game supplies these labels separately from the reviewed stat glossary.
 In the [Japanese Hideout](#installed-ui-names), the tooltip used the
 supplied item labels but missed an ability when a note named four things.
+The opt-in test now allows four labels. The fix passed a desktop replay
+and still needs an in-game check.
 Follow the [evaluation plan](evaluation/README.md#candidate-screen).
 Production model, runtime and hosting choices remain open.
 
@@ -153,6 +155,14 @@ separate from the default package. A 113 ms display interval overlapped
 one label update. The initial download session also hung on exit.
 This single build on one PC cannot establish smoothness or translation
 quality. No match was played.
+
+A desktop WebGPU replay used the same note and four new examples
+with four names each. Increasing the limit from three to four raised
+exact label matches from 17 of 20 to 20 of 20. Median warm generation
+took 1.117 and 1.130 seconds respectively across two passes. Three
+controls with fewer names kept identical translations, including an
+incorrect wait condition. Check meaning separately from label spelling.
+The four-label version has not run in the game yet.
 
 ### Early menu loading
 

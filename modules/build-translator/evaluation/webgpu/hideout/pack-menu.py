@@ -104,8 +104,9 @@ def endpoint(parser, site, url_file, names=False):
     config = (site / "settings.js").read_text(encoding="utf-8").strip()
     settings = json.loads(config.removeprefix("export const settings = ").removesuffix(";"))
     lock = settings["lock"]
-    if names and (settings.get("prompt") != "hy" or settings.get("nameHints") is not True):
-        parser.error("Restage hy-q8-menu with name support")
+    if names and (settings.get("prompt") != "hy" or settings.get("nameHints") is not True
+                  or settings.get("maxNameHints") != 4):
+        parser.error("Restage hy-q8-menu with support for four names per note")
     if not settings.get("request") or not re.fullmatch("[a-f0-9]{64}", lock):
         parser.error("Expected a staged menu experiment")
     return url, lock

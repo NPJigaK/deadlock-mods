@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Hideout experiment. Note text and results stay on this test origin.
 import { settings } from './settings.js';
-import { decodeNote, entryFor, noteStore, requestFor } from './translations.js';
+import { decodeNote, entryFor, nameCounts, noteStore, requestFor } from './translations.js';
 
 const prefix = 'build-translator:v1:';
 const wasControlled = Boolean(navigator.serviceWorker?.controller);
@@ -389,6 +389,8 @@ async function receive() {
             answer.sample = Array.from(new Uint8Array(fingerprint,0,10),
                 b => b.toString(16).padStart(2,'0')).join('');
             if (id === current) {
+                if (answer.stage === 'complete' && typeof answer.text === 'string')
+                    Object.assign(answer,nameCounts(names,answer.text));
                 report(answer);
                 retryOnResume = answer.stage === 'paused' || answer.error === 'OwnerClosed';
             }

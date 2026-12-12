@@ -155,6 +155,7 @@ answers and teardown with `node --test hideout/tooltip.test.mjs`.
 ### Try installed UI names
 
 This opt-in test requires a newly staged `hy-q8-menu` application.
+The packer rejects older stages that accept only three labels.
 Use the variables from the launch check above and substitute this
 package for its prepare package. The seed and retire steps are unchanged.
 
@@ -166,29 +167,32 @@ The local test VPK embeds English labels and identifiers from the
 installed game. Keep it out of Git and distribution. No table goes
 into the staged application. The tooltip calls `$.Localize` on
 matching identifiers when it issues a request. It sends the original
-text and up to three label pairs in the URL fragment. The browser
+text and up to four label pairs in the URL fragment. The browser
 removes the fragment and uses the same final request for cache lookup
 and generation. A different matched target label changes the cache key.
 
 Only exact, case-sensitive multiword English labels with supported
 punctuation and word boundaries qualify. Prefer longer matches and
-skip ambiguous names, missing labels and abbreviations. If adding
-labels would exceed the existing fragment budget, send the complete
-plain note. Never shorten the source to fit. The manual
+skip ambiguous names, missing labels and abbreviations. If a fourth
+label exceeds the 1,000-character encoded fragment limit, try the
+previous three. If those also exceed the limit, use the plain note.
+Never shorten the source to fit. The manual
 [term list](../trial-terms.json) still handles recurring, reviewed
 stat and currency translations in the target language. Do not copy
 game tables into that list or infer an expansion for a short name.
 
 For each completed request, compare the visible tooltip with the
 native labels. When the tooltip includes names, its `BT-Note` result
-reports `hints` (pairs sent) and `found` (non-overlapping target
+reports `hints` (pairs accepted by the browser after filtering unsafe
+characters) and `found` (non-overlapping target
 strings in the result, longest first). These counters do not log text.
 They cannot detect omitted hints, wrong references or glossary echoes.
 List the names in the source separately before scoring a note.
 
-The [Japanese UI run](../../../README.md#installed-ui-names) covered
-new translations, a plain request and cache hits across sessions.
-Repeat with the English UI before general use. Include a note with
+The [Japanese UI run](../../../README.md#installed-ui-names) used a
+three-label limit and covered new translations, a plain request and
+cache hits across sessions. Repeat with the four-label limit in the
+Japanese and English UI before general use. Include a note with
 both items and abilities, check for omissions and compare frame
 intervals around the label update with the default package.
 

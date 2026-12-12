@@ -8,7 +8,7 @@ export function nameFragment(text, index, localize) {
     function boundary(ch) { return !ch || /[\s.,!?;:()[\]{}"“”/]/.test(ch); }
     Object.keys(index).forEach(function (key) {
         var source = index[key];
-        if (names.length === 3) return;
+        if (names.length === 4) return;
         var found = false;
         for (var start = text.indexOf(source); start >= 0; start = text.indexOf(source, start + 1)) {
             var end = start + source.length;
@@ -27,5 +27,9 @@ export function nameFragment(text, index, localize) {
     if (!names.length) return plain;
     // A literal slash cannot appear in an encodeURIComponent-only fragment.
     var annotated = "n/" + encodeURIComponent(JSON.stringify([text, names]));
+    // An extra label must not displace a previously usable three-name request.
+    if (annotated.length > 1000 && names.length === 4) {
+        annotated = "n/" + encodeURIComponent(JSON.stringify([text, names.slice(0, 3)]));
+    }
     return annotated.length <= 1000 ? annotated : plain;
 }

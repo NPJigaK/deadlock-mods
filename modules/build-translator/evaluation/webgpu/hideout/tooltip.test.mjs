@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {nameFragment} from './names.js';
-import {decodeNote} from './translations.js';
+import {decodeNote,nameCounts} from './translations.js';
 
 function shop(options={}) {
     const jobs=[], handlers={}, urls=[], logs=[];
@@ -61,16 +61,20 @@ test('the tooltip keeps source and translated UI labels inside the fragment only
     }
 });
 
-test('the name diagnostic counts non-overlapping labels without logging text',()=>{
-    const s=shop({index:{one:'Quiet Bell',two:'Blue Chime'},labels:{'#one':'鐘','#two':'青い鐘'}});
+test('the name diagnostic counts accepted, non-overlapping labels without logging text',()=>{
+    const s=shop({index:{one:'Quiet Bell',two:'Blue Chime',three:'Invalid Sign'},
+        labels:{'#one':'鐘','#two':'青い鐘','#three':'無\u200b効'}});
     for (const [value,count] of [['青い鐘',1],['鐘、青い鐘',2]]) {
-        s.hover('Only buy Quiet Bell after Blue Chime. '+count);
-        s.answer({id:s.id(),stage:'complete',text:value,route:'cache'});
+        s.hover('Only buy Quiet Bell after Blue Chime and Invalid Sign. '+count);
+        const fragment=s.urls.at(-1).split('#')[1].split(':')[1];
+        const {names}=decodeNote(fragment,true);
+        s.answer({id:s.id(),stage:'complete',text:value,route:count===1?'menu':'cache',...nameCounts(names,value)});
         const record=JSON.parse(s.logs.filter(l=>l.startsWith('[BT-Note] {')).at(-1).slice(10));
         assert.equal(record.hints,2);
         assert.equal(record.found,count);
-        assert.doesNotMatch(s.logs.join(' '),/Bell|Chime|鐘/);
+        assert.doesNotMatch(s.logs.join(' '),/Bell|Chime|Sign|鐘|無/);
     }
+    assert.deepEqual(nameCounts([],'no matches'),{});
 });
 
 test('slow stale results cannot replace a newly cached note',()=>{
