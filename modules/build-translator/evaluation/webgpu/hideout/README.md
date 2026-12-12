@@ -1,0 +1,115 @@
+# Hy-MT3 Q8 browser and Hideout check
+
+Use this experiment to distinguish three things. A page can reach the shop,
+a model can run on a GPU, and a new note can appear in the stock tooltip
+after a restart with the application host down. Each requires separate
+evidence. A desktop Chrome result covers the browser experiment only.
+
+## Build and verify the browser application
+
+Follow the [parent setup](../README.md#run) first. Run these PowerShell
+commands from `modules/build-translator/evaluation/webgpu/`. Allow space
+for the temporary Chrome profile, the 1,908,528,448-byte model, and runtime
+buffers. The default check downloads the pinned GGUF once into that fresh
+profile from the model author's repository. Use the local variant below
+to reuse an existing copy for development.
+
+```powershell
+$d = '.local/q8'
+New-Item -ItemType Directory -Force $d
+npm install --prefix $d --ignore-scripts --no-save --no-audit --no-fund --package-lock=false hash-wasm@4.12.0 @wllama/wllama-compat@4.0.0
+curl.exe --fail --location --output "$d/llama-license.txt" https://raw.githubusercontent.com/ggml-org/llama.cpp/87fc32a540247fdf74e0f34ed534b6790ed2501b/LICENSE
+node hideout/stage.mjs "$d/official" "$d/node_modules" "$d/llama-license.txt" official
+node hideout/verify.mjs "$d/official"
+```
+
+To test a local file instead, keep the same dependencies and use the
+`hy-q8` file from [models.json](../models.json).
+
+```powershell
+node hideout/stage.mjs "$d/local" "$d/node_modules" "$d/llama-license.txt" loopback
+node hideout/verify.mjs "$d/local" .local/models/Hy-MT3-1.8B-Q8_0.gguf
+```
+
+The model stays binary. A worker checks a small synchronous OPFS write
+and read, storage estimates, adapter information and a compute readback
+of 42 before starting a transfer. The loader streams into wllama's cache,
+checks the byte count and SHA-256, then records the file modification
+time for reuse. On a controlled restart the prototype refuses to fetch
+a missing or partial model. A changed timestamp triggers a digest check.
+The reuse marker is a performance shortcut for this experiment. Storage
+can be evicted. Interrupted setup and automatic repair are separate work.
+
+The service worker caches a fixed list of hashed application files,
+including the primary and compatibility WebAssembly binaries. It has
+no network fallback for these files. Use a new, dedicated origin for
+each test. The page and service worker must come from a trusted host.
+The asset identifier prevents accidental mismatches with the VPK. It
+does not authenticate a remote bootstrap page.
+
+The driver starts Chrome three times on the same temporary profile.
+
+1. Install, verify and translate an authored probe.
+2. Close the server, disable connectivity for the new browser context
+   and translate a different probe. Expect a controlling service worker,
+   a retained or reverified model and zero model bytes downloaded.
+3. Reopen offline and retire this test installation. Check for `retired`.
+
+Inspect the reported adapter, layer placement and CPU messages. The
+evaluation build counts WebGPU dispatches and queue submissions inside
+wllama's own model worker around a single completion. A positive count
+shows work was submitted. It cannot establish GPU utilization or exclude
+CPU work. `ms` measures the chat completion. `elapsed` starts inside the
+loaded page and includes setup and result polling. It excludes browser
+launch, navigation and rendering. The probes are for engineering only.
+
+## Hideout integration
+
+The browser test above is self-contained with the documented dependencies.
+VPK integration is a separate local draft. It requires the module's
+`tools/build_ui.py`, `download/provider.js`, `ui/shop-tooltip.js` and the
+local `hideout/pack.py` adapter. Check for all four before attempting
+the following steps. See the [module setup](../../../README.md#development)
+for the stock game layout and command-line tools.
+
+1. Serve only the generated `official` files. The command below binds a
+   loopback port for up to 45 minutes and records a new private URL.
+   Stop with Ctrl+C. It never serves the model or a directory listing.
+
+   ```powershell
+   node hideout/server.mjs "$d/official" "$d/loopback-url.txt"
+   ```
+
+2. For a game test use an approved, dedicated HTTPS endpoint accepted
+   by the embedded browser. Preserve the URL path, response bytes, MIME
+   types and isolation headers. Save its exact directory URL with a
+   trailing slash in a local file. Keep the endpoint, VPK, logs and any
+   captured game content out of Git. Never disable certificate checks.
+3. Build into a new directory. The command verifies archive and entry
+   checksums. Keep this test package separate from release artifacts.
+
+   ```powershell
+   python -B hideout/pack.py --site "$d/official" --url-file "$d/boot-url.txt" --stock $stock --viewer $viewer --packer $packer --out "$d/trial"
+   ```
+
+4. Follow the [Hideout check](../../../README.md#hideout-check) with
+   `trial/test_dir.vpk`. Use the active build in the shop. Record the
+   current selection so it can be restored. The first note starts setup.
+   The page receives the local input through a URL fragment and returns
+   the result through the panel title. No translation API is used. There
+   is no translation cache. A failed request leaves the original visible.
+5. Require a complete Japanese note in the original slot, the matching
+   `applied` event, and inference-time GPU activity. Close the game,
+   stop the application host and any relay, confirm the boot URL cannot
+   serve the app, and start a fresh process with the identical VPK.
+   Use another unseen note and verify both the display and zero model
+   bytes. `elapsed_ms` spans the first observation of the annotation to
+   the label update. Initial polling and the next rendered frame are
+   outside this interval. Measure the complete user wait separately.
+6. To retire a temporary origin after the test, rebuild with the same
+   site and URL, adding `--retire` and using a fresh output directory.
+   With the game closed, replace only the test package. After restart
+   hover an annotated item once and confirm the `retired` status.
+   This removes the test model, verification marker, application cache
+   and worker registration for this scope. Restore the prior build,
+   close the game and remove only the matching test VPK.

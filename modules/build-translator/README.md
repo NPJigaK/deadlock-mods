@@ -16,7 +16,7 @@ review. Its behavior and the first-release requirements differ.
 | --- | --- |
 | Understand the player experience and scheduling | [First-release specification](SPECIFICATION.md) |
 | Compare models, measure first use, or simulate matchmaking | [Evaluation plan](evaluation/README.md) |
-| Check what ran in the game | [Hideout observations](#verified-on-deadlock-client-6911) |
+| Check what ran in the game | [Current GPU experiment](#webgpu-check-on-deadlock-client-6913) and [earlier CPU result](#verified-on-deadlock-client-6911) |
 | Review the constraints on packaging and data | [Editions](../../adrs/0001-package-build-translator-editions-separately.md) and [evaluation data](../../adrs/0002-separate-private-evaluation-data.md) |
 
 The next decision is which multilingual model and browser runtime to use for
@@ -85,6 +85,20 @@ The build checks its entry and archive checksums. The local draft's
    distribution origin unavailable, and relaunch with the same VPK installed.
    Hover a different English note this edition has never translated. Check its
    visible Japanese output with the distribution origin still unavailable.
+
+## WebGPU check on Deadlock client 6913
+
+The [Q8 browser experiment](evaluation/webgpu/hideout/README.md) can
+download the pinned GGUF directly, verify it and translate a different
+note after restarting desktop Chrome with the application host down.
+The model worker submitted WebGPU compute work during inference.
+
+In the Hideout the tooltip script captured notes on an active public
+build. Both loopback HTTP addresses timed out before the page handshake.
+A separate control received the expected title from a public HTTPS page
+without sharing a note. Test the staged application on an approved HTTPS
+origin next. The embedded GPU, model storage and offline restart checks
+for this model remain open.
 
 ## Verified on Deadlock client 6911
 

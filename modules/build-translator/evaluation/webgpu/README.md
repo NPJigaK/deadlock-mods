@@ -6,6 +6,11 @@ the loopback server, then opens the same profile with the origin down. It
 translates all notes after restart. No player input or precomputed translation
 is bundled. The harness does not launch or modify Deadlock.
 
+For the next engineering step, use the [Q8 browser and Hideout
+check](hideout/README.md). It tests a direct model download, counts GPU
+submissions inside the inference worker and separates desktop observations
+from the in-game acceptance check.
+
 ## Run
 
 Use Node.js 24, npm and desktop Google Chrome with hardware WebGPU. From
