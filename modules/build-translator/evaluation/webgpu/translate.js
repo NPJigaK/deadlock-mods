@@ -58,7 +58,7 @@ async function gguf(prompt, background, mode) {
     if (models.length !== 1) throw Error('Missing or ambiguous GGUF cache');
     await w.loadModel(models[0], {
         n_ctx: 512, n_gpu_layers: 99, n_threads: 1, log_level: 2, seed: 1,
-        ...(['meaning','roles','trade','trade-bounds','names'].includes(mode) && {rpc_workers:0}),
+        ...(['meaning','roles','trade','trade-bounds','names','clauses'].includes(mode) && {rpc_workers:0}),
         ...(prompt === 'gemma' && { reasoning: false }),
     });
     return async note => {

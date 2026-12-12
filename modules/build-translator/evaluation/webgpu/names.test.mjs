@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {nameFragment} from './hideout/names.js';
 import {decodeNote, noteKey, requestFor} from './hideout/translations.js';
-import {planNames} from './names.mjs';
+import {planNames,singleClause} from './names.mjs';
 import {ggufRequest, guidance} from './translate.js';
 
 const names = {long:'Blue Amber Cord', short:'Amber Cord', other:'Quiet Bell'};
@@ -12,6 +13,38 @@ const note = (text,f=lookup) => decodeNote(nameFragment(text,names,f),true);
 const text = 'Buy Blue Amber Cord only after Quiet Bell. Keep Quiet Bell.';
 const settings = {edition:'download', prompt:'hy', request:ggufRequest('hy','',guidance('context')),
     terms:[{source:'fire rate',target:'発射速度'}],file:{sha256:'1'.repeat(64)},inference:{seed:1}};
+const clauses=JSON.parse(readFileSync(new URL('./trial-clauses.json',import.meta.url),'utf8'));
+
+test('rank hints stop before positional or competing meanings',()=>{
+    assert.equal(singleClause('Skip this IF BEHIND.',clauses).target,'劣勢なら');
+    assert.equal(singleClause("If you're ahead, save.",clauses).target,'優勢なら');
+    for (const s of ['If behind cover, wait.',"If you're behind them, dash.",'If ahead of them, stop.',
+        'Stay behind.', 'Only if behind-the-line.', 'xif behind.', 'If behind, if behind, wait.',
+        'If behind, wait until mid game.', 'Wait until they dash.'])
+        assert.equal(singleClause(s,clauses),null);
+    for (const row of clauses) assert.deepEqual(singleClause(row.source,clauses),row);
+});
+
+test('a clause changes only the hint block and shares identical controls',()=>{
+    const source='Keep Quiet Bell until mid game for fire rate.';
+    const catalog=[{token:'test',source:'Quiet Bell',target:'静かな鐘'}];
+    const {requests,study}=planNames([source,'Wait here.'],settings,settings.terms,catalog,clauses);
+    assert.equal(requests.length,7);
+    assert.equal(study.schedule[2].group,'timing');
+    assert.deepEqual(requests[1],requestFor(settings,source,[['Quiet Bell','静かな鐘']]));
+    const message=requests[2].messages[0].content;
+    for(const term of ['Quiet Bell translates to 静かな鐘','fire rate translates to 発射速度',
+        'until mid game translates to 中盤まで']) assert.ok(message.includes(term));
+    assert.ok(message.endsWith(source));
+    assert.deepEqual(requests[2],requests[4]);
+    assert.deepEqual(requests[3],requests[6]);
+    assert.equal(study.schedule.filter(s=>s.note===2).length,2);
+    assert.equal(study.requestsSha256.length,64);
+    const actor=planNames(['Go after they dash.'],settings,[],catalog,clauses);
+    assert.equal(actor.study.schedule[1].matched,0);
+    assert.equal(actor.study.schedule[1].group,'actor');
+    assert.throws(()=>planNames(['Only while behind cover.'],settings,[],catalog,clauses));
+});
 
 test('prefer the complete UI name, query each matched token once, keep source intact',()=>{
     const calls=[];

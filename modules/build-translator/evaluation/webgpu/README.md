@@ -357,6 +357,32 @@ in-game latency. Check exact names and read the entire decision for
 changes in subject, ordering, conditions or negation. A repeated note
 counts once for quality. Never use these notes in a later blind review.
 
+### Check a single English condition
+
+Run the desktop-only `clauses` screen with the same catalog and inputs.
+Include both matching notes and controls, for example a purchase
+condition ending in "if behind" and a position described as "if behind
+cover". The experiment requires at least one matching condition.
+
+```powershell
+node screen.mjs .local/models hy-q8 .local/results/clauses.json clauses .local/notes.json .local/names.json
+```
+
+The `official` arm retains any UI names, manual terms and the complete
+source. The `clause` arm adds one literal phrase from the manually
+maintained [experimental list](trial-clauses.json) to the same native
+hint block. It runs even when no UI label matches. Position or rank
+phrases require a following delimiter or end of text. If several
+phrases match, including a repeated phrase, keep the original request.
+These rules are absent from the staged application.
+
+Follow the actual `study.schedule`. A control has one shared call per
+pass. Compare separate calls for changed notes only, with the order
+reversed on pass two. Use the request digest to verify the planned set.
+Check who acts, when an action becomes permissible, which side is
+ahead, and whether a useful label or negation was lost. Keep a case
+with inconsistent readings across passes separate from a stable fix.
+
 ## Blind review
 
 After screening, freeze a new English array for two candidates. Set
