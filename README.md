@@ -2,18 +2,32 @@
 
 # Deadlock Mods
 
-This repository hosts mods for Valve's Deadlock. Each module documents its own
-installation, build, and verification steps.
+Independent, community-made mods for Valve's Deadlock. Each mod has its own
+build instructions and release status.
+
+## Play Doom Projector
+
+[Download Doom Projector on GameBanana](https://gamebanana.com/mods/745004)
+and [install the ZIP with Deadlock Mod Manager (DMM)](modules/doom-projector/README.md#install-and-play).
+In the Hideout, walk past the piano to the screening room. Press **F8**
+when the title appears on the projector.
+
+[See the projector in the Hideout](modules/doom-projector/distribution/screenshots/01-screening-room.png)
+or [check the controls](modules/doom-projector/README.md#controls).
 
 ## Modules
 
-| Mod | What it does | Build | Download |
+| Mod | What it does | Development | Availability |
 | --- | --- | --- | --- |
-| [Doom Projector](modules/doom-projector/README.md) | Play Freedoom Phase 1 on the projector in Deadlock's Hideout. | [Build the DMM package](modules/doom-projector/tools/README.md#build-the-dmm-package) | [GameBanana](https://gamebanana.com/mods/745004) |
-| [Build Translator](modules/build-translator/README.md) | Read translated public build notes in the shop using on-device inference. | [Design and prototype status](modules/build-translator/README.md#current-status) | In development |
+| [Doom Projector](modules/doom-projector/README.md) | Play Freedoom Phase 1 in the Hideout, with sound and music. | [Build from source](modules/doom-projector/README.md#build-from-source) | [Released on GameBanana](https://gamebanana.com/mods/745004) |
+| [Build Translator](modules/build-translator/README.md) | Translate English item notes from public builds into Japanese on your PC. | [Try the WebGPU experiment](modules/build-translator/evaluation/webgpu/README.md#run) | Prototype · no download |
 
-The Doom Projector README includes installation instructions for Deadlock Mod
-Manager (DMM).
+## Develop a mod
+
+Start in the module directory. Each README lists its own prerequisites.
+The Doom Projector build reads resources from your installed game.
+You can run the [Build Translator tests](modules/build-translator/README.md#development)
+without launching Deadlock or downloading a model.
 
 ## Repository guides
 
@@ -27,8 +41,12 @@ Manager (DMM).
 
 ## Licenses
 
-This README and the repository files derived from the [AI-Friendly Monorepo
-Template](https://github.com/NPJigaK/ai-friendly-monorepo-template) are licensed
-under the [Mozilla Public License 2.0](LICENSE). For the licenses and
-attribution notices of the mod's components, see [Doom Projector credits and
-licenses](modules/doom-projector/README.md#credits-and-licenses).
+Read the [repository terms](LICENSE.md) and [component licenses](LICENSES/README.md)
+before reusing material. Original project work outside existing grants has
+limited permission for upstream contributions. The [MPL 2.0](LICENSES/MPL-2.0.txt)
+covers this README, other files derived from the [AI-Friendly Monorepo
+Template](https://github.com/NPJigaK/ai-friendly-monorepo-template), and files
+already under that license. [Doom Projector credits](modules/doom-projector/README.md#credits-and-licenses)
+identify the engine, game content, music and runtime licenses.
+
+Deadlock belongs to Valve. This project is independent of Valve.

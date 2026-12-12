@@ -56,9 +56,18 @@ inference runtime from a VPK. See the [packaging decision](../../adrs/0001-packa
 
 ## Development
 
-Run from `modules/build-translator/` with `DEADLOCK_INSTALL` pointing to the
-installed Deadlock directory. For the current experiment, set the three
-variables below and follow the [WebGPU checks](evaluation/webgpu/hideout/README.md).
+From `modules/build-translator/`, run the request, cache and tooltip tests
+with Node.js 24 and Python 3.11 or later. These checks use authored examples
+and need no game installation, GPU, npm dependencies or model files.
+
+```sh
+node --test evaluation/webgpu/names.test.mjs evaluation/webgpu/hideout/tooltip.test.mjs evaluation/webgpu/hideout/translations.test.mjs
+python -B -m unittest discover -s evaluation/webgpu/hideout -p "test_official_names.py"
+```
+
+For inference on a development PC, see the [standalone WebGPU setup](evaluation/webgpu/README.md#run).
+For a game test, set `DEADLOCK_INSTALL` to your installed Deadlock directory,
+set the three variables below and follow the [WebGPU checks](evaluation/webgpu/hideout/README.md).
 
 Use Python 3.11+, Node.js 24, Source 2 Viewer CLI 21.2 and VPKEdit CLI. The
 tooling extracts the original shop tooltip layout from the installed client.

@@ -7,7 +7,11 @@ The build tools read the installed game resources and write the compiled layouts
 - `panorama_resource.py` wraps Panorama script sources as compiled resources.
 - `pack_vpk.py` and `source2.py` pack the VPK and check its index.
 
-These files adapt the generic parts of the Deadlock Build Translator build tools. The BinaryKV3 layout follows the format documented by ValveResourceFormat.
+The project owner adapted these six files from their earlier Deadlock Build
+Translator tools. The BinaryKV3 layout follows the format documented by
+[ValveResourceFormat](https://github.com/ValveResourceFormat/ValveResourceFormat).
+See the [component notices](../../../LICENSES/README.md) for the scope of
+the project terms.
 
 ## Build the DMM package
 

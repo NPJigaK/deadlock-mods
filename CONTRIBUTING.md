@@ -22,4 +22,19 @@ long-lived choice will matter to future maintainers.
 
 Use the same verification record when you open a pull request. For a dedicated
 review, use the [diff review skill](.agents/skills/diff-review/SKILL.md) against
-the intended comparison.
+the intended comparison. Follow the [sensitive information rules](AGENTS.md#sensitive-information-in-commits-and-uploads)
+before committing or uploading artifacts.
+
+## Submit a change
+
+Open a pull request against [NPJigaK/deadlock-mods](https://github.com/NPJigaK/deadlock-mods)
+and follow the [repository rights and contribution terms](LICENSE.md). Contribute
+only material you have permission to submit. Preserve the applicable license
+and notices for material offered under an existing license.
+
+For contributions to project-owned material covered by the rights reservation,
+include the following acknowledgment in the pull request before it is merged.
+
+> I have the right to submit this contribution. I grant the maintainers of
+> NPJigaK/deadlock-mods a nonexclusive, worldwide, royalty-free license to use,
+> copy, modify, and distribute this contribution as part of the official project.

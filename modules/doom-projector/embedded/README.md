@@ -13,7 +13,10 @@ Use a Linux x86-64 environment or WSL. Install Python 3.11+, Git and the shared 
 
 [WASI SDK 29](https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-29) · [Binaryen 133](https://github.com/WebAssembly/binaryen/releases/tag/version_133)
 
-From the repository root in Linux or WSL, fetch the pinned IWAD, clone DoomGeneric, and run the build. The download script stages the Freedoom v0.13.0 IWAD and its notices in `web/assets/doom`. Pass `--archive /path/to/freedoom-0.13.0.zip` to use an existing copy of the official archive.
+Run the following commands from `modules/doom-projector/` in Linux or WSL.
+The download script stages the Freedoom v0.13.0 IWAD and its notices in
+`web/assets/doom`. Pass `--archive /path/to/freedoom-0.13.0.zip` to use an
+existing copy of the official archive.
 
 ```sh
 python3 embedded/fetch_freedoom.py
