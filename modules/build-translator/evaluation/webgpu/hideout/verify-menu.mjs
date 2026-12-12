@@ -106,7 +106,14 @@ async function checkRouting(menu,page) {
     await other.close();
     const failed=await wait(page,'id','99-2','OwnerClosed');
     assert.equal(failed.text,null);
-    console.log('owner loss leaves original');
+    // The owner can also start after the first hover. Wait for an explicit
+    // resume before trying again. Panorama checks that the note is still open.
+    const replacement=await browser.newPage();
+    await replacement.goto(url+'#prepare-'+config.lock);
+    await wait(page,'stage','resuming');
+    await mode(replacement,'match');
+    await wait(replacement,'stage','released');
+    console.log('owner loss leaves original, replacement announces resume');
 }
 async function note(page,id,text,expected) {
     const start=performance.now();
@@ -136,6 +143,20 @@ try {
     await open(false);
     let menu=browser.pages()[0];
     await menu.goto(url+'#simulate-'+config.lock);
+    // Interrupt a real transfer after streaming has begun. The single
+    // unverified file must be fetched afresh on the next preparation.
+    await menu.waitForFunction(()=>{
+        if (!document.title.startsWith('build-translator:v1:')) return false;
+        const msg=JSON.parse(document.title.slice('build-translator:v1:'.length));
+        if (msg.error) throw Error(msg.error);
+        return msg.stage==='download' && msg.done>0 && msg.done<msg.total;
+    });
+    await mode(menu,'match');
+    const stopped=await wait(menu,'stage','released');
+    assert.ok(Number.isFinite(stopped.detachMs));
+    assert.equal(menu.frames().length,1);
+    console.log('interrupted download');
+    await mode(menu,'prepare');
     const ready=await wait(menu,'stage','prepared');
     console.log('prepared',JSON.stringify(ready));
     assert.equal(ready.profile.engine,'compat');
@@ -144,6 +165,8 @@ try {
     await page.goto(url);
     await wait(page,'id','boot');
     const original=await note(page,'42-1',first,'menu');
+    await page.evaluate(()=>{location.hash='displayed-42-1';});
+    await wait(menu,'stage','displayed');
     await note(page,'42-2',control,'menu');
     await note(page,'42-3',first,'cache');
     await mode(menu,'match');

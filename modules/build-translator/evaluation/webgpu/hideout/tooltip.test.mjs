@@ -31,7 +31,7 @@ function shop() {
     const id=()=>urls.at(-1).split('#')[1].split(':')[0];
     hover('Buy this first.');
     answer({id:'boot',lock:'example'});
-    return {source,label,status,hover,answer,advance,id};
+    return {source,label,status,hover,answer,advance,id,urls};
 }
 
 test('slow stale results cannot replace a newly cached note',()=>{
@@ -70,4 +70,46 @@ test('a paused note keeps its original and retries on menu return only while vis
     s.answer({id:'status',stage:'resuming'});
     assert.equal(s.id(),later);
     assert.ok(s.source.visible && !s.status.visible && !s.label.visible);
+});
+
+test('a tooltip opened before its owner retries once on resume',()=>{
+    const s=shop();
+    const old=s.id();
+    s.answer({id:old,stage:'menu-unavailable',error:'OwnerClosed',text:null});
+    s.advance(true);
+    assert.ok(s.source.visible && !s.status.visible && !s.label.visible);
+    s.answer({id:'status',stage:'resuming'});
+    const next=s.id();
+    assert.notEqual(next,old);
+    s.answer({id:'status',stage:'resuming'});
+    assert.equal(s.id(),next);
+    s.answer({id:old,stage:'complete',route:'menu',stored:true,text:'古い訳'});
+    assert.equal(s.id(),next);
+    s.answer({id:next,stage:'complete',route:'menu',stored:true,text:'先に買う'});
+    assert.ok(s.label.visible && !s.source.visible);
+    assert.equal(s.urls.at(-1).split('#')[1],'displayed-'+next);
+});
+
+test('simulation counts only fresh, stored translations that reached the visible label',()=>{
+    for (const [route,stored] of [['cache',true],['menu',false]]) {
+        const s=shop();
+        const count=s.urls.length;
+        s.answer({id:s.id(),stage:'complete',route,stored,text:'先に買う'});
+        assert.ok(s.label.visible);
+        assert.equal(s.urls.length,count);
+    }
+    const jobs=[],handlers={};
+    const panel={SetURL:()=>{},IsValid:()=>true};
+    const ctx={IsValid:()=>true,FindChildTraverse:()=>panel};
+    const $={GetContextPanel:()=>ctx,Msg:()=>{},
+        RegisterEventHandler:(name,_,callback)=>{handlers[name]=callback;},
+        Schedule:(delay,fn)=>jobs.push({delay,fn})};
+    runInNewContext(readFileSync(new URL('./menu.js',import.meta.url),'utf8'),
+        {$,URL_HERE:'https://example.invalid/#simulate-test'});
+    jobs.find(j=>j.delay===0.5).fn();
+    const send=(stage,seq)=>handlers.HTMLTitle('build-translator:v1:'+JSON.stringify({id:'status',stage,seq}));
+    send('served',1); send('served',2); send('displayed',3); send('displayed',3);
+    assert.ok(!jobs.some(j=>j.delay===8));
+    send('displayed',4); send('displayed',4);
+    assert.equal(jobs.filter(j=>j.delay===8).length,1);
 });

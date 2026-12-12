@@ -66,6 +66,7 @@ the source without adding a preferred interpretation to an uncertain note.
 | Matchups 13–15 | Check a healing condition, a teammate veto and delayed purchase in three additional languages. |
 | Decisions 1–4 | Check both opponents, the ally exception, the rush exception, the currency amount and the first upgrade. |
 | Decisions 5–10 | Preserve both opponent groups, possible versus actual stun, sustained combat, an ambiguous numeral, the ban on replacing boots and the first sale. |
+| Decisions 11–14 | Distinguish a six-second duration from a six-second interval. Keep the three-second duration and twelve-second interval separate. Preserve the five-second proximity requirement and the fact that a second hit does not refresh the mark. |
 
 The optional `advice` mode supplies the same short description of the game
 and asks for faithful names, numbers, uncertainty and decision rules. It

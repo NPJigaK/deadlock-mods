@@ -4,12 +4,15 @@
     var ctx = $.GetContextPanel();
     var prefix = "build-translator:v1:";
     var url = URL_HERE;
-    var panel, served = 0, returning = false;
+    var panel, displayed = 0, lastDisplay = 0, returning = false;
     // Opt-in Hideout test only. The normal prepare and retirement URLs never
     // schedule transitions. On a controlled restart the page starts paused.
-    function simulate(stage) {
+    function simulate(stage, seq) {
         if (url.indexOf("#simulate-") < 0 || returning) return;
-        if (stage === "served" && ++served === 2) {
+        if (stage === "displayed" && seq > lastDisplay) {
+            // HTMLTitle can repeat the previous title during navigation.
+            lastDisplay = seq;
+            if (++displayed !== 2) return;
             $.Schedule(8, function () {
                 if (panel.IsValid()) panel.SetURL(url.replace("#simulate-", "#match-"));
             });
@@ -51,9 +54,9 @@
             "arch","fallback","fp16","maxBufferMiB","check","engine","sw","cache","workerVendor","adapterAPI",
             "readyMs","loadMs","buffers","device","layers","bufferMiB","cpu","error"]);
         if (details.error) details.cause = details.error;
-        copy(m, ["stage","total","done","ms","downloaded","stored","error"]);
+        copy(m, ["stage","total","done","ms","detachMs","downloaded","stored","error"]);
         $.Msg("[BT-Menu] " + JSON.stringify(details));
-        simulate(m.stage);
+        simulate(m.stage, m.seq);
         return false;
     }
     $.Msg("[BT-Menu] start " + start);

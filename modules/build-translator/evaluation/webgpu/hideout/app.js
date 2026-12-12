@@ -184,7 +184,7 @@ async function retire() {
 const inEngine = window.parent !== window && location.hash === '#engine';
 const bus = settings.request && !inEngine && new BroadcastChannel('shop-' + settings.lock);
 const modelLock = 'model-' + settings.lock;
-let ownsModel = false, session, pausedNote = false;
+let ownsModel = false, session, retryOnResume = false;
 function elect() {
     if (ownsModel) return true;
     return new Promise((resolve, reject) => {
@@ -250,9 +250,10 @@ function cached(id,text) {
 }
 if (bus) bus.onmessage = ({data}) => {
     if (!ownsModel && data.type === 'resuming') {
-        if (pausedNote) phase('resuming');
+        if (retryOnResume) phase('resuming');
         return;
     }
+    if (ownsModel && data.type === 'displayed' && session) return phase('displayed');
     if (!ownsModel || data.type !== 'translate' || !/^\d+-\d+$/.test(data.id)) return;
     const run = session;
     const reply = result => {
@@ -323,6 +324,11 @@ async function translateFromTooltip(id,text) {
 
 async function receive() {
     const hash = location.hash.slice(1);
+    // Only the active tooltip acknowledges a stored generation after applying it.
+    if (bus && current && hash === 'displayed-' + current) {
+        bus.postMessage({type:'displayed'});
+        return;
+    }
     const simulation = bus && hash === 'simulate-' + settings.lock;
     if (bus && (hash === 'prepare-' + settings.lock || (simulation && !wasControlled))) {
         try {
@@ -337,7 +343,8 @@ async function receive() {
         if (!(await elect())) return phase('other-owner');
         const t = performance.now();
         stop();
-        phase('released',{ms:Math.round(performance.now()-t)});
+        // Worker teardown and GPU memory reclamation can continue afterwards.
+        phase('released',{detachMs:Math.round(performance.now()-t)});
         return;
     }
     if (hash === 'retire-' + settings.lock) {
@@ -361,11 +368,11 @@ async function receive() {
         const text = decodeURIComponent(request[2]);
         if (!text.trim() || text.length > 1200 || /<\|/.test(text)) throw Error('Input');
         if (bus) {
-            pausedNote = false;
+            retryOnResume = false;
             const answer = await translateFromTooltip(id,text);
             if (id === current) {
                 report(answer);
-                pausedNote = answer.stage === 'paused';
+                retryOnResume = answer.stage === 'paused' || answer.error === 'OwnerClosed';
             }
             return;
         }

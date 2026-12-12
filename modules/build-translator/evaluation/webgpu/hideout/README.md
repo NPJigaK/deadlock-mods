@@ -72,11 +72,16 @@ lock are irrelevant. An edit to a single note misses just that key.
 A new origin cannot see this cache. Use a dedicated origin for each test
 and keep it identical for the entire restart check.
 
-The driver closes the server and starts the same profile offline with
+The browser driver interrupts a local model transfer, requests the whole
+unverified file again and checks the complete download and model setup.
+It then closes the server and starts the same profile offline with
 the model unloaded. It checks a repeat, an edited note, an unchanged
 neighbor, a hit while a miss is waiting, cancellation during generation
 and loading, and independent replies when two tooltips use the same ID.
-It also checks the source fallback when the engine owner disappears.
+It also checks the source fallback when the engine owner disappears
+and the notification when a replacement starts preparing. A note still
+open at that point can retry. The tooltip tests exercise this condition
+without sending any player text to the browser driver.
 The timing controls clear only the disposable profile's translation
 store before each reload to prevent hits on the repeated note.
 
@@ -114,8 +119,10 @@ python -B hideout/pack-menu.py --action retire --site "$d/pfn" --url-file "$d/bo
    closed install only `trial-menu/test_dir.vpk`. Do not enter matchmaking.
    Use an English build with several annotated shop items. The first
    `simulate` boot prepares the model from PFN. Leave two different notes
-   visible in turn until each finishes. Confirm `route=menu` and GPU work.
-2. Eight seconds after the second completion the dashboard simulates
+   visible in turn until each finishes. Confirm `route=menu`, GPU work,
+   successful storage and a `displayed` acknowledgment for each. A result
+   saved after the cursor has left the item does not count.
+2. Eight seconds after the second acknowledgment the dashboard simulates
    match entry. Confirm `released`. Reopen one of the notes. Expect
    `route=cache` and no inference. An unseen note keeps the original
    visible with the pause explanation. The first paused miss schedules
@@ -135,6 +142,9 @@ python -B hideout/pack-menu.py --action retire --site "$d/pfn" --url-file "$d/bo
 The [dashboard](menu.js) logs phase changes. The [tooltip](tooltip.js)
 logs counts and elapsed milliseconds without the note. A retry measures
 from the resume notification. Also record the whole pause separately.
+The `released` event measures synchronous cancellation and frame removal
+in `detachMs`. Measure RAM and GPU memory independently because workers
+and driver allocations can outlive the frame.
 The initial polling interval and final frame presentation fall outside
 label time. The probe accepts whole notes up to 1,000 URI-encoded
 characters. Longer fields remain in the original. The status text is

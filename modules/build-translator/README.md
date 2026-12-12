@@ -8,9 +8,9 @@ title, and the game's own item descriptions stay intact.
 
 ## Current status
 
-The repository records the design and the results of a local English-to-Japanese
-prototype. There is no release package. The local prototype source is pending
-review. Its behavior and the first-release requirements differ.
+This module contains an English-to-Japanese [Hideout experiment](evaluation/webgpu/hideout/README.md)
+and a first-release specification. There is no release package. The
+experiment covers individual shop notes and simulated state changes only.
 
 | To resume work | Start here |
 | --- | --- |
@@ -19,13 +19,13 @@ review. Its behavior and the first-release requirements differ.
 | Check what ran in the game | [Current GPU experiment](#webgpu-check-on-deadlock-client-6913) and [earlier CPU result](#verified-on-deadlock-client-6911) |
 | Review the constraints on packaging and data | [Editions](../../adrs/0001-package-build-translator-editions-separately.md) and [evaluation data](../../adrs/0002-separate-private-evaluation-data.md) |
 
-The Download prototype has translated new notes in the Hideout after
-two restarts with its application host down. Preparing a large model in
-the menu worked, but loading it on the next hover after release took
-over 30 seconds. Next, measure a hover that overlaps preparation, test
-menu return and review purchase advice on fresh examples. Follow the
-[evaluation plan](evaluation/README.md#candidate-screen). Production model,
-runtime and hosting choices remain open.
+The Download prototype can show saved translations with the model
+unloaded after a game restart. A fresh note held across a simulated
+menu return took 40.063 seconds from resumption. The four-second goal
+remains open. Next, compare the loading stalls and fresh translations
+on identical inputs before extending the experiment to prefetch.
+Follow the [evaluation plan](evaluation/README.md#candidate-screen).
+Production model, runtime and hosting choices remain open.
 
 ## Entry points
 
@@ -41,11 +41,9 @@ inference runtime from a VPK. See the [packaging decision](../../adrs/0001-packa
 
 ## Development
 
-The following commands describe the original local experiment. They require
-the draft scripts (`build.py`, `download/build.py`, and `ui/shop-tooltip.test.cjs`).
-If they are absent, use the specification and evaluation plan for design work.
 Run from `modules/build-translator/` with `DEADLOCK_INSTALL` pointing to the
-installed Deadlock directory.
+installed Deadlock directory. For the current experiment, set the three
+variables below and follow the [WebGPU checks](evaluation/webgpu/hideout/README.md).
 
 Use Python 3.11+, Node.js 24, Source 2 Viewer CLI 21.2 and VPKEdit CLI. The
 tooling extracts the original shop tooltip layout from the installed client.
@@ -59,7 +57,11 @@ $viewer = (Get-Command Source2Viewer-CLI).Source
 $packer = (Get-Command vpkeditcli).Source
 ```
 
-To build the download edition, set `$bootUrl` to a dedicated, versioned directory
+### Earlier local draft
+
+The following commands require the original draft scripts (`build.py`,
+`download/build.py`, and `ui/shop-tooltip.test.cjs`). Skip this section
+in a fresh checkout. To try that draft, set `$bootUrl` to a dedicated, versioned directory
 on your static site. Host the contents of `out/download/site/` at that exact URL.
 For Deadlock, use HTTPS with a certificate that the embedded browser accepts.
 The `--allow-loopback-http` option is for standalone browser development.
@@ -90,6 +92,34 @@ The build checks its entry and archive checksums. The local draft's
 
 ## WebGPU check on Deadlock client 6913
 
+### Saved translations and simulated menu return
+
+On December 13, 2026, the [cache experiment](evaluation/webgpu/hideout/README.md#simulate-match-entry-in-the-hideout)
+reused a note in 14 ms after unloading PLaMo. After a full game restart
+with the application server and relay down, two saved notes appeared in
+132 and 33 ms. The menu had not loaded the model. Neither hit submitted
+inference work. The cache depends on the browser retaining the same origin.
+
+An unseen note kept its English text and pause message. After the simulated
+18-second pause the message changed to a progress indicator. The Japanese
+text replaced the original in place without another hover. The model loader
+reused the verified file and fetched zero model bytes. Setup took 28.759 s
+and inference took 11.287 s. From the first detected hover to the label
+update, including the pause, it took 58.087 s. Detection and final screen
+presentation add time outside the measurement.
+
+On this PC the longest measured frame during reload was 1.023 s. For the
+same tooltip held open for 30 seconds, the median frame time was 7.12 ms
+without the translator and 7.06 ms using the saved translation. There were
+one and five frames over 33.33 ms respectively. These single observations
+in the Hideout cannot establish match performance. No match was entered.
+
+One translation changed a duration into a repeat interval. The saved
+translation repeated that error. Use the [timing examples](evaluation/webgpu/README.md#review-short-purchase-notes)
+alongside fresh, longer inputs. Keep both candidates on quality hold.
+The desktop test covers one changed note beside an unchanged one. The
+game test did not edit any build.
+
 ### PLaMo 3 Translate 8B with menu preparation
 
 On December 13, 2026, the [two-panel experiment](evaluation/webgpu/hideout/README.md#plamo-menu-preparation)
@@ -108,9 +138,9 @@ cache. These times start at script observation and end at label update.
 They exclude the initial hover detection interval and screen presentation.
 
 Menu preparation took 12.093 and 13.116 seconds on restart. In both cases
-the first observed note arrived after preparation. The four-second target
-with preparation still in progress remains unverified. The experiment
-released the model on a timer in the Hideout. It did not test a match,
+the first observed note arrived after preparation. That earlier experiment
+did not measure a hover during preparation. A timer triggered the
+release in the Hideout. The test did not cover a match,
 post-match return, or a production scheduler. Some priority and late-game
 instructions were ambiguous in Japanese. No model or language pair has
 passed the quality checks.

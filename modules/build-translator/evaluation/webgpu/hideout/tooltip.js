@@ -71,9 +71,9 @@
             return false;
         }
         if (!hover || !same(hover,note())) return false;
-        if (m.id === "status" && m.stage === "resuming" && hover.paused) {
+        if (m.id === "status" && m.stage === "resuming" && hover.retryOnResume) {
             hover.status.visible = false;
-            hover.paused = hover.done = hover.sent = false;
+            hover.retryOnResume = hover.paused = hover.done = hover.sent = false;
             hover.start = Date.now();
             issue();
             return false;
@@ -81,6 +81,7 @@
         if (m.id !== hover.id || hover.done) return false;
         hover.done = true;
         hover.status.visible = false;
+        hover.retryOnResume = m.stage === "paused" || m.error === "OwnerClosed";
         if (m.stage === "paused") {
             hover.paused = true;
             hover.status.text = "試合中は新規翻訳を停止中";
@@ -91,6 +92,9 @@
             hover.label.text = m.text;
             hover.native.visible = false;
             hover.label.visible = true;
+            if (m.route === "menu" && m.stored === true) {
+                client.SetURL(url + "#displayed-" + hover.id);
+            }
         }
         var info = {at:Date.now(), elapsed:Date.now()-hover.start, applied:!!hover.applied,
             paused:!!hover.paused, chars:hover.text.length, out:hover.applied ? m.text.length : 0};

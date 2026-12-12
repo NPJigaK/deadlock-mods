@@ -76,7 +76,9 @@ An evaluation sample does not grant permission to train on it.
 
 - Check each source against the final translation. Record the intended action,
   who or what it concerns, conditions, negation, exceptions, sequence,
-  priority, numbers and any unresolved shorthand. Distinguish a wrong
+  priority, numbers and any unresolved shorthand. Check [effect duration
+  versus repeat interval](webgpu/README.md#review-short-purchase-notes)
+  even when the number and unit are correct. Distinguish a wrong
   instruction from awkward wording. An unresolved reading stays unverified.
 - Compare text alone and available context on the same examples. Look for
   improved terminology, invented advice and extra time. Test long-text
