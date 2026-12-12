@@ -51,13 +51,14 @@ export function shopRequest(prompt, { text, item, category }, terms = []) {
     return ggufRequest(prompt, text, background, terms);
 }
 
-async function gguf(prompt, background) {
+async function gguf(prompt, background, mode) {
     const { Wllama } = await import('/wllama.js');
     const w = new Wllama({ default: location.origin + '/wllama.wasm' });
     const models = await w.modelManager.getModels();
     if (models.length !== 1) throw Error('Missing or ambiguous GGUF cache');
     await w.loadModel(models[0], {
         n_ctx: 512, n_gpu_layers: 99, n_threads: 1, log_level: 2, seed: 1,
+        ...(mode === 'meaning' && {rpc_workers:0}),
         ...(prompt === 'gemma' && { reasoning: false }),
     });
     return async note => {
@@ -110,7 +111,7 @@ export async function measure({ format, prompt, notes, mode }) {
         };
     }
     const background = guidance(mode);
-    const run = format === 'onnx' ? await onnx(background) : await gguf(prompt, background);
+    const run = format === 'onnx' ? await onnx(background) : await gguf(prompt, background, mode);
     const setupMs = Math.round(performance.now());
     const rows = [];
     for (const [i, note] of notes.entries()) {

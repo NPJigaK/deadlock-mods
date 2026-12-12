@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { digest, planPrompts, planStages, relevantTerms } from './stages.mjs';
+import { digest, expandShopFragments, meaningHints, planMeaning, planPrompts, planStages, relevantTerms } from './stages.mjs';
 import { ggufRequest, guidance } from './translate.js';
+import { requestFor } from './hideout/translations.js';
 
 const read = name => JSON.parse(readFileSync(join(import.meta.dirname, name), 'utf8'));
 const terms = read('trial-terms.json');
@@ -25,6 +26,49 @@ assert.throws(() => planStages(notes, models['hy-onnx'], terms));
 assert.throws(() => planPrompts(notes, models['plamo-8'], terms));
 assert.throws(() => planPrompts([' '], models['index-9'], terms));
 assert.equal(guidance('plain'), '');
+const names = [{source:'Quiet Bell',target:'静かな鐘'}];
+const mixed = 'Vs. roots. Use Quiet Bell for 2.5s every 14 seconds. Save 20 souls.';
+assert.deepEqual(meaningHints(mixed, names), [
+    ...names,
+    {source:'for 2.5s',target:'2.5秒間'}, {source:'every 14 seconds',target:'14秒ごとに'},
+]);
+assert.deepEqual(meaningHints('Compare A vs B, every 3 stacks, for 1 slot. Quiet Bells.', names), []);
+assert.deepEqual(meaningHints('For 7s, then for 7s.', []), [
+    {source:'For 7s',target:'7秒間'}, {source:'for 7s',target:'7秒間'},
+]);
+assert.throws(() => planMeaning([mixed], models['index-9'], terms));
+assert.equal(expandShopFragments('Vs roots. Becomes Quiet Bell if needed.', names),
+    'Against roots. Upgrades to Quiet Bell if needed.');
+for (const unchanged of ['A vs B.', 'Vs shields unless ahead.', 'Becomes quiet.',
+    'Becomes Quiet Bells.', 'Becomes Quiet Bell shaped.', 'Vs healers?', 'Vs. shields only.']) {
+    assert.equal(expandShopFragments(unchanged, names), unchanged);
+}
+for (const model of [models['plamo-8'], models['hy-q8']]) {
+    const {requests, study} = planMeaning([mixed,control.text,mixed],model,terms,names);
+    const [hit,miss,copy] = study.cases;
+    const [a,b,c,d,e] = hit.calls.map(id => requests[id-1]);
+    const menu = {terms,prompt:model.prompt,request:ggufRequest(model.prompt,'',guidance('context'))};
+    assert.deepEqual(a, requestFor(menu,mixed));
+    assert.deepEqual(requests[miss.calls[0]-1], requestFor(menu,control.text));
+    assert.deepEqual(hit, copy);
+    assert.deepEqual(miss.calls.slice(0,2),miss.calls.slice(2,4).reverse());
+    assert.equal(miss.calls[4],miss.calls[0]);
+    assert.equal(requests.length, 8);
+    assert.equal(new Set(hit.calls).size, 5);
+    assert.ok(JSON.stringify(e).includes('Against roots.'));
+    const bare = planMeaning(['Vs healing.'], model, terms);
+    const [base,context,more,none,expanded] = bare.study.cases[0].calls;
+    assert.equal(context,more);
+    assert.equal(base,none);
+    assert.notEqual(base,expanded);
+    assert.deepEqual(requests.map(digest),study.requestSha256);
+    for (const request of [a,b,c,d]) {
+        const written = JSON.stringify(request);
+        assert.ok(written.includes(mixed) && written.includes('ソウル'));
+        assert.equal(written.includes('静かな鐘'),request === c || request === d);
+        assert.equal(written.includes('14秒ごとに'),request === c || request === d);
+    }
+}
 assert.ok(guidance('context').length > 0 && guidance('advice').length > guidance('context').length);
 for (const model of [models['plamo-8'], models['index-9'], models['hy-q8']]) {
     const prompts = planPrompts([first.text, control.text, first.text], model, terms);

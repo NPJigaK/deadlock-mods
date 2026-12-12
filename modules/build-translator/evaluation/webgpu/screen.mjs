@@ -6,25 +6,26 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
-import { planPrompts, planStages } from './stages.mjs';
+import { planMeaning, planPrompts, planStages } from './stages.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const read = name => JSON.parse(readFileSync(join(here, name), 'utf8'));
 const [root, id, output, mode = 'plain', input = join(here, 'notes.json'), glossaryPath] = process.argv.slice(2);
 const model = read('models.json')[id];
-if (!model?.files || !output || existsSync(output) || !['plain', 'context', 'advice', 'stages', 'prompts'].includes(mode)) {
-    throw Error('Expected asset directory, model ID, new output file, mode, [notes.json], [prompt terms.json]');
+if (!model?.files || !output || existsSync(output) || !['plain', 'context', 'advice', 'stages', 'prompts', 'meaning'].includes(mode)) {
+    throw Error('Expected asset directory, model ID, new output file, mode, [notes.json], [terms.json]');
 }
-if (glossaryPath && mode !== 'prompts') throw Error('Override terms only in prompts mode');
+if (glossaryPath && !['prompts','meaning'].includes(mode)) throw Error('Unexpected glossary argument');
 const dest = relative(resolve(here, '../../../..'), resolve(output));
 if (!isAbsolute(dest) && !dest.startsWith('..' + sep) && !dest.split(sep).includes('.local')) {
     throw Error('Use an ignored .local directory for output in this checkout');
 }
 if (!statSync(dirname(output)).isDirectory()) throw Error('Missing result directory');
 const notes = JSON.parse(readFileSync(input, 'utf8'));
-const planner = mode === 'stages' ? planStages : mode === 'prompts' ? planPrompts : null;
-const plan = planner ? planner(notes, model, glossaryPath
-    ? JSON.parse(readFileSync(glossaryPath, 'utf8')) : read('trial-terms.json')) : null;
+const custom = glossaryPath ? JSON.parse(readFileSync(glossaryPath, 'utf8')) : undefined;
+const plan = mode === 'meaning' ? planMeaning(notes, model, read('trial-terms.json'), custom)
+    : mode === 'prompts' ? planPrompts(notes, model, glossaryPath ? custom : read('trial-terms.json'))
+    : mode === 'stages' ? planStages(notes, model, read('trial-terms.json')) : null;
 const requests = plan?.requests ?? notes;
 if (!plan && (!Array.isArray(notes) || !notes.length || notes.some(x => typeof x !== 'string' || !x))) {
     throw Error('Expected a nonempty array of nonempty strings');
@@ -108,7 +109,7 @@ async function open() {
     return page;
 }
 try {
-    deadline = setTimeout(() => browser?.close(), mode === 'prompts' ? 600000 : plan ? 360000 : 150000);
+    deadline = setTimeout(() => browser?.close(), ['prompts','meaning'].includes(mode) ? 600000 : plan ? 360000 : 150000);
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     const origin = 'http://127.0.0.1:' + server.address().port;
     const setup = await open();

@@ -48,6 +48,74 @@ export function planPrompts(notes, model, glossary) {
         requestSha256:requests.map(digest)}};
 }
 
+// Experimental EN -> JA hints. A fragment only constrains the input, never the output.
+// Keep both time relations separate even when the values are equal.
+export function meaningHints(text, items) {
+    const hints = relevantTerms(text, items);
+    for (const [pattern, suffix] of [
+        [/\bfor\s+(\d+(?:\.\d+)?)\s*(?:s|secs?|seconds?)\b/giu, '秒間'],
+        [/\bevery\s+(\d+(?:\.\d+)?)\s*(?:s|secs?|seconds?)\b/giu, '秒ごとに'],
+    ]) {
+        for (const [source, value] of text.matchAll(pattern)) {
+            if (!hints.some(h => h.source === source)) hints.push({source, target:value + suffix});
+        }
+    }
+    return hints;
+}
+
+const purchaseContext = guidance('context') +
+    ' A note starting with VS lists threats to counter. Becomes followed by an item names an upgrade.' +
+    ' Keep allies, opponents, conditions and negatives distinct. For indicates duration, every indicates frequency.';
+
+// Compare a narrowly scoped expansion on the model side only. Never infer
+// effects from comparisons inside a sentence or treat a state as an item.
+export function expandShopFragments(text, items) {
+    const head = /^\s*vs\.?\s+([^.!?\n:;]+)(?=\.|$)/iu.exec(text);
+    if (head && head[1].trim().split(/\s+/).length <= 6 &&
+        !/\b(if|unless|not|except|when|without|only|instead|before|after|until|never|vs)\b/iu.test(head[1])) {
+        text = text.replace(/^(\s*)vs\.?(?=\s)/iu, '$1Against');
+    }
+    return text.replace(/(^|[.!?]\s+)becomes\s+/giu, (prefix, separator, offset) => {
+        const rest = text.slice(offset + prefix.length);
+        const named = items.some(({source}) => rest.startsWith(source) &&
+            /^(?:[.!?]|\s+(?:if|when|unless)\b|\s*$)/iu.test(rest.slice(source.length)));
+        return named ? separator + 'Upgrades to ' : prefix;
+    });
+}
+
+// A matches the menu. B changes context, C adds matched hints to B, D adds them to A.
+// E compares D with an explicit reading of shop shorthand. Reuse identical requests.
+export function planMeaning(notes, model, glossary, items = []) {
+    validate(notes, model, glossary);
+    if (!['hy','plamo'].includes(model.prompt) || !Array.isArray(items)) {
+        throw Error('Expected a paired menu model and an array of item names');
+    }
+    const requests = [ggufRequest(model.prompt, 'This is a purchase tip.')];
+    const ids = new Map();
+    const cases = notes.map((text, i) => {
+        if (!filled(text)) throw Error('Expected note text at row ' + (i+1));
+        const terms = relevantTerms(text, glossary);
+        const hints = meaningHints(text, items);
+        const expanded = expandShopFragments(text, items);
+        const calls = [];
+        const variants = hints.length ? [0,1,2,3] : [0,1];
+        if (expanded !== text) variants.push(4);
+        for (let j = 0; j < variants.length; j++) {
+            const k = variants[(i+j) % variants.length];
+            const background = k === 1 || k === 2 ? purchaseContext : guidance('context');
+            const request = ggufRequest(model.prompt, k === 4 ? expanded : text, background, k < 2 ? terms : terms.concat(hints));
+            const key = JSON.stringify(request);
+            if (!ids.has(key)) ids.set(key, requests.push(request));
+            calls[k] = ids.get(key);
+        }
+        if (!hints.length) [calls[2],calls[3]] = [calls[1],calls[0]];
+        calls[4] ??= calls[3];
+        return {calls, matched:hints.map(t => t.source), expanded:expanded !== text};
+    });
+    return {requests, study:{warmup:1, cases, glossarySha256:digest(glossary), itemsSha256:digest(items),
+        requestSha256:requests.map(digest)}};
+}
+
 export function planStages(notes, model, glossary) {
     validate(notes, model, glossary);
     // The map lives for one model, tokenizer, target, engine and sampling configuration.

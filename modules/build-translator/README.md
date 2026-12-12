@@ -23,8 +23,10 @@ The Download prototype can show saved translations with the model
 unloaded after a game restart. In a [paired Hideout comparison](#paired-menu-comparison),
 Hy-MT3 was faster on all eight new notes. Both models still changed
 important advice. Neither reached the four-second goal when a full reload
-was required. Next, test whether the same short instructions and reviewed
-terms preserve counterplay, upgrades and durations on new material.
+was required. A [desktop meaning comparison](evaluation/webgpu/README.md#check-meaning-against-the-menu-request)
+found that targeted hints can clarify duration and improve item names,
+but also change the meaning of nearby words. Both models remain on hold.
+The experimental request variants are confined to the evaluation tool.
 Follow the [evaluation plan](evaluation/README.md#candidate-screen).
 Production model, runtime and hosting choices remain open.
 
@@ -90,6 +92,24 @@ The build checks its entry and archive checksums. The local draft's
    distribution origin unavailable, and relaunch with the same VPK installed.
    Hover a different English note this edition has never translated. Check its
    visible Japanese output with the distribution origin still unavailable.
+
+## Desktop check of English shop notes
+
+On December 13, 2026, the standalone harness compared five input variants
+on both paired models. The original requests matched the menu for all
+41 notes per model. Each model made 134 distinct scored calls. The
+20 new English notes were kept separate from nine known examples and
+12 authored checks. All results came from local WebGPU after browser
+restart with the app server stopped.
+
+On six new notes with a reviewed item name, both models used the expected
+Japanese spelling once with the baseline and six times with matching
+hints. One model also assigned the name to an unrelated abbreviation.
+Both recovered a known duration. A new note preserved the time but
+reversed who was hit. Longer instructions sometimes appeared in the
+output. An authored contrast between the two teams failed on both
+models with the short context. These results do not qualify a language
+pair or establish in-game speed. Keep the original note accessible.
 
 ## WebGPU check on Deadlock client 6913
 

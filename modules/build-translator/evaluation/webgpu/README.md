@@ -177,6 +177,49 @@ side, ownership, quantity, exception and order, even when the expected
 term occurs. Compare complete warm call times for the same notes. Keep
 setup, repeats, truncation and missing results separate.
 
+## Check meaning against the menu request
+
+Use `meaning` for the two paired menu models. This English-to-Japanese
+diagnostic runs on desktop WebGPU. It does not install a VPK or change
+the shop. Use the same ordered array of note strings for both runs.
+
+```powershell
+node screen.mjs .local/models hy-q8 .local/results/hy-meaning.json meaning decisions.json
+node screen.mjs .local/models plamo-8 .local/results/plamo-meaning.json meaning decisions.json
+node --test stages.test.mjs hideout/translations.test.mjs
+```
+
+Optionally append a JSON path with manually checked item names for the
+game UI language. Each entry has a source name and a target label, for
+example `[{"source":"Quiet Bell","target":"静かな鐘"}]`. Use the identical
+list for both runs. Keep extracted labels local. This list supplements
+the original trial terms. No visible item or category is added.
+
+| Column | Context | Additional information |
+| --- | --- | --- |
+| A | Original short description | Menu baseline, including the original matched terms |
+| B | Longer description of counters, upgrades, sides and time | Same terms as A |
+| C | Same as B | Matching names and English duration or interval phrases |
+| D | Same as A | Same hints as C |
+| E | Same as A | Same hints as D, with selected English fragments expanded for inference |
+
+The two hand-written time rules in [stages.mjs](stages.mjs) retain the
+number for phrases such as `for 4s` and `every 4s`. E tests whether
+`Against` clarifies a short leading `Vs` and whether `Upgrades to`
+helps with a sentence starting with `Becomes` and a listed item.
+Scope is intentionally narrow. Neither heuristic establishes the
+author's intent. The source and model output stay intact in the report.
+Read both clauses and check for side effects on other names, pronouns,
+shorthand, effects and exceptions. A correct name alone cannot pass a note.
+
+Read `study.cases[i].calls` from A through E as one-based row IDs.
+For example, compare `rows[calls[0] - 1]` with `rows[calls[4] - 1]`.
+`matched` lists extra hints only. `expanded` flags input changes in E.
+Exclude the first warmup call. Identical requests share one call and
+one timing. Report changed requests separately. Freeze source groups
+and expected readings first. Keep known errors and invented contrasts
+separate from new material and from the owner's blind review.
+
 ## Blind review
 
 After screening, freeze a new English array for two candidates. Set
@@ -228,5 +271,5 @@ answer export and reload.
   The count excludes workers and does not measure GPU time. Check actual
   kernels, CPU work and frame times in the embedded client before release.
   The driver uses a 150-second limit per screen (360 seconds for `stages`
-  and 600 seconds for `prompts`), independent of the
+  and 600 seconds for `prompts` and `meaning`), independent of the
   [player-facing timing goals](../README.md#timing-and-game-impact).
