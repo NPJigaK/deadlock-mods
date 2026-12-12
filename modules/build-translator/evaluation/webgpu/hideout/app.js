@@ -1,17 +1,21 @@
 // SPDX-License-Identifier: MPL-2.0
 // Hideout experiment. Note text and results stay on this test origin.
 import { settings } from './settings.js';
+import { entryFor, noteStore, requestFor } from './translations.js';
 
 const prefix = 'build-translator:v1:';
 const wasControlled = Boolean(navigator.serviceWorker?.controller);
 const base = new URL('./', location.href);
 let current, setup, stage = 'boot', seq = 0, modelBytes = 0;
-let profile;
+let profile, runtime, forward;
+const cancel = new AbortController();
+const modelURL = new URL(settings.model,base).href;
 function report(message) {
     document.title = prefix + JSON.stringify(message);
 }
 function phase(name, detail = {}) {
     stage = name;
+    if (forward) return forward(name,detail);
     report({ id: 'status', seq: ++seq, stage, ...detail });
 }
 function checkWorker() {
@@ -37,7 +41,7 @@ async function control() {
 }
 async function verifiedFile(cache) {
     const spec = settings.file;
-    const key = await cache.getNameFromURL(settings.model);
+    const key = await cache.getNameFromURL(modelURL);
     const marker = 'verified:' + spec.sha256;
     const existing = await cache.open(key);
     if (existing?.size === spec.bytes && existing.lastModified &&
@@ -45,11 +49,10 @@ async function verifiedFile(cache) {
         profile.cache = 'retained';
         return existing;
     }
-    if (wasControlled && !existing) throw Error('Cache absent after restart');
     if (!existing || existing.size !== spec.bytes) {
-        if (wasControlled || profile.freeMiB * 1048576 < spec.bytes) throw Error('Missing space or model');
+        if ((wasControlled && !settings.request) || profile.freeMiB * 1048576 < spec.bytes) throw Error('Missing space or model');
         phase('download', { total: spec.bytes });
-        const response = await fetch(settings.model, { cache:'no-store', credentials:'omit', referrerPolicy:'no-referrer' });
+        const response = await fetch(modelURL, { signal:cancel.signal, cache:'no-store', credentials:'omit', referrerPolicy:'no-referrer' });
         if (!response.ok || !response.body) throw Error('Download');
         let last = 0;
         const counted = response.body.pipeThrough(new TransformStream({
@@ -64,7 +67,7 @@ async function verifiedFile(cache) {
             },
         }));
         // Stream to the normal wllama OPFS backend. No model-sized ArrayBuffer.
-        await cache.write(key, counted, { originalSize: spec.bytes, originalURL: settings.model, etag: '' });
+        await cache.write(key, counted, { originalSize: spec.bytes, originalURL: modelURL, etag: '' });
     }
     phase('verify', { done: modelBytes });
     const file = await cache.open(key);
@@ -117,7 +120,7 @@ async function start() {
         if (/adapter_info:/.test(line)) profile.workerVendor = line.match(/vendor: ([a-z0-9_-]+)/i)?.[1];
     };
     const url = file => new URL(file, base).href;
-    const w = new Wllama({default: url('wllama.wasm')}, {
+    const w = runtime = new Wllama({default: url('wllama.wasm')}, {
         logger: { debug:logger, log:logger, warn:logger, error:logger },
     });
     w.setCompat({wasm:url('compat.wasm')});
@@ -126,7 +129,8 @@ async function start() {
     phase('load', {profile});
     const loading = performance.now();
     try {
-        await w.loadModel([file], { n_ctx:512, n_threads:1, rpc_workers:0, n_gpu_layers:99, log_level:2, seed:1 });
+        const options = settings.inference ?? {n_ctx:512,n_threads:1,rpc_workers:0,n_gpu_layers:99,seed:1};
+        await w.loadModel([file], {...options,log_level:2});
     } catch (error) {
         // Keep only a known failing API or error category. Never forward
         // arbitrary exception messages, URLs or the input to the game log.
@@ -162,99 +166,137 @@ async function retire() {
     if (registration?.scope !== base.href) throw Error('Unexpected scope');
     const { CacheManager } = await import('./wllama.js');
     const cache = new CacheManager();
-    const key = await cache.getNameFromURL(settings.model);
+    const key = await cache.getNameFromURL(modelURL);
     await cache.delete(key);
     if (await cache.open(key)) throw Error('File retained');
     localStorage.removeItem('verified:' + settings.file.sha256);
+    if (settings.request) {
+        await caches.delete(noteStore(settings));
+        if (await caches.has(noteStore(settings))) throw Error('Translations retained');
+    }
     const name = 'q8-' + settings.lock;
     await caches.delete(name);
     if (await caches.has(name) || !(await registration.unregister())) throw Error('Shell retained');
 }
 
-// The menu and tooltip are different documents on one dedicated test origin.
-// Only the holder of this browser lock may own a model. No note leaves the origin.
-const bus = settings.request && new BroadcastChannel('shop-' + settings.lock);
+// A dedicated frame owns setup, nested workers and inference. Discarding it
+// also stops a load that has not yet reached wllama's worker creation step.
+const inEngine = window.parent !== window && location.hash === '#engine';
+const bus = settings.request && !inEngine && new BroadcastChannel('shop-' + settings.lock);
 const modelLock = 'model-' + settings.lock;
-let ownsModel = false, sequence = Promise.resolve(), idle;
-function enqueue(work) {
-    const next = sequence.then(work);
-    sequence = next.catch(() => {});
-    return next;
-}
+let ownsModel = false, session, pausedNote = false;
 function elect() {
     if (ownsModel) return true;
     return new Promise((resolve, reject) => {
         navigator.locks.request(modelLock, {ifAvailable:true}, lock => {
             ownsModel = Boolean(lock);
             resolve(ownsModel);
-            if (lock) return new Promise(() => {}); // held for the lifetime of the menu
+            if (lock) return new Promise(() => {}); // held across cache-only intervals
         }).catch(reject);
     });
 }
-async function release() {
-    clearTimeout(idle);
-    if (!setup) return;
-    const engine = await setup;
-    phase('releasing');
+async function generate(request) {
+    const {w,snapshot} = await setup;
+    const before = await snapshot();
     const t = performance.now();
-    await engine.close();
-    setup = null;
-    phase('released', {ms:Math.round(performance.now()-t)});
+    const answer = await w.createChatCompletion(request);
+    const ms = Math.round(performance.now()-t);
+    const after = await snapshot();
+    const choice = answer.choices[0];
+    if (!choice?.message?.content?.trim() || choice.finish_reason !== 'stop') throw Error('Incomplete');
+    return {stage:'complete',text:choice.message.content,ms,route:'menu',
+        profile:{...profile},downloaded:0,
+        dispatch:before && after ? after.dispatch-before.dispatch : null,
+        submit:before && after ? after.submit-before.submit : null};
 }
 function prepare() {
-    if (!setup) {
-        modelBytes = 0;
-        setup = start();
-    }
-    return setup;
+    if (session) return;
+    const frame = document.createElement('iframe');
+    frame.hidden = true;
+    const run = session = {frame, pending:new Set(), queue:Promise.resolve()};
+    run.ready = new Promise((resolve,reject) => {
+        frame.onload = () => {
+            if (session !== run) return;
+            try {
+                resolve(frame.contentWindow.engine.start((name,detail) => {
+                    if (session === run) phase(name,detail);
+                }));
+            } catch (error) { reject(error); }
+        };
+        frame.onerror = () => reject(Error('Engine frame'));
+        frame.src = new URL('./#engine',base).href;
+        document.body.append(frame);
+    });
+    run.ready.then(details => {
+        if (session === run) phase('prepared',details);
+    }, error => {
+        if (session !== run) return;
+        const details = frame.contentWindow.engine?.diagnostics();
+        stop('unavailable');
+        phase('setup-failed',{...details,error:error.name});
+    });
+    bus.postMessage({type:'resuming'});
 }
-function requestFor(text) {
-    const request = structuredClone(settings.request);
-    request.messages[0].content = text;
-    const glossary = [];
-    for (const {source,target} of settings.terms) {
-        const phrase = new RegExp('(?<![\\p{L}\\p{N}_])' + source + '(?![\\p{L}\\p{N}_])', 'iu');
-        const match = phrase.exec(text);
-        if (match) glossary.push({source:match[0],target});
-    }
-    if (glossary.length) request.chat_template_kwargs.glossary = glossary;
-    return request;
+function stop(reason = 'paused') {
+    const run = session;
+    session = null;
+    if (!run) return;
+    for (const reply of run.pending) reply({stage:reason,text:null});
+    run.frame.contentWindow.engine?.cancel();
+    run.frame.remove();
 }
-async function runLocal(id, text, route) {
-    clearTimeout(idle);
-    try {
-        const {w,snapshot} = await prepare();
-        phase('inference', {profile});
-        const before = await snapshot();
-        const t = performance.now();
-        const answer = await w.createChatCompletion(requestFor(text));
-        const ms = Math.round(performance.now()-t);
-        const after = await snapshot();
-        const choice = answer.choices[0];
-        if (!choice?.message?.content?.trim() || choice.finish_reason !== 'stop') throw Error('Incomplete');
-        const result = {id,stage:'complete',text:choice.message.content,ms,route,
-            profile:{...profile}, downloaded:modelBytes,
-            dispatch: before && after ? after.dispatch-before.dispatch : null,
-            submit: before && after ? after.submit-before.submit : null};
-        modelBytes = 0;
-        return result;
-    } catch (error) {
-        return {id,stage,profile,text:null,error:error.name,downloaded:modelBytes};
-    } finally {
-        // A repeatable surrogate for unloading at match entry, without joining a match.
-        idle = setTimeout(() => enqueue(release), settings.idleMs);
-    }
+function cached(id,text) {
+    return {id,stage:'complete',route:'cache',text,downloaded:0,dispatch:0,submit:0};
 }
 if (bus) bus.onmessage = ({data}) => {
+    if (!ownsModel && data.type === 'resuming') {
+        if (pausedNote) phase('resuming');
+        return;
+    }
     if (!ownsModel || data.type !== 'translate' || !/^\d+-\d+$/.test(data.id)) return;
-    enqueue(async () => {
-        const answer = await runLocal(data.id,data.text,'menu');
-        bus.postMessage({type:'answer',token:data.token,answer});
-        phase('served',{ms:answer.ms});
+    const run = session;
+    const reply = result => {
+        run?.pending.delete(reply);
+        bus.postMessage({type:'answer',token:data.token,answer:{id:data.id,...result}});
+    };
+    if (!run) {
+        if (stage === 'setup-failed') return reply({stage:'unavailable',text:null});
+        reply({stage:'paused',text:null});
+        return phase('paused-miss');
+    }
+    run.pending.add(reply);
+    run.queue = run.queue.then(async () => {
+        if (run !== session) return;
+        const request = requestFor(settings,data.text);
+        const entry = await entryFor(settings,request).catch(() => null);
+        // Another panel could have completed the same request while we queued.
+        const hit = await entry?.read().catch(() => null);
+        if (run !== session) return;
+        if (hit) return reply(cached(data.id,hit));
+        await run.ready;
+        if (run !== session) return;
+        phase('inference');
+        const result = await run.frame.contentWindow.engine.generate(request);
+        if (run !== session) return;
+        try {
+            await entry?.write(result.text);
+            result.stored = Boolean(entry);
+        } catch { result.stored = false; }
+        if (run !== session) return;
+        reply(result);
+        phase('served',{ms:result.ms,stored:result.stored});
+    }).catch(error => {
+        if (run === session) reply({stage:'inference',error:error.name,text:null});
     });
 };
 async function translateFromTooltip(id,text) {
-    if (await elect()) return enqueue(() => runLocal(id,text,'tooltip'));
+    // Hits never wait for model ownership, download, preparation or a busy queue.
+    try {
+        const entry = await entryFor(settings,requestFor(settings,text));
+        const hit = await entry.read();
+        if (hit) return cached(id,hit);
+    } catch { /* A storage failure still allows live translation in the menu. */ }
+    // Only the menu may start the engine. A late tooltip cannot undo a pause.
     // Different tooltip documents can assign the same local hover ID.
     const token = crypto.randomUUID();
     return new Promise(resolve => {
@@ -281,19 +323,21 @@ async function translateFromTooltip(id,text) {
 
 async function receive() {
     const hash = location.hash.slice(1);
-    if (bus && hash === 'prepare-' + settings.lock) {
+    const simulation = bus && hash === 'simulate-' + settings.lock;
+    if (bus && (hash === 'prepare-' + settings.lock || (simulation && !wasControlled))) {
         try {
             if (!(await elect())) return phase('other-owner');
-            await prepare();
-            phase('prepared', {profile,downloaded:modelBytes});
-            modelBytes = 0;
+            prepare();
         } catch (error) {
-            report({id:'status',stage,profile,downloaded:modelBytes,error:error.name});
+            phase('setup-failed',{error:error.name});
         }
         return;
     }
-    if (bus && ownsModel && hash === 'release-' + settings.lock) {
-        await enqueue(release);
+    if (bus && (simulation || hash === 'release-' + settings.lock || hash === 'match-' + settings.lock)) {
+        if (!(await elect())) return phase('other-owner');
+        const t = performance.now();
+        stop();
+        phase('released',{ms:Math.round(performance.now()-t)});
         return;
     }
     if (hash === 'retire-' + settings.lock) {
@@ -317,8 +361,12 @@ async function receive() {
         const text = decodeURIComponent(request[2]);
         if (!text.trim() || text.length > 1200 || /<\|/.test(text)) throw Error('Input');
         if (bus) {
+            pausedNote = false;
             const answer = await translateFromTooltip(id,text);
-            if (id === current) report(answer);
+            if (id === current) {
+                report(answer);
+                pausedNote = answer.stage === 'paused';
+            }
             return;
         }
         modelBytes = 0;
@@ -345,5 +393,22 @@ async function receive() {
         if (id === current) report({id, text:null, stage, profile, downloaded:modelBytes, error:error.name});
     }
 }
-window.addEventListener('hashchange', receive);
-receive();
+if (inEngine) {
+    const diagnostics = () => ({profile,downloaded:modelBytes});
+    window.engine = {
+        async start(onPhase) {
+            forward = onPhase;
+            setup = start();
+            await setup;
+            return diagnostics();
+        },
+        generate, diagnostics,
+        cancel() {
+            cancel.abort();
+            runtime?.exit().catch(() => {});
+        },
+    };
+} else {
+    window.addEventListener('hashchange', receive);
+    receive();
+}

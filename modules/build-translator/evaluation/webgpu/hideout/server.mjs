@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export function serve(dir, prefix, localModel) {
-    const names = new Set(['index.html','app.js','preflight.js','settings.js','sha256.js','wllama.js','wllama.wasm','compat.wasm','sw.js','licenses.txt']);
+    const names = new Set(['index.html','app.js','translations.js','preflight.js','settings.js','sha256.js','wllama.js','wllama.wasm','compat.wasm','sw.js','licenses.txt']);
     if (localModel) names.add('model.gguf');
     return createServer((req,res) => {
         const name = req.url.startsWith(prefix) ? req.url.slice(prefix.length) || 'index.html' : null;

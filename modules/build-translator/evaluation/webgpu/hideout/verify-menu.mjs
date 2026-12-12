@@ -40,6 +40,12 @@ async function comparePreparation(menu,page) {
     // including polling, not pointer motion or the game's label update.
     const text='Only buy this when you can keep 800 souls.';
     for (const [index,offset] of [0,5000,'ready'].entries()) {
+        // These are deliberately uncached controls in a disposable test profile.
+        await page.evaluate(async () => {
+            const {settings} = await import('./settings.js');
+            const {noteStore} = await import('./translations.js');
+            await caches.delete(noteStore(settings));
+        });
         await menu.evaluate(lock => {
             history.replaceState(null,'',location.pathname);
             location.hash='release-'+lock;
@@ -102,46 +108,106 @@ async function checkRouting(menu,page) {
     assert.equal(failed.text,null);
     console.log('owner loss leaves original');
 }
-try {
-    for(const [i,text] of ["Buy this if your team needs more fire rate.", "Only buy this when you can keep 800 souls."].entries()) {
-        await open(i>0);
-        const menu=browser.pages()[0];
-        menu.on('pageerror',e=>console.log(e.message.slice(0,120)));
-        await menu.goto(url+'#prepare-'+config.lock);
-        const ready=await wait(menu,'stage','prepared');
-        console.log('prepared',JSON.stringify(ready));
-        assert.equal(ready.profile.engine,'compat');
-        assert.equal(ready.downloaded,i?0:config.file.bytes);
-        if(i)assert.equal(ready.profile.controlled,true);
-        const page=await browser.newPage();
-        await page.goto(url);
-        await wait(page,'id','boot');
-        await page.evaluate(t=>{location.hash='42-1:'+encodeURIComponent(t);},text);
-        const result=await wait(page,'id','42-1');
-        console.log('result',JSON.stringify(result));
-        assert.ok(result.route==='menu' && result.submit>0 && result.dispatch>0 && result.downloaded===0);
+async function note(page,id,text,expected) {
+    const start=performance.now();
+    await send(page,id,text);
+    const result=await wait(page,'id',id);
+    const ms=Math.round(performance.now()-start);
+    console.log(id,expected,ms,'ms',result.route,result.stage,result.ms,result.dispatch,result.submit);
+    if(expected==='paused') {
+        assert.equal(result.stage,'paused');
+        assert.equal(result.text,null);
+    } else {
+        assert.equal(result.route,expected);
         assert.match(result.text,/[ぁ-んァ-ヶ一-龥]/);
-        await menu.evaluate(lock=>{location.hash='release-'+lock;},config.lock);
-        await wait(menu,'stage','released');
-        await page.evaluate(()=>{location.hash='42-2:'+encodeURIComponent('Buy this only after boots.');});
-        const rerun=await wait(page,'id','42-2');
-        assert.ok(rerun.profile.cache==='retained' && rerun.downloaded===0 && rerun.dispatch>0);
-        assert.equal(rerun.profile.device,'WebGPU');
-        assert.ok(ready.profile.buffers > 0);
-        assert.equal(rerun.profile.buffers,ready.profile.buffers);
-        assert.equal(rerun.profile.bufferMiB,ready.profile.bufferMiB);
-        console.log('reload',rerun.ms,rerun.profile.readyMs);
-        if(i) {
-            await comparePreparation(menu,page);
-            await checkRouting(menu,page);
-        }
-        await browser.close();
-        if (!i) await new Promise(r=>srv.close(r));
+        assert.equal(result.downloaded,0);
+        if(expected==='menu') assert.ok(result.stored && result.dispatch>0 && result.submit>0);
+        else assert.deepEqual([result.dispatch,result.submit],[0,0]);
     }
+    return result;
+}
+async function mode(menu,action) {
+    await menu.evaluate(hash=>{location.hash=hash;},action+'-'+config.lock);
+}
+const first='Buy this if your team needs more fire rate.';
+const edited='Do not buy this if your team needs more fire rate.';
+const control='Buy this only after boots.';
+try {
+    await open(false);
+    let menu=browser.pages()[0];
+    await menu.goto(url+'#simulate-'+config.lock);
+    const ready=await wait(menu,'stage','prepared');
+    console.log('prepared',JSON.stringify(ready));
+    assert.equal(ready.profile.engine,'compat');
+    assert.equal(ready.downloaded,config.file.bytes);
+    let page=await browser.newPage();
+    await page.goto(url);
+    await wait(page,'id','boot');
+    const original=await note(page,'42-1',first,'menu');
+    await note(page,'42-2',control,'menu');
+    await note(page,'42-3',first,'cache');
+    await mode(menu,'match');
+    await wait(menu,'stage','released');
+    await note(page,'42-4',first,'cache');
+    await note(page,'42-5',edited,'paused');
+    await browser.close();
+    await new Promise(r=>srv.close(r));
+
+    // Start in cache-only mode. Even a newly created panel may not load a model.
+    await open(true);
+    menu=browser.pages()[0];
+    await menu.goto(url+'#simulate-'+config.lock);
+    await wait(menu,'stage','released');
+    page=await browser.newPage();
+    await page.goto(url);
+    await wait(page,'id','boot');
+    assert.equal((await note(page,'43-1',first,'cache')).text,original.text);
+    await note(page,'43-2',edited,'paused');
+    await note(page,'43-3',control,'cache');
+
+    await mode(menu,'prepare');
+    await wait(menu,'stage','load');
+    const miss=note(page,'43-4',edited,'menu');
+    const other=await browser.newPage();
+    await other.goto(url);
+    await wait(other,'id','boot');
+    await note(other,'44-1',control,'cache');
+    const rerun=await miss;
+    assert.ok(rerun.profile.controlled && rerun.profile.cache==='retained');
+    assert.equal(rerun.profile.device,'WebGPU');
+    assert.ok(ready.profile.buffers>0);
+    assert.equal(rerun.profile.buffers,ready.profile.buffers);
+    assert.equal(rerun.profile.bufferMiB,ready.profile.bufferMiB);
+    await note(page,'43-5',edited,'cache');
+    await note(page,'43-6',first,'cache');
+    await note(page,'43-7',control,'cache');
+    const interrupted='Keep your boots until the next upgrade. Never sell them to buy this before you can pay for both.';
+    await send(page,'43-8',interrupted);
+    await wait(menu,'stage','inference');
+    await send(other,'44-2','Save 2100 souls before upgrading.');
+    await mode(menu,'match');
+    assert.equal((await wait(page,'id','43-8')).stage,'paused');
+    assert.equal((await wait(other,'id','44-2')).stage,'paused');
+    await note(page,'43-9',interrupted,'paused');
+    await note(page,'43-10',first,'cache');
+    await mode(menu,'prepare');
+    await wait(menu,'stage','load');
+    await mode(menu,'match');
+    await wait(menu,'stage','released');
+    assert.equal(menu.frames().length,1);
+    await note(page,'43-11',edited,'cache');
+    await note(page,'43-12',interrupted,'paused');
+    console.log('cancelled generation, queued work and loading');
+    await other.close();
+
+    await comparePreparation(menu,page);
+    await checkRouting(menu,page);
+    await browser.close();
     await open(true);
     const p=browser.pages()[0];
     await p.goto(url+'#retire-'+config.lock);
     await wait(p,'stage','retired');
+    assert.ok(await p.evaluate(async()=>!(await caches.keys()).some(k=>k.startsWith('build-translator-notes-'))));
     console.log('retired');
 } finally {
     if(srv.listening)srv.close();

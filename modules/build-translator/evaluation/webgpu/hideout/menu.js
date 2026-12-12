@@ -3,6 +3,24 @@
     "use strict";
     var ctx = $.GetContextPanel();
     var prefix = "build-translator:v1:";
+    var url = URL_HERE;
+    var panel, served = 0, returning = false;
+    // Opt-in Hideout test only. The normal prepare and retirement URLs never
+    // schedule transitions. On a controlled restart the page starts paused.
+    function simulate(stage) {
+        if (url.indexOf("#simulate-") < 0 || returning) return;
+        if (stage === "served" && ++served === 2) {
+            $.Schedule(8, function () {
+                if (panel.IsValid()) panel.SetURL(url.replace("#simulate-", "#match-"));
+            });
+        }
+        if (stage === "paused-miss") {
+            returning = true;
+            $.Schedule(18, function () {
+                if (panel.IsValid()) panel.SetURL(url.replace("#simulate-", "#prepare-"));
+            });
+        }
+    }
     var start = Date.now(), last = start, windowStart = start, count = 0, max = 0, slow = 0;
     function tick() {
         var now = Date.now();
@@ -33,20 +51,21 @@
             "arch","fallback","fp16","maxBufferMiB","check","engine","sw","cache","workerVendor","adapterAPI",
             "readyMs","loadMs","buffers","device","layers","bufferMiB","cpu","error"]);
         if (details.error) details.cause = details.error;
-        copy(m, ["stage","total","done","ms","downloaded","error"]);
+        copy(m, ["stage","total","done","ms","downloaded","stored","error"]);
         $.Msg("[BT-Menu] " + JSON.stringify(details));
+        simulate(m.stage);
         return false;
     }
     $.Msg("[BT-Menu] start " + start);
     $.Schedule(0, tick);
     $.Schedule(0.5, function () {
-        var panel = ctx.FindChildTraverse("BTPrepareBrowser");
+        panel = ctx.FindChildTraverse("BTPrepareBrowser");
         if (!panel || typeof panel.SetURL !== "function") {
             $.Msg("[BT-Menu] no-html-panel"); return;
         }
         $.RegisterEventHandler("HTMLStartRequest", panel, function () { return false; });
         $.RegisterEventHandler("HTMLTitle", panel, onTitle);
-        panel.SetURL(URL_HERE);
+        panel.SetURL(url);
         $.Msg("[BT-Menu] requested " + Date.now());
     });
 })();

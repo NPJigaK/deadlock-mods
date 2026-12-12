@@ -35,10 +35,11 @@ The model stays binary. A worker checks a small synchronous OPFS write
 and read, storage estimates, adapter information and a compute readback
 of 42 before starting a transfer. The loader streams into wllama's cache,
 checks the byte count and SHA-256, then records the file modification
-time for reuse. On a controlled restart the prototype refuses to fetch
-a missing or partial model. A changed timestamp triggers a digest check.
+time for reuse. A changed timestamp triggers a digest check.
 The reuse marker is a performance shortcut for this experiment. Storage
-can be evicted. Interrupted setup and automatic repair are separate work.
+can be evicted. A missing or partial file can restart a transfer from the
+PLaMo menu. A tooltip cannot start a transfer. The Q8 control still refuses
+a replacement download after a controlled restart.
 
 ### PLaMo menu preparation
 
@@ -48,20 +49,36 @@ space for a temporary 5,280,445,728-byte copy of the model. The following
 commands run locally. No public endpoint or game installation is needed.
 
 ```powershell
+node --test hideout/translations.test.mjs hideout/tooltip.test.mjs
 node hideout/stage.mjs "$d/menu" "$d/node_modules" "$d/llama-license.txt" loopback plamo-8
 node hideout/verify-menu.mjs "$d/menu" .local/models/plamo-3-translate-8b-Q4_K_M.gguf
 ```
 
-The first page holds a Web Lock and prepares the model before the second
-page receives a note. The second requests translation via BroadcastChannel.
-The driver uses the compatibility runtime, checks GPU work, releases the
-model, translates again and repeats with Chrome restarted and the server
-down. After restart it also runs the same authored note at three points
-in separate reloads. It checks routing when two panels reuse a request
-ID and verifies that a disappearing owner leaves the original intact.
-It then retires the temporary installation. The prompt uses the
-short game context and only matching [trial terms](../trial-terms.json).
-There is no translation cache.
+The menu owns the model. It keeps the browser lock even when the model is
+unloaded. A disposable frame contains the loader and inference workers.
+On a simulated match start the menu stops accepting new inference jobs,
+answers outstanding requests with a pause, aborts the transfer and removes
+the frame. Returning to the menu starts a fresh load from the verified
+file. The prompt uses the short game context and only matching
+[trial terms](../trial-terms.json).
+
+Each tooltip checks [the local translation cache](translations.js) before
+contacting the menu. Only complete generations ending in `stop` are stored.
+Cache Storage holds the translation under the SHA-256 of the edition,
+model digest, inference settings and exact model request including target,
+input, instructions and matched terms. The synthetic URL is only a storage
+key. The app never sends it over HTTP. Build, author, order and the shell
+lock are irrelevant. An edit to a single note misses just that key.
+A new origin cannot see this cache. Use a dedicated origin for each test
+and keep it identical for the entire restart check.
+
+The driver closes the server and starts the same profile offline with
+the model unloaded. It checks a repeat, an edited note, an unchanged
+neighbor, a hit while a miss is waiting, cancellation during generation
+and loading, and independent replies when two tooltips use the same ID.
+It also checks the source fallback when the engine owner disappears.
+The timing controls clear only the disposable profile's translation
+store before each reload to prevent hits on the repeated note.
 
 In the `preparation` rows, `offset` is the requested delay after observing
 the load stage, in milliseconds, or `ready` for a completed load.
@@ -70,21 +87,58 @@ was still in progress. `elapsedMs` includes the browser request, pending
 setup, inference and response polling. This fixed-order check gives one
 observation per load and does not measure an in-game hover.
 
-The local game adapter also patches the dashboard. It adds a non-interactive
-HTML panel named `BTPrepareBrowser` and loads [menu.js](menu.js) with
-`URL_HERE` replaced by a quoted dedicated directory URL followed by
-`#prepare-<lock>`. For removal use `#retire-<lock>` on a fresh game start.
-Use the lock from a separate `official plamo-8` stage for both VPKs.
-Only the static application and runtime go on the host. The model comes
-directly from the pinned PFN repository. The dashboard starts setup without
-a hover. The ordinary tooltip-only adapter below does not add this panel.
+### Simulate match entry in the Hideout
 
-After a translation, 45 seconds without another request triggers a test
-release. Preparation alone does not start the timer. This simulates an
-unload without joining a match. It is not the intended scheduling policy.
-Compare `loadMs`, `readyMs`, completion `ms` and the label's `elapsed_ms`.
-The first two overlap. Do not add them together. The dashboard's timer
-gaps measure script scheduling, not frame presentation.
+These steps use the menu probe only. Follow the [module setup](../../../README.md#development)
+to set `$stock`, `$viewer` and `$packer`. Use new output directories.
+Stage with the same dependencies as the browser check. Serve the generated
+files on an approved, dedicated HTTPS origin. The [server](server.mjs)
+serves only the eleven allowed files when invoked directly. Never forward
+a local model server. Keep all URLs, game files and generated packages local.
+
+```powershell
+node hideout/stage.mjs "$d/pfn" "$d/node_modules" "$d/llama-license.txt" official plamo-8
+node hideout/server.mjs "$d/pfn" "$d/loopback-url.txt"
+```
+
+Save the approved HTTPS directory URL including its trailing slash in a
+local file named `boot-url.txt` under `$d`. Verify every response against
+the stage before installing. In a second shell with the same variables run
+
+```powershell
+python -B hideout/pack-menu.py --action simulate --site "$d/pfn" --url-file "$d/boot-url.txt" --stock $stock --viewer $viewer --packer $packer --out "$d/trial-menu"
+python -B hideout/pack-menu.py --action retire --site "$d/pfn" --url-file "$d/boot-url.txt" --stock $stock --viewer $viewer --packer $packer --out "$d/retire-menu"
+```
+
+1. Record the active build, add-on slot and trial VPK hash. With the game
+   closed install only `trial-menu/test_dir.vpk`. Do not enter matchmaking.
+   Use an English build with several annotated shop items. The first
+   `simulate` boot prepares the model from PFN. Leave two different notes
+   visible in turn until each finishes. Confirm `route=menu` and GPU work.
+2. Eight seconds after the second completion the dashboard simulates
+   match entry. Confirm `released`. Reopen one of the notes. Expect
+   `route=cache` and no inference. An unseen note keeps the original
+   visible with the pause explanation. The first paused miss schedules
+   a simulated return after 18 seconds. Keep hovering to check automatic
+   retry. This scenario runs once per launch. The `prepare` action omits
+   these scheduled transitions.
+3. Stop the host and relay, verify the URL is unavailable, quit and
+   relaunch with the same VPK. A controlled `simulate` boot starts
+   cache-only. Repeat the hit and try a different, unseen note. After
+   return require retained model data, zero model bytes and a complete
+   translation in the original slot. Record cache hits and misses separately.
+4. Restore the prior build. With the game closed switch only the test
+   package to `retire-menu/test_dir.vpk`. Confirm `retired` at the next
+   dashboard start. Retirement removes this model, marker, note store,
+   shell and service worker. Quit and remove the matching test VPK.
+
+The [dashboard](menu.js) logs phase changes. The [tooltip](tooltip.js)
+logs counts and elapsed milliseconds without the note. A retry measures
+from the resume notification. Also record the whole pause separately.
+The initial polling interval and final frame presentation fall outside
+label time. The probe accepts whole notes up to 1,000 URI-encoded
+characters. Longer fields remain in the original. The status text is
+Japanese for this experiment. No real match detection is implemented.
 
 ### Embedded WebGPU compatibility
 
@@ -124,8 +178,7 @@ launch, navigation and rendering. The probes are for engineering only.
 
 ## Hideout integration
 
-The browser test above is self-contained with the documented dependencies.
-VPK integration is a separate local draft. It requires the module's
+The earlier tooltip-only Q8 adapter remains a local draft. It requires the module's
 `tools/build_ui.py`, `download/provider.js`, `ui/shop-tooltip.js` and the
 local `hideout/pack.py` adapter. Check for all four before attempting
 the following steps. See the [module setup](../../../README.md#development)

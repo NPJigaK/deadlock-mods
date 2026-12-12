@@ -39,6 +39,7 @@ const html = '<!doctype html><meta charset="utf-8"><meta name="referrer" content
     '<script type="module" src="./app.js"></script><a href="./licenses.txt">Licenses</a>';
 const assets = {
     'index.html':html, 'preflight.js':read('preflight.js'), 'app.js':read('app.js'),
+    'translations.js':read('translations.js'),
     'sha256.js':readFileSync(join(packages,'hash-wasm/dist/sha256.umd.min.js')),
     'wllama.js':library, 'wllama.wasm':readFileSync(join(vendor,'esm/wasm/wllama.wasm')),
     'compat.wasm':readFileSync(join(packages,'@wllama/wllama-compat/wasm/wllama.wasm')),
@@ -49,7 +50,8 @@ const settings = {model:mode==='official' ? address : './model.gguf',file};
 if (id === 'plamo-8') {
     settings.request = ggufRequest('plamo', '', guidance('context'));
     settings.terms = JSON.parse(read('../trial-terms.json')).map(({source,target}) => ({source,target}));
-    settings.idleMs = 45000;
+    settings.edition = 'download';
+    settings.inference = {n_ctx:512, n_threads:1, rpc_workers:0, n_gpu_layers:99, seed:1};
 }
 const sw = read('sw.js');
 const lock = digest(JSON.stringify([hashes, settings, sw]));

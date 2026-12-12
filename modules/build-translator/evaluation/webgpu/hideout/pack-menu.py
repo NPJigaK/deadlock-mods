@@ -1,0 +1,111 @@
+# SPDX-License-Identifier: MPL-2.0
+"""Build the local two-panel Hideout experiment into an empty test directory."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+from urllib.parse import urlsplit
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[2]))
+from tools import build_ui as ui
+
+stock_tooltip = ui.patch_layout
+
+
+def patch_tooltip(layout, *, static_html):
+    stock_tooltip(layout, static_html=static_html)
+    for n in ui.walk(layout["m_AST"]["m_pRoot"]["vecChildren"][-1]):
+        children = ui.children(n)
+        if ui.property_node("class", "NotesContainer") in children:
+            prop = ui.property_node
+            index = next(i for i, node in enumerate(children)
+                         if prop("id", "BuildTranslatorAnnotation") in ui.children(node))
+            children.insert(index, {
+                "eType": "PANEL", "name": "Label", "sourceLineColumn": [0, 0],
+                "vecChildren": [prop("id", "BTNoteState"), prop("visible", "false"),
+                                prop("style", "horizontal-align: right; font-size: 14px; color: #f6dfab;")],
+            })
+            return
+    raise ValueError("Missing annotation container")
+
+
+def patch_dashboard(layout, *, static_html):
+    top = layout["m_AST"]["m_pRoot"]["vecChildren"]
+    root = top[-1]
+    if [n["eType"] for n in top] != ["STYLES", "SNIPPETS", "PANEL"] or root["name"] != "CitadelDB":
+        raise ValueError("Unrecognized stock dashboard")
+    reference = {"eType": "REFERENCE_COMPILED", "name": ui.SCRIPT_REF}
+    include = {"eType": "INCLUDE", "child": reference, "sourceLineColumn": [0, 0]}
+    top.insert(1, {"eType": "SCRIPTS", "child": include, "sourceLineColumn": [0, 0]})
+    prop = ui.property_node
+    root["vecChildren"].append({
+        "eType": "PANEL", "name": "HTML", "sourceLineColumn": [0, 0],
+        "vecChildren": [prop("id", "BTPrepareBrowser"), prop("hittest", "false"),
+                        prop("hittestchildren", "false"),
+                        prop("style", "ignore-parent-flow: true; width: 2px; height: 2px; opacity: 0.01;")],
+    })
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for flag in ("site", "url-file", "stock", "viewer", "packer", "out"):
+        parser.add_argument("--" + flag, type=Path, required=True)
+    parser.add_argument("--action", choices=["prepare", "simulate", "retire"], required=True)
+    args = parser.parse_args()
+    url = args.url_file.read_text(encoding="utf-8-sig").strip()
+    parsed = urlsplit(url)
+    if (not parsed.hostname or not url.endswith("/") or parsed.username is not None
+            or parsed.query or parsed.fragment or re.search(r"[\s\\]", url)
+            or not (parsed.scheme == "https" or
+                    (parsed.scheme == "http" and parsed.hostname in ("localhost", "127.0.0.1")))):
+        parser.error("Supply a dedicated HTTPS directory or a local test directory")
+    config = (args.site / "settings.js").read_text(encoding="utf-8").strip()
+    settings = json.loads(config.removeprefix("export const settings = ").removesuffix(";"))
+    lock = settings["lock"]
+    if not settings.get("request") or not re.fullmatch("[a-f0-9]{64}", lock):
+        parser.error("Expected a staged menu experiment")
+    out = args.out.resolve()
+    out.mkdir(parents=True, exist_ok=False)
+    overlay = out / "overlay"
+    overlay.mkdir()
+    ui.UI_JS = out / "empty.js"
+    ui.UI_JS.write_text("", encoding="utf-8")
+
+    def compile_panel(name, target, patch):
+        src = (HERE / name).read_text(encoding="utf-8")
+        if src.count("URL_HERE") != 1:
+            raise ValueError("Panel template changed")
+        rendered = src.replace("URL_HERE", json.dumps(target)).replace("LOCK_HERE", json.dumps(lock))
+        script = out / name
+        script.write_text(rendered, encoding="utf-8")
+        ui.patch_layout = patch
+        layout, _ = ui.build_ui(args.stock, script, overlay, args.viewer)
+        blocks = ui.dump_blocks(args.viewer.resolve(), layout)
+        if ui.SCRIPT_REF not in repr(blocks["LaCo"]):
+            raise ValueError("Missing script reference")
+
+    # Each command runs in its own process. Retirement needs only the dashboard.
+    if args.action != "retire":
+        compile_panel("tooltip.js", url, patch_tooltip)
+    ui.LAYOUT = Path("panorama/layout/dashboard.vxml_c")
+    ui.SCRIPT = Path("panorama/scripts/build_translator_prepare.vjs_c")
+    ui.SCRIPT_REF = ui.SCRIPT.as_posix().removesuffix("_c")
+    compile_panel("menu.js", url + "#" + args.action + "-" + lock, patch_dashboard)
+    vpk = out / "test_dir.vpk"
+    subprocess.run([args.packer, "--no-progress", "--single-file", "--version", "1",
+                    "--output", vpk, overlay], check=True)
+    subprocess.run([args.packer, "--no-progress", "--verify-checksums", "all", vpk], check=True)
+    if vpk.stat().st_size > 512 * 1024:
+        raise ValueError("Unexpected test package size")
+    data = vpk.read_bytes()
+    if (url + "#" + args.action + "-" + lock).encode() not in data:
+        raise ValueError("Unexpected boot target")
+    print(args.action, len(data), hashlib.sha256(data).hexdigest())
+
+
+if __name__ == "__main__":
+    main()
