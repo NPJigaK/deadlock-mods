@@ -28,8 +28,12 @@ found that targeted hints can clarify duration and improve item names,
 but also change the meaning of nearby words. A [follow-up on names and roles](evaluation/webgpu/README.md#check-roles-and-names)
 recovered a name that both models had read as a number. Hiding role words
 could change who received an effect even when every marker survived.
-Both models remain on hold. The menu still translates whole notes with
-the original request. These experiments run only in the evaluation tool.
+In a [purchase decision check](evaluation/webgpu/README.md#check-purchase-decisions),
+making short English commands explicit helped some known cases but
+introduced a timing error on new material. Checks for missing verbs
+missed wrong sale targets and flagged valid translations. Both models
+remain on hold. The menu still translates whole notes with the original
+request. These experiments run only in the evaluation tool.
 Follow the [evaluation plan](evaluation/README.md#candidate-screen).
 Production model, runtime and hosting choices remain open.
 

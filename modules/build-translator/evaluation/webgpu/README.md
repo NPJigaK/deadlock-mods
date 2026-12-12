@@ -269,6 +269,64 @@ change who acted on whom. Keep these experiments out of the game and
 apply the [quality decisions](../README.md#quality-decisions) to the
 entire note.
 
+## Check purchase decisions
+
+Use `trade` to compare whole English notes with the two paired menu
+models. Use the same ordered strings and optional item list as in the
+[meaning comparison](#check-meaning-against-the-menu-request). Start
+with the [eight pairs](trade-checks.json). Check ownership, whose item
+matters, which item leaves, the order of operations and exceptions.
+Evaluate a boundary at equality. A strict lower bound excludes equality.
+
+```powershell
+node screen.mjs .local/models hy-q8 .local/results/hy-trade.json trade trade-checks.json
+node screen.mjs .local/models plamo-8 .local/results/plamo-trade.json trade trade-checks.json
+node --test trade.test.mjs stages.test.mjs roles.test.mjs hideout/translations.test.mjs
+```
+
+| Column | Input |
+| --- | --- |
+| A, E | Original menu request and the earlier meaning experiment |
+| N | E with selected negative contractions expanded and short English commands made more explicit |
+| H | E with matching verb hints from [trade.mjs](trade.mjs) |
+| T | Both N and H |
+
+Compare E with N first. Use H and T to inspect the effect of verb hints
+on the surrounding sentence. A correct verb can still be attached to the
+wrong item. Keep new groups separate from known failures and authored
+examples. An expansion can fix a known sale and change the timing of a
+different sale. These treatments stay in the desktop tool.
+
+Use `trade-bounds` separately for [sale destinations and discrete counts](trade-boundaries.json).
+It compares E with B, which expands a sale for a recognized replacement
+and converts strict integer comparisons into equivalent inclusive ones.
+For example, more than four items means at least five items. Only a short
+list of count nouns is eligible. Inspect scope and units, especially
+where timing or negation also matters.
+
+```powershell
+node screen.mjs .local/models hy-q8 .local/results/hy-bounds.json trade-bounds trade-boundaries.json
+node screen.mjs .local/models plamo-8 .local/results/plamo-bounds.json trade-bounds trade-boundaries.json
+```
+
+The default B check recognizes two fictional item names. To change them,
+append a JSON file with both arrays, for example
+`{"items":[],"targets":["Quiet Bell","Amber Cord"]}`. The `items` list
+holds the same UI label pairs as in `meaning`. The hand-reviewed English
+`targets` list is only for recognizing item names in a sale. A tier
+description can also match. Check prices and unknown names as controls.
+
+For both modes read the raw output at `rows[study.cases[i].calls[j] - 1]`
+using `study.columns[j]`. The case keeps the original text and modified
+English. Repeated requests share one time. Exclude the warmup and
+report changed requests separately. `warnings[i][j]` lists missing
+Japanese cues for an explicit purchase, sale, exchange, negative or
+exception. Count how many useful readings a warning would hide and how
+many errors it misses. These warnings never rewrite the result. They
+cannot determine who does what, count boundaries or the scope of a
+condition. Apply the [quality criteria](../README.md#quality-decisions)
+even when no warning fires.
+
 ## Blind review
 
 After screening, freeze a new English array for two candidates. Set
@@ -320,5 +378,6 @@ answer export and reload.
   The count excludes workers and does not measure GPU time. Check actual
   kernels, CPU work and frame times in the embedded client before release.
   The driver uses a 150-second limit per screen (360 seconds for `stages`
-  and 600 seconds for `prompts`, `meaning` and `roles`), independent of the
+  and 600 seconds for `prompts`, `meaning`, `roles`, `trade` and
+  `trade-bounds`), independent of the
   [player-facing timing goals](../README.md#timing-and-game-impact).

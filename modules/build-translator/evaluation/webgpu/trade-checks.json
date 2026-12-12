@@ -1,0 +1,18 @@
+[
+  "Don't buy Quiet Bell if you have Amber Cord.",
+  "Don't buy Quiet Bell if you don't have Amber Cord.",
+  "Pick up Quiet Bell if an enemy has Amber Cord.",
+  "Pick up Quiet Bell if an ally has Amber Cord.",
+  "Sell Quiet Bell and buy Amber Cord.",
+  "Sell Amber Cord and buy Quiet Bell.",
+  "Swap Quiet Bell for Amber Cord.",
+  "Swap Amber Cord for Quiet Bell.",
+  "Don't sell Quiet Bell unless you've upgraded Amber Cord.",
+  "Sell Quiet Bell only if you've upgraded Amber Cord.",
+  "Sell Amber Cord before buying Quiet Bell.",
+  "Sell Amber Cord after buying Quiet Bell.",
+  "Sell Quiet Bell once you have more than two other items.",
+  "Sell Quiet Bell once you have at least two other items.",
+  "If you're out of slots, sell Amber Cord.",
+  "If you're out of slots, don't sell Amber Cord."
+]

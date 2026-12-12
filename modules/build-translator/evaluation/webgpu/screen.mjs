@@ -8,15 +8,18 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { planMeaning, planPrompts, planStages } from './stages.mjs';
 import { planRoles, resolveRoles } from './roles.mjs';
+import { checkTrade, planTrade } from './trade.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const read = name => JSON.parse(readFileSync(join(here, name), 'utf8'));
 const [root, id, output, mode = 'plain', input = join(here, 'notes.json'), glossaryPath] = process.argv.slice(2);
 const model = read('models.json')[id];
-if (!model?.files || !output || existsSync(output) || !['plain', 'context', 'advice', 'stages', 'prompts', 'meaning', 'roles'].includes(mode)) {
+const trade = mode === 'trade' || mode === 'trade-bounds';
+const longRun = trade || ['prompts','meaning','roles'].includes(mode);
+if (!model?.files || !output || existsSync(output) || !(longRun || ['plain', 'context', 'advice', 'stages'].includes(mode))) {
     throw Error('Expected asset directory, model ID, new output file, mode, [notes.json], [terms.json]');
 }
-if (glossaryPath && !['prompts','meaning','roles'].includes(mode)) throw Error('Unexpected glossary argument');
+if (glossaryPath && !longRun) throw Error('Unexpected glossary argument');
 const dest = relative(resolve(here, '../../../..'), resolve(output));
 if (!isAbsolute(dest) && !dest.startsWith('..' + sep) && !dest.split(sep).includes('.local')) {
     throw Error('Use an ignored .local directory for output in this checkout');
@@ -24,7 +27,13 @@ if (!isAbsolute(dest) && !dest.startsWith('..' + sep) && !dest.split(sep).includ
 if (!statSync(dirname(output)).isDirectory()) throw Error('Missing result directory');
 const notes = JSON.parse(readFileSync(input, 'utf8'));
 const custom = glossaryPath ? JSON.parse(readFileSync(glossaryPath, 'utf8')) : undefined;
-const plan = mode === 'roles' ? planRoles(notes, model, read('trial-terms.json'), glossaryPath ? custom : read('trial-roles.json'))
+if (mode === 'trade-bounds' && glossaryPath && !(Array.isArray(custom?.items) && Array.isArray(custom?.targets))) {
+    throw Error('Expected items and targets arrays');
+}
+const plan = mode === 'trade-bounds' ? planTrade(notes, model, read('trial-terms.json'),
+    custom?.items ?? [], custom?.targets ?? ['Quiet Bell', 'Amber Cord'])
+    : mode === 'trade' ? planTrade(notes, model, read('trial-terms.json'), custom)
+    : mode === 'roles' ? planRoles(notes, model, read('trial-terms.json'), glossaryPath ? custom : read('trial-roles.json'))
     : mode === 'meaning' ? planMeaning(notes, model, read('trial-terms.json'), custom)
     : mode === 'prompts' ? planPrompts(notes, model, glossaryPath ? custom : read('trial-terms.json'))
     : mode === 'stages' ? planStages(notes, model, read('trial-terms.json')) : null;
@@ -111,7 +120,7 @@ async function open() {
     return page;
 }
 try {
-    deadline = setTimeout(() => browser?.close(), ['prompts','meaning','roles'].includes(mode) ? 600000 : plan ? 360000 : 150000);
+    deadline = setTimeout(() => browser?.close(), longRun ? 600000 : plan ? 360000 : 150000);
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     const origin = 'http://127.0.0.1:' + server.address().port;
     const setup = await open();
@@ -140,6 +149,7 @@ try {
     }, { format: model.format, prompt: model.prompt, notes:requests, mode });
     Object.assign(data, result);
     if (mode === 'roles') data.readings = resolveRoles(plan,data.rows);
+    if (trade) data.warnings = checkTrade(plan,data.rows);
     if (data.rows.length !== requests.length || data.rows.some(r => !r.result?.trim() || r.finish === 'length')) {
         throw Error('Missing or truncated output');
     }
