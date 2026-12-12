@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: MPL-2.0
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {nameFragment} from './hideout/names.js';
+import {decodeNote, noteKey, requestFor} from './hideout/translations.js';
+import {planNames} from './names.mjs';
+import {ggufRequest, guidance} from './translate.js';
+
+const names = {long:'Blue Amber Cord', short:'Amber Cord', other:'Quiet Bell'};
+const lookup = key=>({'#long':'青い紐','#short':'琥珀の紐','#other':'静かな鐘'})[key];
+const note = (text,f=lookup) => decodeNote(nameFragment(text,names,f),true);
+const text = 'Buy Blue Amber Cord only after Quiet Bell. Keep Quiet Bell.';
+const settings = {edition:'download', prompt:'hy', request:ggufRequest('hy','',guidance('context')),
+    terms:[{source:'fire rate',target:'発射速度'}],file:{sha256:'1'.repeat(64)},inference:{seed:1}};
+
+test('prefer the complete UI name, query each matched token once, keep source intact',()=>{
+    const calls=[];
+    const result=note(text,key=>{calls.push(key); return lookup(key);});
+    assert.deepEqual(calls,['#long','#other']);
+    assert.deepEqual(result,{text,names:[['Blue Amber Cord','青い紐'],['Quiet Bell','静かな鐘']]});
+    assert.deepEqual(note('Blue Amber Cord / Amber Cord.').names.map(p=>p[0]),['Blue Amber Cord','Amber Cord']);
+    assert.equal(note('“Quiet Bell” (Amber Cord)').names.length,2);
+});
+
+test('unmatched, unavailable or over-budget names preserve the exact plain route',()=>{
+    for (const t of ['quiet bell','Quiet Bells','MyQuiet Bell','Quiet Bell-shaped','Quiet Bell_2','QB','n/9%#']) {
+        assert.equal(nameFragment(t,names,()=>assert.fail()),encodeURIComponent(t));
+    }
+    for (const lookup of [t=>t,()=>undefined,()=>'<invalid>',()=>{throw Error('no label');}])
+        assert.deepEqual(note(text,lookup),{text,names:[]});
+    const long=text+'a'.repeat(886);
+    assert.ok(encodeURIComponent(long).length<=1000);
+    assert.deepEqual(note(long),{text:long,names:[]});
+    const four={a:'Red One',b:'Red Two',c:'Red Three',d:'Red Four'};
+    const data=decodeNote(nameFragment('Red One, Red Two, Red Three, Red Four',four,()=> '赤'),true);
+    assert.equal(data.names.length,3);
+});
+
+test('a missing or unsafe long label does not activate an inner name or lose the rest of the note',()=>{
+    for (const value of [null,'青い\u200b紐','青い\u2028紐']) {
+        const found=note(text,k=>k==='#long' ? value : lookup(k));
+        assert.deepEqual(found,{text,names:[['Quiet Bell','静かな鐘']]});
+    }
+    const plan=planNames([text],settings,settings.terms,
+        Object.entries(names).map(([token,source])=>({token,source,target:token==='long' ? null : lookup('#'+token)})));
+    assert.deepEqual(plan.requests[2],requestFor(settings,text,[['Quiet Bell','静かな鐘']]));
+});
+
+test('bad envelopes and unsupported stages cannot supply extra instructions',()=>{
+    const wrap=value=>'n/'+encodeURIComponent(JSON.stringify(value));
+    assert.throws(()=>decodeNote(nameFragment(text,names,lookup),false));
+    for (const v of [[text,[]],[text,[['Quiet Bell','a\nb']]],[text,[['Quiet Bell','<|x|>']]],
+        [text,[['Absent Name','違う']]],[text,[['Quiet','静か']]],['',null],{},null])
+        assert.throws(()=>decodeNote(wrap(v),true));
+});
+
+test('manual stat outside a UI name still applies, cache follows the exact final request',async()=>{
+    const line='Buy Fire Rate Charm for fire rate.';
+    const hint=[['Fire Rate Charm','お守り']];
+    const req=requestFor(settings,line,hint);
+    const prompt=req.messages[0].content;
+    assert.ok(prompt.includes('fire rate translates to 発射速度'));
+    assert.ok(prompt.includes('お守り') && prompt.indexOf('お守り') < prompt.indexOf('[Source Text]'));
+    assert.ok(!requestFor(settings,'Buy Fire Rate Charm.',hint).messages[0].content.includes('発射速度'));
+    const key=async pairs=>noteKey(settings,requestFor(settings,line,pairs));
+    assert.notEqual(await key(hint),await key([]));
+    assert.notEqual(await key(hint),await key([['Fire Rate Charm','Fire Rate Charm']]));
+    assert.equal(await key([]),await key(undefined));
+    assert.ok(req.messages[0].content.endsWith(line));
+});
+
+test('paired screen reuses the tooltip request and reverses order with identical controls',()=>{
+    const plan=planNames([text,'Sell this.'],settings,settings.terms,
+        Object.entries(names).map(([token,source])=>({token,source,target:lookup('#'+token)})));
+    const {requests,study:{schedule}}=plan;
+    assert.equal(requests.length,9);
+    assert.deepEqual(requests[2],requestFor(settings,text,note(text).names));
+    assert.deepEqual(requests[2],requests[5]);
+    assert.deepEqual(requests[3],requests[4]);
+    assert.deepEqual(schedule.slice(1,3).map(r=>r.arm),['baseline','official']);
+    assert.deepEqual(schedule.slice(5,7).map(r=>r.arm),['official','baseline']);
+    assert.throws(()=>planNames(['No names.'],settings,[],[]));
+});

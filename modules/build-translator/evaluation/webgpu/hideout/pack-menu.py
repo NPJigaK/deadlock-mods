@@ -10,6 +10,7 @@ import sys
 from urllib.parse import urlsplit
 
 HERE = Path(__file__).resolve().parent
+from official_names import tooltip_code
 sys.path.insert(0, str(HERE.parents[2]))
 from tools import build_ui as ui
 
@@ -75,8 +76,11 @@ def main():
         parser.add_argument("--" + flag, type=Path, required=True)
     parser.add_argument("--action", choices=["prepare", "simulate", "seed", "retire"], required=True)
     parser.add_argument("--companion", nargs=2, type=Path, metavar=("SITE", "URL_FILE"))
+    parser.add_argument("--official-names", action="store_true", help="Use installed UI names in the local Hy Q8 tooltip")
     args = parser.parse_args()
-    url, lock = endpoint(parser, args.site, args.url_file)
+    if args.official_names and args.action not in {"prepare", "simulate"}:
+        parser.error("Names require a tooltip")
+    url, lock = endpoint(parser, args.site, args.url_file, args.official_names)
     second = ""
     if args.companion:
         if args.action not in {"seed", "retire"}:
@@ -89,7 +93,7 @@ def main():
     build(args, url, lock, second)
 
 
-def endpoint(parser, site, url_file):
+def endpoint(parser, site, url_file, names=False):
     url = url_file.read_text(encoding="utf-8-sig").strip()
     parsed = urlsplit(url)
     if (not parsed.hostname or not url.endswith("/") or parsed.username is not None
@@ -100,6 +104,8 @@ def endpoint(parser, site, url_file):
     config = (site / "settings.js").read_text(encoding="utf-8").strip()
     settings = json.loads(config.removeprefix("export const settings = ").removesuffix(";"))
     lock = settings["lock"]
+    if names and (settings.get("prompt") != "hy" or settings.get("nameHints") is not True):
+        parser.error("Restage hy-q8-menu with name support")
     if not settings.get("request") or not re.fullmatch("[a-f0-9]{64}", lock):
         parser.error("Expected a staged menu experiment")
     return url, lock
@@ -119,6 +125,11 @@ def build(args, url, lock, second):
             raise ValueError("Panel template changed")
         rendered = src.replace("URL_HERE", json.dumps(target)).replace("LOCK_HERE", json.dumps(lock))
         rendered = rendered.replace("NEXT_HERE", json.dumps(second))
+        if name == "tooltip.js" and args.official_names:
+            marker = "// OPTIONAL_OFFICIAL_NAMES"
+            if rendered.count(marker) != 1:
+                raise ValueError("Missing name slot")
+            rendered = rendered.replace(marker, tooltip_code(args.stock, args.viewer))
         script = out / name
         script.write_text(rendered, encoding="utf-8")
         ui.patch_layout = patch

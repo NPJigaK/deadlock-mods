@@ -152,6 +152,38 @@ Fast cache hits finish before the delay. The `BT-Note-Progress` events
 record indicator changes without note text. Check timers, pauses, stale
 answers and teardown with `node --test hideout/tooltip.test.mjs`.
 
+### Try installed UI names
+
+This opt-in test requires a newly staged `hy-q8-menu` application.
+Use the variables from the launch check above and substitute this
+package for its prepare package. The seed and retire steps are unchanged.
+
+```powershell
+python -B hideout/pack-menu.py @tools @site --action prepare --official-names --out "$d/early-names"
+```
+
+The local test VPK embeds English labels and identifiers from the
+installed game. Keep it out of Git and distribution. No table goes
+into the staged application. The tooltip calls `$.Localize` on
+matching identifiers when it issues a request. It sends the original
+text and up to three label pairs in the URL fragment. The browser
+removes the fragment and uses the same final request for cache lookup
+and generation. A different matched target label changes the cache key.
+
+Only exact, case-sensitive multiword English labels with supported
+punctuation and word boundaries qualify. Prefer longer matches and
+skip ambiguous names, missing labels and abbreviations. If adding
+labels would exceed the existing fragment budget, send the complete
+plain note. Never shorten the source to fit. The manual
+[term list](../trial-terms.json) still handles recurring, reviewed
+stat and currency translations in the target language. Do not copy
+game tables into that list or infer an expansion for a short name.
+
+Before general use, check in both English and Japanese game UIs
+that the label tokens resolve, a cache hit shows the right name,
+and an unrecognized term leaves the regular request unchanged.
+Compare a cold shop visit and warm hovers with the default package.
+
 ### Simulate match entry in the Hideout
 
 These steps use the menu probe only. Follow the [module setup](../../../README.md#development)

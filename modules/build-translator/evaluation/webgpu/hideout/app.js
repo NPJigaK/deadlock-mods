@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Hideout experiment. Note text and results stay on this test origin.
 import { settings } from './settings.js';
-import { entryFor, noteStore, requestFor } from './translations.js';
+import { decodeNote, entryFor, noteStore, requestFor } from './translations.js';
 
 const prefix = 'build-translator:v1:';
 const wasControlled = Boolean(navigator.serviceWorker?.controller);
@@ -269,7 +269,7 @@ if (bus) bus.onmessage = ({data}) => {
     run.pending.add(reply);
     run.queue = run.queue.then(async () => {
         if (run !== session) return;
-        const request = requestFor(settings,data.text);
+        const request = requestFor(settings,data.text,data.names);
         const entry = await entryFor(settings,request).catch(() => null);
         // Another panel could have completed the same request while we queued.
         const hit = await entry?.read().catch(() => null);
@@ -291,10 +291,10 @@ if (bus) bus.onmessage = ({data}) => {
         if (run === session) reply({stage:'inference',error:error.name,text:null});
     });
 };
-async function translateFromTooltip(id,text) {
+async function translateFromTooltip(id,text,names) {
     // Hits never wait for model ownership, download, preparation or a busy queue.
     try {
-        const entry = await entryFor(settings,requestFor(settings,text));
+        const entry = await entryFor(settings,requestFor(settings,text,names));
         const hit = await entry.read();
         if (hit) return cached(id,hit);
     } catch { /* A storage failure still allows live translation in the menu. */ }
@@ -319,7 +319,7 @@ async function translateFromTooltip(id,text) {
         // original note visible instead of silently starting a second model.
         navigator.locks.request(modelLock, {signal}, () => fail('OwnerClosed'))
             .catch(error => { if (!signal.aborted) fail(error.name); });
-        bus.postMessage({type:'translate',id,token,text});
+        bus.postMessage({type:'translate',id,token,text,names});
     });
 }
 
@@ -376,14 +376,14 @@ async function receive() {
     const id = current = request[1];
     history.replaceState(null, '', location.pathname);
     try {
-        const text = decodeURIComponent(request[2]);
+        const {text,names} = decodeNote(request[2],settings.nameHints);
         if (!text.trim() || text.length > 1200 || /<\|/.test(text)) throw Error('Input');
         if (bus) {
             retryOnResume = false;
             // Match source inputs across both paths of one temporary host.
             // Never send a note, its digest, or a translation to that host.
             const [answer, fingerprint] = await Promise.all([
-                translateFromTooltip(id,text),
+                translateFromTooltip(id,text,names),
                 crypto.subtle.digest('SHA-256',new TextEncoder().encode(location.origin + '\0' + text)),
             ]);
             answer.sample = Array.from(new Uint8Array(fingerprint,0,10),

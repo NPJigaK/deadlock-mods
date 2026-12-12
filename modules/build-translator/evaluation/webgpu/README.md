@@ -327,6 +327,36 @@ cannot determine who does what, count boundaries or the scope of a
 condition. Apply the [quality criteria](../README.md#quality-decisions)
 even when no warning fires.
 
+## Check official UI names
+
+Use a local installation and the [module tools](../../README.md#development)
+to compare the default Hy Q8 menu request with one that includes matched
+names. Supply a JSON array of authored English notes, including unchanged
+controls, under `.local`. Run from this directory.
+
+```powershell
+python -B -m unittest discover -s hideout -p 'test_official_names.py'
+node --test names.test.mjs hideout/tooltip.test.mjs hideout/translations.test.mjs
+python -B hideout/official_names.py --stock $stock --viewer $viewer --out .local/names.json
+node screen.mjs .local/models hy-q8 .local/results/names.json names .local/notes.json .local/names.json
+```
+
+The index joins declared item tiers and slots and playable signature
+slots to installed English and Japanese labels by identifier. Rebuild
+after a game update. Keep generated names and results local. The
+[in-game variant](hideout/README.md#try-installed-ui-names) looks up
+the current UI language at hover time. The desktop comparison substitutes
+Japanese file lookups for that call and exercises the same fragment
+encoder, decoder and request builder.
+
+The first row warms the model. Pair the other rows with
+`study.schedule` in order. Each note runs with both requests
+twice, reversing the order on the second pass. Each row is a fresh
+generation. Report warm inference separately from matching, setup and
+in-game latency. Check exact names and read the entire decision for
+changes in subject, ordering, conditions or negation. A repeated note
+counts once for quality. Never use these notes in a later blind review.
+
 ## Blind review
 
 After screening, freeze a new English array for two candidates. Set

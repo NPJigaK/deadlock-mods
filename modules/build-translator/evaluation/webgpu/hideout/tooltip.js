@@ -6,6 +6,7 @@
     var ctx = $.GetContextPanel();
     var url = URL_HERE;
     var lock = LOCK_HERE;
+    // OPTIONAL_OFFICIAL_NAMES
     var prefix = "build-translator:v1:";
     var token = "#Citadel_Item_Build_Annotation";
     var placeholder = $.Localize(token);
@@ -59,7 +60,11 @@
         entry.sent = true;
         entry.id = Date.now() + "-" + (++serial);
         var fragment;
-        try { fragment = encodeURIComponent(entry.text); } catch (error) { return; }
+        try {
+            fragment = typeof nameFragment === "function"
+                ? nameFragment(entry.text, officialIndex, function (key) { return $.Localize(key); })
+                : encodeURIComponent(entry.text);
+        } catch (error) { return; }
         // This test only accepts whole notes. Never cache a partial translation.
         if (fragment.length > 1000) return;
         $.Msg("[BT-Note] request " + Date.now() + " chars=" + entry.text.length);

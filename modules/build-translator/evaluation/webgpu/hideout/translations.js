@@ -1,13 +1,35 @@
 // SPDX-License-Identifier: MPL-2.0
-// Use the final request. A build ID, a page lock or an unrelated term edit
-// cannot tell us whether the translator saw different input.
-export function requestFor(settings,text) {
+// Only accept the bounded name envelope on stages that advertise it. Old
+// tooltips still send a single URI-encoded note.
+export function decodeNote(fragment, allowNames) {
+    if (!fragment.startsWith('n/')) return {text:decodeURIComponent(fragment),names:[]};
+    if (!allowNames || fragment.length > 1000) throw Error('Input');
+    const body = JSON.parse(decodeURIComponent(fragment.slice(2)));
+    if (!Array.isArray(body) || body.length !== 2) throw Error('Input');
+    const [text,names] = body;
+    if (typeof text !== 'string' || !Array.isArray(names) || !names.length || names.length > 3)
+        throw Error('Input');
+    for (const pair of names) {
+        if (!Array.isArray(pair) || pair.length !== 2) throw Error('Input');
+        const [source,target] = pair;
+        if (typeof source !== 'string' || !/^[A-Z][a-zA-Z0-9 '’-]{2,63}$/.test(source) ||
+            !source.includes(' ') || !text.includes(source) || typeof target !== 'string' ||
+            !target.trim() || target.length > 64 || /[#<>{}\x00-\x1f\x7f]/.test(target)) throw Error('Input');
+    }
+    // Panorama cannot reliably classify every Unicode control. A formatting
+    // mark in one localized label should not cost the entire translation.
+    return {text,names:names.filter(([,target]) => !/[\p{C}\p{Zl}\p{Zp}]/u.test(target))};
+}
+
+export function requestFor(settings,text,names=[]) {
     const request = structuredClone(settings.request);
-    const glossary = [];
+    const glossary = settings.prompt === 'hy' ? names.map(([source,target]) => ({source,target})) : [];
+    // Ignore a stat inside a complete name, but keep a separate mention.
+    const prose = glossary.reduce((s,t) => s.replaceAll(t.source,' '),text);
     for (const {source,target} of settings.terms) {
         const literal = source.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
         const phrase = new RegExp('(?<![\\p{L}\\p{N}_])' + literal + '(?![\\p{L}\\p{N}_])', 'iu');
-        const match = phrase.exec(text);
+        const match = phrase.exec(prose);
         if (match) glossary.push({source:match[0],target});
     }
     const message = request.messages[0];
@@ -26,6 +48,8 @@ export function requestFor(settings,text) {
     return request;
 }
 
+// Use the final request. A build ID, a page lock or an unrelated term edit
+// cannot tell us whether the translator saw different input.
 export const noteStore = settings => 'build-translator-notes-v1-' + settings.edition + '-' + settings.file.sha256;
 export async function noteKey(settings,request) {
     const bytes = new TextEncoder().encode(JSON.stringify([

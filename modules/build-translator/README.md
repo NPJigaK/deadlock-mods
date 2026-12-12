@@ -34,8 +34,11 @@ In a [purchase decision check](evaluation/webgpu/README.md#check-purchase-decisi
 making short English commands explicit helped some known cases but
 introduced a timing error on new material. Checks for missing verbs
 missed wrong sale targets and flagged valid translations. Both models
-remain on hold. The menu still translates whole notes with the original
-request. These experiments run only in the evaluation tool.
+remain on hold. The default menu still translates whole notes with the
+original request. A local [official name experiment](evaluation/webgpu/README.md#check-official-ui-names)
+can supply matching item and ability labels to Hy-MT3. The installed
+game supplies these labels separately from the reviewed stat glossary.
+The optional tooltip has desktop coverage only.
 Follow the [evaluation plan](evaluation/README.md#candidate-screen).
 Production model, runtime and hosting choices remain open.
 

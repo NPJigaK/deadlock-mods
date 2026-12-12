@@ -9,13 +9,15 @@ import { chromium } from 'playwright-core';
 import { planMeaning, planPrompts, planStages } from './stages.mjs';
 import { planRoles, resolveRoles } from './roles.mjs';
 import { checkTrade, planTrade } from './trade.mjs';
+import { planNames } from './names.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const read = name => JSON.parse(readFileSync(join(here, name), 'utf8'));
 const [root, id, output, mode = 'plain', input = join(here, 'notes.json'), glossaryPath] = process.argv.slice(2);
 const model = read('models.json')[id];
 const trade = mode === 'trade' || mode === 'trade-bounds';
-const longRun = trade || ['prompts','meaning','roles'].includes(mode);
+const longRun = trade || ['prompts','meaning','roles','names'].includes(mode);
+if (mode === 'names' && id !== 'hy-q8') throw Error('Names screen is specific to hy-q8');
 if (!model?.files || !output || existsSync(output) || !(longRun || ['plain', 'context', 'advice', 'stages'].includes(mode))) {
     throw Error('Expected asset directory, model ID, new output file, mode, [notes.json], [terms.json]');
 }
@@ -33,6 +35,7 @@ if (mode === 'trade-bounds' && glossaryPath && !(Array.isArray(custom?.items) &&
 const plan = mode === 'trade-bounds' ? planTrade(notes, model, read('trial-terms.json'),
     custom?.items ?? [], custom?.targets ?? ['Quiet Bell', 'Amber Cord'])
     : mode === 'trade' ? planTrade(notes, model, read('trial-terms.json'), custom)
+    : mode === 'names' ? planNames(notes, model, read('trial-terms.json'), custom)
     : mode === 'roles' ? planRoles(notes, model, read('trial-terms.json'), glossaryPath ? custom : read('trial-roles.json'))
     : mode === 'meaning' ? planMeaning(notes, model, read('trial-terms.json'), custom)
     : mode === 'prompts' ? planPrompts(notes, model, glossaryPath ? custom : read('trial-terms.json'))
@@ -150,7 +153,8 @@ try {
     Object.assign(data, result);
     if (mode === 'roles') data.readings = resolveRoles(plan,data.rows);
     if (trade) data.warnings = checkTrade(plan,data.rows);
-    if (data.rows.length !== requests.length || data.rows.some(r => !r.result?.trim() || r.finish === 'length')) {
+    if (data.rows.length !== requests.length || data.rows.some(r => !r.result?.trim() || r.finish === 'length' ||
+            (mode === 'names' && r.finish !== 'stop'))) {
         throw Error('Missing or truncated output');
     }
     data.inferenceComplete = true;

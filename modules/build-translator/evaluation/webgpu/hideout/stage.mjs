@@ -49,7 +49,10 @@ const hashes = Object.fromEntries(Object.entries(assets).map(([name,bytes])=>[na
 const settings = {model:mode==='official' ? address : './model.gguf',file};
 if (id === 'plamo-8' || id === 'hy-q8-menu') {
     settings.request = ggufRequest(model.prompt, '', guidance('context'));
-    if (id === 'hy-q8-menu') settings.prompt = model.prompt;
+    if (id === 'hy-q8-menu') {
+        settings.prompt = model.prompt;
+        settings.nameHints = true;
+    }
     settings.terms = JSON.parse(read('../trial-terms.json')).map(({source,target}) => ({source,target}));
     settings.edition = 'download';
     settings.inference = {n_ctx:512, n_threads:1, rpc_workers:0, n_gpu_layers:99, seed:1};

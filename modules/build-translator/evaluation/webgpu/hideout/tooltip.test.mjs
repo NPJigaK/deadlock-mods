@@ -3,8 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
+import {nameFragment} from './names.js';
+import {decodeNote} from './translations.js';
 
-function shop() {
+function shop(options={}) {
     const jobs=[], handlers={}, urls=[], logs=[];
     let tooltipVisible=true, valid=true, now=1000;
     const panel=()=>({text:'',visible:false,IsValid:()=>true});
@@ -17,11 +19,12 @@ function shop() {
         BuildTranslatorBrowser:{SetURL:url=>urls.push(url)},
     };
     const ctx={IsValid:()=>valid,FindChildTraverse:id=>panels[id]};
-    const $={GetContextPanel:()=>ctx,Localize:t=>t,Msg:line=>logs.push(line),
+    const $={GetContextPanel:()=>ctx,Localize:t=>options.labels?.[t]??t,Msg:line=>logs.push(line),
         RegisterEventHandler:(name,_,callback)=>{handlers[name]=callback;},
         Schedule:(delay,fn)=>jobs.push({delay,fn})};
     runInNewContext(readFileSync(new URL('./tooltip.js',import.meta.url),'utf8'),
-        {$,Date:{now:()=>now},URL_HERE:'https://example.invalid/',LOCK_HERE:'example'});
+        {$,Date:{now:()=>now},URL_HERE:'https://example.invalid/',LOCK_HERE:'example',
+            ...(options.index && {nameFragment,officialIndex:options.index})});
     function advance(spinner=false) {
         const i=jobs.findIndex(j=>(j.delay===0.18)===spinner);
         assert.notEqual(i,-1);
@@ -40,6 +43,23 @@ function shop() {
     answer({id:'boot',lock:'example'});
     return {source,label,status,progress,hover,leave,destroy,answer,advance,id,urls,progressEvents};
 }
+
+test('the tooltip keeps source and translated UI labels inside the fragment only',()=>{
+    const text='Do not sell Quiet Bell.';
+    const index={test:'Quiet Bell',unresolved:'Other Item'};
+    for (const label of ['静かな鐘','Quiet Bell',undefined]) {
+        const s=shop({index,labels:{'#test':label}});
+        s.hover(text);
+        const [url,fragment]=s.urls.at(-1).split('#');
+        assert.equal(url,'https://example.invalid/');
+        assert.deepEqual(decodeNote(fragment.split(':')[1],true),
+            {text,names:label ? [['Quiet Bell',label]] : []});
+        const id=s.id();
+        s.answer({id,stage:'complete',text:'売らない'});
+        assert.equal(s.label.text,'売らない');
+        assert.ok(s.label.visible && !s.source.visible);
+    }
+});
 
 test('slow stale results cannot replace a newly cached note',()=>{
     const s=shop();
