@@ -99,6 +99,7 @@
         var info = {at:Date.now(), elapsed:Date.now()-hover.start, applied:!!hover.applied,
             paused:!!hover.paused, chars:hover.text.length, out:hover.applied ? m.text.length : 0};
         if (m.route === "cache" || m.route === "menu") info.route = m.route;
+        if (typeof m.sample === "string" && /^[0-9a-f]{20}$/.test(m.sample)) info.sample = m.sample;
         ["ms","downloaded","dispatch","submit"].forEach(function (key) {
             if (typeof m[key] === "number") info[key] = m[key];
         });

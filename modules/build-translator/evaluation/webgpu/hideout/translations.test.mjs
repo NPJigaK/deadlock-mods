@@ -12,6 +12,28 @@ const settings = {
 const text='Only buy this for fire rate.';
 const key=(s,input=text)=>noteKey(s,requestFor(s,input));
 
+test('keeps the native PLaMo request shape for existing staged settings',()=>{
+    const input='Only buy this for FIRE RATE.';
+    const matched=[{source:'FIRE RATE',target:'発射速度'}];
+    assert.deepEqual(requestFor(settings,input),ggufRequest('plamo',input,guidance('context'),matched));
+});
+
+test('uses the native Hy-MT3 background, matching terms and exact note',async()=>{
+    const hy={...settings,prompt:'hy',request:ggufRequest('hy','',guidance('context')),
+        terms:[...settings.terms,{source:'souls',target:'ソウル'},{source:'range',target:'射程'}]};
+    const input='Buy this for FIRE RATE after saving 800 souls.\n\nKeep your boots.';
+    const matched=[{source:'FIRE RATE',target:'発射速度'},{source:'souls',target:'ソウル'}];
+    assert.deepEqual(requestFor(hy,input),ggufRequest('hy',input,guidance('context'),matched));
+    const unmatched='Wait for bonfire rate, not these undersouls.';
+    assert.deepEqual(requestFor(hy,unmatched),ggufRequest('hy',unmatched,guidance('context')));
+    assert.notEqual(await key(hy,input),await key(settings,input));
+
+    const changed=structuredClone(hy);
+    changed.terms[0].target='射撃速度';
+    assert.notEqual(await key(changed,input),await key(hy,input));
+    assert.equal(await key(changed,unmatched),await key(hy,unmatched));
+});
+
 test('copies, changed order, page update and unrelated terms preserve the same request',async()=>{
     const before=await key(settings);
     const changed={...settings,lock:'new page',build:32,version:2,author:'other',

@@ -89,7 +89,7 @@ async function verifiedFile(cache) {
     return file;
 }
 
-async function start() {
+async function start(verifyOnly = false) {
     const entered = performance.now();
     // Every load must prove GPU use independently, including after release.
     profile = { controlled: wasControlled };
@@ -126,6 +126,7 @@ async function start() {
     w.setCompat({wasm:url('compat.wasm')});
     phase('storage', { profile });
     const file = await verifiedFile(w.cacheManager);
+    if (verifyOnly) return;
     phase('load', {profile});
     const loading = performance.now();
     try {
@@ -329,6 +330,16 @@ async function receive() {
         bus.postMessage({type:'displayed'});
         return;
     }
+    // Prestage a measured run without loading model weights or translating.
+    if (bus && hash === 'seed-' + settings.lock) {
+        try {
+            await start(true);
+            phase('seeded',{profile,downloaded:modelBytes});
+        } catch (error) {
+            phase('seed-failed',{error:error.name,profile,downloaded:modelBytes});
+        }
+        return;
+    }
     const simulation = bus && hash === 'simulate-' + settings.lock;
     if (bus && (hash === 'prepare-' + settings.lock || (simulation && !wasControlled))) {
         try {
@@ -369,7 +380,14 @@ async function receive() {
         if (!text.trim() || text.length > 1200 || /<\|/.test(text)) throw Error('Input');
         if (bus) {
             retryOnResume = false;
-            const answer = await translateFromTooltip(id,text);
+            // Match source inputs across both paths of one temporary host.
+            // Never send a note, its digest, or a translation to that host.
+            const [answer, fingerprint] = await Promise.all([
+                translateFromTooltip(id,text),
+                crypto.subtle.digest('SHA-256',new TextEncoder().encode(location.origin + '\0' + text)),
+            ]);
+            answer.sample = Array.from(new Uint8Array(fingerprint,0,10),
+                b => b.toString(16).padStart(2,'0')).join('');
             if (id === current) {
                 report(answer);
                 retryOnResume = answer.stage === 'paused' || answer.error === 'OwnerClosed';

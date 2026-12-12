@@ -54,20 +54,39 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for flag in ("site", "url-file", "stock", "viewer", "packer", "out"):
         parser.add_argument("--" + flag, type=Path, required=True)
-    parser.add_argument("--action", choices=["prepare", "simulate", "retire"], required=True)
+    parser.add_argument("--action", choices=["prepare", "simulate", "seed", "retire"], required=True)
+    parser.add_argument("--companion", nargs=2, type=Path, metavar=("SITE", "URL_FILE"))
     args = parser.parse_args()
-    url = args.url_file.read_text(encoding="utf-8-sig").strip()
+    url, lock = endpoint(parser, args.site, args.url_file)
+    second = ""
+    if args.companion:
+        if args.action not in {"seed", "retire"}:
+            parser.error("Use a companion only to install or retire both test sites")
+        other, other_lock = endpoint(parser, *args.companion)
+        if urlsplit(url).netloc != urlsplit(other).netloc or urlsplit(url).scheme != urlsplit(other).scheme \
+                or url.startswith(other) or other.startswith(url) or lock == other_lock:
+            parser.error("Expected two separate stages in sibling directories of one test origin")
+        second = other + "#" + args.action + "-" + other_lock
+    build(args, url, lock, second)
+
+
+def endpoint(parser, site, url_file):
+    url = url_file.read_text(encoding="utf-8-sig").strip()
     parsed = urlsplit(url)
     if (not parsed.hostname or not url.endswith("/") or parsed.username is not None
             or parsed.query or parsed.fragment or re.search(r"[\s\\]", url)
             or not (parsed.scheme == "https" or
                     (parsed.scheme == "http" and parsed.hostname in ("localhost", "127.0.0.1")))):
         parser.error("Supply a dedicated HTTPS directory or a local test directory")
-    config = (args.site / "settings.js").read_text(encoding="utf-8").strip()
+    config = (site / "settings.js").read_text(encoding="utf-8").strip()
     settings = json.loads(config.removeprefix("export const settings = ").removesuffix(";"))
     lock = settings["lock"]
     if not settings.get("request") or not re.fullmatch("[a-f0-9]{64}", lock):
         parser.error("Expected a staged menu experiment")
+    return url, lock
+
+
+def build(args, url, lock, second):
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=False)
     overlay = out / "overlay"
@@ -80,6 +99,7 @@ def main():
         if src.count("URL_HERE") != 1:
             raise ValueError("Panel template changed")
         rendered = src.replace("URL_HERE", json.dumps(target)).replace("LOCK_HERE", json.dumps(lock))
+        rendered = rendered.replace("NEXT_HERE", json.dumps(second))
         script = out / name
         script.write_text(rendered, encoding="utf-8")
         ui.patch_layout = patch
@@ -89,7 +109,7 @@ def main():
             raise ValueError("Missing script reference")
 
     # Each command runs in its own process. Retirement needs only the dashboard.
-    if args.action != "retire":
+    if args.action not in {"seed", "retire"}:
         compile_panel("tooltip.js", url, patch_tooltip)
     ui.LAYOUT = Path("panorama/layout/dashboard.vxml_c")
     ui.SCRIPT = Path("panorama/scripts/build_translator_prepare.vjs_c")
@@ -104,6 +124,8 @@ def main():
     data = vpk.read_bytes()
     if (url + "#" + args.action + "-" + lock).encode() not in data:
         raise ValueError("Unexpected boot target")
+    if second and second.encode() not in data:
+        raise ValueError("Missing second boot target")
     print(args.action, len(data), hashlib.sha256(data).hexdigest())
 
 

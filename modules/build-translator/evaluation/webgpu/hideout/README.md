@@ -38,8 +38,9 @@ checks the byte count and SHA-256, then records the file modification
 time for reuse. A changed timestamp triggers a digest check.
 The reuse marker is a performance shortcut for this experiment. Storage
 can be evicted. A missing or partial file can restart a transfer from the
-PLaMo menu. A tooltip cannot start a transfer. The Q8 control still refuses
-a replacement download after a controlled restart.
+menu in either two-panel experiment. A tooltip cannot start a transfer.
+The original tooltip-only Q8 control still refuses a replacement download
+after a controlled restart.
 
 ### PLaMo menu preparation
 
@@ -52,6 +53,8 @@ commands run locally. No public endpoint or game installation is needed.
 node --test hideout/translations.test.mjs hideout/tooltip.test.mjs
 node hideout/stage.mjs "$d/menu" "$d/node_modules" "$d/llama-license.txt" loopback plamo-8
 node hideout/verify-menu.mjs "$d/menu" .local/models/plamo-3-translate-8b-Q4_K_M.gguf
+node hideout/stage.mjs "$d/hy-menu" "$d/node_modules" "$d/llama-license.txt" loopback hy-q8-menu
+node hideout/verify-menu.mjs "$d/hy-menu" .local/models/Hy-MT3-1.8B-Q8_0.gguf
 ```
 
 The menu owns the model. It keeps the browser lock even when the model is
@@ -149,6 +152,63 @@ The initial polling interval and final frame presentation fall outside
 label time. The probe accepts whole notes up to 1,000 URI-encoded
 characters. Longer fields remain in the original. The status text is
 Japanese for this experiment. No real match detection is implemented.
+
+### Compare two models in the Hideout
+
+Use the dependencies, tools and HTTPS precautions above. Start with a
+fresh directory and origin. Reserve space for both models. The two sites
+use the same engine, menu, note cache policy, game context, term selection
+and decoding settings. Each uses its native prompt format. Model digests
+separate the note stores. Use `hy-q8-menu` for this test. The default
+`hy-q8` still runs the earlier tooltip-only control.
+
+```powershell
+node hideout/stage.mjs "$d/a" "$d/node_modules" "$d/llama-license.txt" official plamo-8
+node hideout/stage.mjs "$d/b" "$d/node_modules" "$d/llama-license.txt" official hy-q8-menu
+node hideout/server.mjs "$d/a" "$d/pair-url.txt" "$d/b"
+```
+
+Keep the generated URL prefix. Serve the two sibling directories at
+`a/` and `b/` under that prefix on the same dedicated HTTPS origin. Save
+their full HTTPS directory URLs with trailing slashes in `a.txt` and
+`b.txt` under `$d`. Verify each site's eleven files and headers and
+confirm the server cannot serve a GGUF or VPK. In a second shell run
+
+```powershell
+$common = @('--stock', $stock, '--viewer', $viewer, '--packer', $packer)
+$a = @('--site', "$d/a", '--url-file', "$d/a.txt")
+$b = @('--site', "$d/b", '--url-file', "$d/b.txt")
+python -B hideout/pack-menu.py @common @a --companion "$d/b" "$d/b.txt" --action seed --out "$d/seed"
+python -B hideout/pack-menu.py @common @a --action simulate --out "$d/test-a"
+python -B hideout/pack-menu.py @common @b --action simulate --out "$d/test-b"
+python -B hideout/pack-menu.py @common @a --companion "$d/b" "$d/b.txt" --action retire --out "$d/retire"
+```
+
+1. Follow the same install and restore rules as the single-site check.
+   Start with the seed VPK. It verifies each model in series without
+   loading it for inference. Require `seeded` in slots 1 and 2. Stop the
+   host and relay and verify both endpoints are down before measuring.
+2. Choose two disjoint groups of unused notes before translating. Use
+   four fresh game processes in order A1, B1, B2, A2. Hold the same
+   shop view and item order within each group. Start each run in
+   `released`, hover the first note before the simulated pause ends,
+   and let it retry in place. Record both the full wait and the wait
+   since resumption. Check `prepared` for retained weights and zero
+   downloaded bytes. Then measure new notes with the model ready.
+3. Confirm `applied`, `route=menu` and GPU work. Pair exact sources
+   using `sample`, the first 80 bits of SHA-256 over the origin, a NUL
+   and the UTF-8 source. Keep these temporary labels local. They cannot
+   identify notes across origins. Revisit an item within a run and one
+   from the previous run of the same model. Require `route=cache` and
+   zero dispatches and submissions. Keep known regressions separate.
+4. For loading stalls compare game frame intervals from `load` to
+   `prepared` against the seconds before resumption and the same view
+   without inference. Match clocks to the game process before joining
+   traces. Check the longest frames and counts above 100 ms as well as
+   percentiles. Compare the first inference and warm hovers separately.
+5. Restore the original selection. Run the paired retirement VPK and
+   require `retired` in **both** slots. Close the game and remove only
+   the matching trial package. Keep traces and text outside Git.
 
 ### Embedded WebGPU compatibility
 

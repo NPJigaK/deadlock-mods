@@ -20,10 +20,11 @@ experiment covers individual shop notes and simulated state changes only.
 | Review the constraints on packaging and data | [Editions](../../adrs/0001-package-build-translator-editions-separately.md) and [evaluation data](../../adrs/0002-separate-private-evaluation-data.md) |
 
 The Download prototype can show saved translations with the model
-unloaded after a game restart. A fresh note held across a simulated
-menu return took 40.063 seconds from resumption. The four-second goal
-remains open. Next, compare the loading stalls and fresh translations
-on identical inputs before extending the experiment to prefetch.
+unloaded after a game restart. In a [paired Hideout comparison](#paired-menu-comparison),
+Hy-MT3 was faster on all eight new notes. Both models still changed
+important advice. Neither reached the four-second goal when a full reload
+was required. Next, test whether the same short instructions and reviewed
+terms preserve counterplay, upgrades and durations on new material.
 Follow the [evaluation plan](evaluation/README.md#candidate-screen).
 Production model, runtime and hosting choices remain open.
 
@@ -91,6 +92,35 @@ The build checks its entry and archive checksums. The local draft's
    visible Japanese output with the distribution origin still unavailable.
 
 ## WebGPU check on Deadlock client 6913
+
+### Paired menu comparison
+
+On December 13, 2026, we [ran both candidates](evaluation/webgpu/hideout/README.md#compare-two-models-in-the-hideout)
+with the same WebGPU runtime, model lifecycle and cache policy. The
+application host was down. Each model used its own verified file and
+translation store. We reversed model order for the second group.
+
+| Hideout observation | PLaMo 3 Translate 8B Q4_K_M | Hy-MT3 1.8B Q8_0 |
+| --- | ---: | ---: |
+| Load from local storage, two runs | 32.128 / 36.883 s | 3.626 / 4.269 s |
+| Resume to first label, including load | 38.454 / 43.760 s | 6.389 / 6.779 s |
+| Longest frame during load | 1295 / 1080 ms | 51 / 37 ms |
+| Median of six fresh notes with the model ready | 4.696 s | 1.733 s |
+| Label updates within four seconds with the model ready | 2 of 6 | 6 of 6 |
+| Three cache hits including one across restarts | 11–16 ms | 17–22 ms |
+
+Both PLaMo loads included multiple frames over half a second. Neither
+Hy-MT3 load had a frame over 100 ms. A separate 30-second observation with
+the setup dashboard idle also had occasional long frames, up to 345 ms.
+The timing association does not identify a single cause. No match was
+played. These are two observations per model on one PC and one English
+build. The first label starts at simulated resumption. Warm times start
+at script detection. Both end at label update, before final presentation.
+
+Hy-MT3 turned advice about countering a status effect into inflicting it.
+Both models confused an upgrade name with a state. In a separate repeat
+of a known failure, PLaMo again changed a duration to an interval. Keep
+both models on hold and use different builds for blind testing.
 
 ### Saved translations and simulated menu return
 

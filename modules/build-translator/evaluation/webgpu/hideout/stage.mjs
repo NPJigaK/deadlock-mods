@@ -11,8 +11,8 @@ const [out, packages, llamaLicense, mode = 'official', id = 'hy-q8'] = process.a
 if (!out || !packages || !llamaLicense || !['official', 'loopback'].includes(mode))
     throw Error('Supply the output dir, npm dependency root, llama.cpp license and [official|loopback]');
 const read = file => readFileSync(join(here,file),'utf8').replace(/\r\n/g, '\n');
-if (!['plamo-8','hy-q8'].includes(id)) throw Error('Expected plamo-8 or hy-q8');
-const model = JSON.parse(read('../models.json'))[id];
+if (!['plamo-8','hy-q8','hy-q8-menu'].includes(id)) throw Error('Expected plamo-8, hy-q8 or hy-q8-menu');
+const model = JSON.parse(read('../models.json'))[id === 'hy-q8-menu' ? 'hy-q8' : id];
 const file = model.files[0];
 const address = 'https://huggingface.co/' + model.repo + '/resolve/' + model.revision + '/' + file.path;
 const digest = b => createHash('sha256').update(b).digest('hex');
@@ -47,8 +47,9 @@ const assets = {
 };
 const hashes = Object.fromEntries(Object.entries(assets).map(([name,bytes])=>[name === 'index.html'?'./':name,digest(bytes)]));
 const settings = {model:mode==='official' ? address : './model.gguf',file};
-if (id === 'plamo-8') {
-    settings.request = ggufRequest('plamo', '', guidance('context'));
+if (id === 'plamo-8' || id === 'hy-q8-menu') {
+    settings.request = ggufRequest(model.prompt, '', guidance('context'));
+    if (id === 'hy-q8-menu') settings.prompt = model.prompt;
     settings.terms = JSON.parse(read('../trial-terms.json')).map(({source,target}) => ({source,target}));
     settings.edition = 'download';
     settings.inference = {n_ctx:512, n_threads:1, rpc_workers:0, n_gpu_layers:99, seed:1};

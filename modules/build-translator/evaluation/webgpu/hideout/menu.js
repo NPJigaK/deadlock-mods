@@ -4,6 +4,8 @@
     var ctx = $.GetContextPanel();
     var prefix = "build-translator:v1:";
     var url = URL_HERE;
+    var companion = typeof NEXT_HERE === "string" ? NEXT_HERE : "";
+    var slot = 1;
     var panel, displayed = 0, lastDisplay = 0, returning = false;
     // Opt-in Hideout test only. The normal prepare and retirement URLs never
     // schedule transitions. On a controlled restart the page starts paused.
@@ -44,7 +46,7 @@
         var m;
         try { m = JSON.parse(title.slice(prefix.length)); } catch (err) { return false; }
         if (!m || m.id !== "status") return false;
-        var details = {at:Date.now(), elapsed:Date.now()-start};
+        var details = {at:Date.now(), elapsed:Date.now()-start, slot:slot};
         function copy(from, keys) {
             keys.forEach(function (key) {
                 if (from[key] !== undefined && /^[a-zA-Z0-9_./-]{1,32}$/.test(String(from[key]))) details[key] = from[key];
@@ -57,6 +59,15 @@
         copy(m, ["stage","total","done","ms","detachMs","downloaded","stored","error"]);
         $.Msg("[BT-Menu] " + JSON.stringify(details));
         simulate(m.stage, m.seq);
+        if (companion && (m.stage === "seeded" || m.stage === "retired")) {
+            var next = companion;
+            companion = "";
+            $.Schedule(1, function () {
+                if (!panel.IsValid()) return;
+                slot = 2;
+                panel.SetURL(next);
+            });
+        }
         return false;
     }
     $.Msg("[BT-Menu] start " + start);

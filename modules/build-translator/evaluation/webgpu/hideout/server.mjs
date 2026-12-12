@@ -43,10 +43,17 @@ export function serve(dir, prefix, localModel) {
 
 // Direct invocation serves the application only. No model or directory listing.
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-    const [site, addressFile] = process.argv.slice(2);
+    const [site, addressFile, companion] = process.argv.slice(2);
     if (!site || !addressFile) throw Error('Supply a site directory and a new local address file');
     const prefix = '/' + randomBytes(16).toString('hex') + '/';
-    const server = serve(site, prefix);
+    // Two independent scopes on one temporary HTTPS origin. Both serve
+    // only the application allowlist, never the optional loopback model.
+    const primary = serve(site, companion ? prefix + 'a/' : prefix);
+    const other = companion && serve(companion, prefix + 'b/');
+    const server = !other ? primary : createServer((req, res) => {
+        const target = req.url.startsWith(prefix + 'b/') ? other : primary;
+        target.emit('request', req, res);
+    });
     server.listen(0, '127.0.0.1', () => {
         const url = 'http://127.0.0.1:' + server.address().port + prefix;
         writeFileSync(addressFile, url, {flag:'wx'});

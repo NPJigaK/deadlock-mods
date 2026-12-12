@@ -98,18 +98,39 @@ test('simulation counts only fresh, stored translations that reached the visible
         assert.ok(s.label.visible);
         assert.equal(s.urls.length,count);
     }
-    const jobs=[],handlers={};
-    const panel={SetURL:()=>{},IsValid:()=>true};
+    const {send,jobs}=dashboard('https://example.invalid/#simulate-test');
+    send('served',1); send('served',2); send('displayed',3); send('displayed',3);
+    assert.ok(!jobs.some(j=>j.delay===8));
+    send('displayed',4); send('displayed',4);
+    assert.equal(jobs.filter(j=>j.delay===8).length,1);
+});
+
+function dashboard(url,companion) {
+    const jobs=[],handlers={},urls=[];
+    const panel={SetURL:value=>urls.push(value),IsValid:()=>true};
     const ctx={IsValid:()=>true,FindChildTraverse:()=>panel};
     const $={GetContextPanel:()=>ctx,Msg:()=>{},
         RegisterEventHandler:(name,_,callback)=>{handlers[name]=callback;},
         Schedule:(delay,fn)=>jobs.push({delay,fn})};
     runInNewContext(readFileSync(new URL('./menu.js',import.meta.url),'utf8'),
-        {$,URL_HERE:'https://example.invalid/#simulate-test'});
+        {$,URL_HERE:url,NEXT_HERE:companion});
     jobs.find(j=>j.delay===0.5).fn();
     const send=(stage,seq)=>handlers.HTMLTitle('build-translator:v1:'+JSON.stringify({id:'status',stage,seq}));
-    send('served',1); send('served',2); send('displayed',3); send('displayed',3);
-    assert.ok(!jobs.some(j=>j.delay===8));
-    send('displayed',4); send('displayed',4);
-    assert.equal(jobs.filter(j=>j.delay===8).length,1);
+    return {send,jobs,urls};
+}
+
+test('a paired dashboard advances once on success and stays on a failed site',()=>{
+    for (const [action,complete,failed] of [['seed','seeded','seed-failed'],['retire','retired','retirement-failed']]) {
+        const a='https://example.invalid/a/#'+action+'-one';
+        const b='https://example.invalid/b/#'+action+'-two';
+        const {send,jobs,urls}=dashboard(a,b);
+        send(failed,1);
+        assert.deepEqual(urls,[a]);
+        assert.ok(!jobs.some(j=>j.delay===1));
+        send(complete,2); send(complete,2);
+        const transitions=jobs.filter(j=>j.delay===1);
+        assert.equal(transitions.length,1);
+        transitions[0].fn();
+        assert.deepEqual(urls,[a,b]);
+    }
 });

@@ -1,7 +1,7 @@
 // Test the dual-panel path with a local binary, then repeat with the server down.
 import { chromium } from 'playwright-core';
 import { serve } from './server.mjs';
-import { mkdtempSync,rmSync,readFileSync } from 'node:fs';
+import { mkdtempSync,rmSync,readFileSync,statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname,join,resolve,basename } from 'node:path';
 import assert from 'node:assert/strict';
@@ -10,10 +10,13 @@ const [site,model] = process.argv.slice(2);
 const config = JSON.parse(readFileSync(join(site,'settings.js'),'utf8').split(' = ')[1].split(';')[0]);
 assert.equal(config.model,'./model.gguf');
 assert.ok(config.request);
+assert.equal(statSync(model).size,config.file.bytes,'Expected the staged model file');
+console.log('menu model',config.file.path);
 const srv=serve(site,'/lab/',model);
 await new Promise(r=>srv.listen(0,'127.0.0.1',r));
 const url='http://127.0.0.1:'+srv.address().port+'/lab/';
-const root=resolve(tmpdir()), profile=mkdtempSync(join(root,'plamo-embedded-'));
+const profilePrefix='build-translator-menu-';
+const root=resolve(tmpdir()), profile=mkdtempSync(join(root,profilePrefix));
 let browser;
 async function open(offline) {
     browser=await chromium.launchPersistentContext(profile, {headless:true,channel:'chrome',args:['--enable-gpu']});
@@ -25,6 +28,9 @@ async function wait(p,property,target,expectedError) {
     await p.waitForFunction(([key,value])=>{
         try {
             const v=JSON.parse(document.title.slice('build-translator:v1:'.length));
+            // The owner-loss check deliberately leaves an error in the old
+            // title until a replacement announces itself.
+            if (key==='stage' && value==='resuming' && v.error==='OwnerClosed') return false;
             return v[key]===value || v.error;
         } catch { return false; }
     },[property,target],{timeout:270000});
@@ -184,7 +190,10 @@ try {
     page=await browser.newPage();
     await page.goto(url);
     await wait(page,'id','boot');
-    assert.equal((await note(page,'43-1',first,'cache')).text,original.text);
+    const restored=await note(page,'43-1',first,'cache');
+    assert.equal(restored.text,original.text);
+    assert.match(restored.sample,/^[0-9a-f]{20}$/);
+    assert.equal(restored.sample,original.sample);
     await note(page,'43-2',edited,'paused');
     await note(page,'43-3',control,'cache');
 
@@ -205,6 +214,16 @@ try {
     await note(page,'43-6',first,'cache');
     await note(page,'43-7',control,'cache');
     const interrupted='Keep your boots until the next upgrade. Never sell them to buy this before you can pay for both.';
+    // Hold the completion until frame disposal even if a fast model finishes
+    // before the driver can issue the match action.
+    await menu.evaluate(() => {
+        const {engine} = document.querySelector('iframe').contentWindow;
+        const generate = engine.generate;
+        engine.generate = async request => {
+            await generate(request);
+            return new Promise(() => {});
+        };
+    });
     await send(page,'43-8',interrupted);
     await wait(menu,'stage','inference');
     await send(other,'44-2','Save 2100 souls before upgrading.');
@@ -235,5 +254,5 @@ try {
 } finally {
     if(srv.listening)srv.close();
     await browser?.close();
-    if(dirname(profile)===root && basename(profile).startsWith('plamo-embedded-'))rmSync(profile,{recursive:true,force:true,maxRetries:3});
+    if(dirname(profile)===root && basename(profile).startsWith(profilePrefix))rmSync(profile,{recursive:true,force:true,maxRetries:3});
 }

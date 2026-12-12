@@ -3,7 +3,6 @@
 // cannot tell us whether the translator saw different input.
 export function requestFor(settings,text) {
     const request = structuredClone(settings.request);
-    request.messages[0].content = text;
     const glossary = [];
     for (const {source,target} of settings.terms) {
         const literal = source.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -11,7 +10,19 @@ export function requestFor(settings,text) {
         const match = phrase.exec(text);
         if (match) glossary.push({source:match[0],target});
     }
-    if (glossary.length) request.chat_template_kwargs.glossary = glossary;
+    const message = request.messages[0];
+    if (settings.prompt === 'hy') {
+        if (glossary.length) {
+            const instructions = '\nReference the following translations:\n' +
+                glossary.map(({source,target}) => source + ' translates to ' + target).join('\n');
+            // The first blank line ends the native template's background block.
+            message.content = message.content.replace('\n\n', () => instructions + '\n\n');
+        }
+        message.content += text;
+    } else {
+        message.content = text;
+        if (glossary.length) request.chat_template_kwargs.glossary = glossary;
+    }
     return request;
 }
 
