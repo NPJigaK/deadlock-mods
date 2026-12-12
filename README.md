@@ -10,6 +10,7 @@ installation, build, and verification steps.
 | Mod | What it does | Build | Download |
 | --- | --- | --- | --- |
 | [Doom Projector](modules/doom-projector/README.md) | Play Freedoom Phase 1 on the projector in Deadlock's Hideout. | [Build the DMM package](modules/doom-projector/tools/README.md#build-the-dmm-package) | [GameBanana](https://gamebanana.com/mods/745004) |
+| [Build Translator](modules/build-translator/README.md) | Read translated public build notes in the shop using on-device inference. | [Design and prototype status](modules/build-translator/README.md#current-status) | In development |
 
 The Doom Projector README includes installation instructions for Deadlock Mod
 Manager (DMM).

@@ -11,6 +11,19 @@
 
 Choose languages and tools to suit the modules. Add shared tooling when a concrete cross-module need arises. Record shared commands in this guide and module-specific commands in the module README.
 
+## Evaluation inputs
+
+Keep a mod's source, build and test tools, and public examples together in
+its module from the first prototype. Document the inputs required to run a
+basic check from a clean checkout. Keep each module's generated outputs in
+an ignored output directory and local working files under `.local/`.
+
+For repeatable comparisons with externally supplied data, accept an explicit
+dataset path. Keep the ordinary example run independent of that path. Record
+the tested revision and detailed results alongside the private inputs.
+Publish only reviewed examples and summaries. See the
+[repository boundary decision](adrs/0002-separate-private-evaluation-data.md).
+
 ## Add a module
 
 1. Choose a short, lowercase, hyphen-separated name and create `modules/<name>/`.

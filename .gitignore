@@ -1,0 +1,8 @@
+# Local working data at the root or within a module
+.local/
+.env
+.env.*
+!.env.example
+*.key
+*.p12
+*.pfx

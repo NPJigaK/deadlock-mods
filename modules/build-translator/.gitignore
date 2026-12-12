@@ -1,0 +1,21 @@
+/out/
+__pycache__/
+*.pyc
+
+# Evaluation programs and synthetic examples belong here. Player data stays external.
+/evaluation/datasets/
+/evaluation/runs/
+/evaluation/raw/
+/datasets/
+/captures/
+/logs/
+*.log
+*.dmp
+*.zip
+*.vpk
+*.bin
+*.wasm
+*.gguf
+*.onnx
+*.onnx_data
+*.safetensors
