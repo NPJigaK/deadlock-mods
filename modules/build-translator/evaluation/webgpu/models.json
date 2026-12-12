@@ -1,0 +1,105 @@
+{
+  "hy-q4": {
+    "repo": "tencent/Hy-MT3-1.8B-GGUF",
+    "revision": "02969629feae5b30a9c084179517a5de188f8862",
+    "format": "gguf",
+    "prompt": "hy",
+    "files": [
+      {
+        "path": "Hy-MT3-1.8B-Q4_K_M.gguf",
+        "bytes": 1348432160,
+        "sha256": "bae6e591103654ff43ef0de7d1492f6e6df1f955505f6bb2cc52e86fc399a942"
+      }
+    ]
+  },
+  "hy-q8": {
+    "repo": "tencent/Hy-MT3-1.8B-GGUF",
+    "revision": "02969629feae5b30a9c084179517a5de188f8862",
+    "format": "gguf",
+    "prompt": "hy",
+    "files": [
+      {
+        "path": "Hy-MT3-1.8B-Q8_0.gguf",
+        "bytes": 1908528448,
+        "sha256": "03e246991a57d31fe01ac203331e032eabd327ffd0098e570411b811f6119af8"
+      }
+    ]
+  },
+  "hy-onnx": {
+    "repo": "konstbet/Hy-MT3-1.8B-ONNX",
+    "revision": "bbd5b9b1774028a4da4a780fffc3826b069f8227",
+    "format": "onnx",
+    "prompt": "hy",
+    "files": [
+      {
+        "path": "config.json",
+        "bytes": 1496,
+        "sha256": "06ee396c201343aeb23d11221b0952017751e7f0c2052564bb3820cb18cf6538"
+      },
+      {
+        "path": "generation_config.json",
+        "bytes": 221,
+        "sha256": "726f6353ca88628275c13ecab6e7f337c8573a9aa70776eae0bbd3eed6888035"
+      },
+      {
+        "path": "onnx/model_q4f16.onnx",
+        "bytes": 369231,
+        "sha256": "21c86744d3f58570df6447b83fa2f9954e376d518832a57654adfca5947ccb5f"
+      },
+      {
+        "path": "onnx/model_q4f16.onnx_data",
+        "bytes": 1074841600,
+        "sha256": "0d8ad84eb99cb277de265b90e0a575c5fddb34b81ab6988826b61cd56115b126"
+      },
+      {
+        "path": "tokenizer.json",
+        "bytes": 9527287,
+        "sha256": "b475bbef1b0b2fd57dcb865332b546475bd1ede2deb3bb91bafd0c047a8a530a"
+      },
+      {
+        "path": "tokenizer_config.json",
+        "bytes": 148485,
+        "sha256": "f5bd385a4d1f5459bd59e8f879571ff66efd29242d3157bf79e36c89df70fae9"
+      }
+    ]
+  },
+  "plamo-08": {
+    "repo": "pfnet/plamo-3-translate-0.8b-GGUF",
+    "revision": "437115d67f543bcf630eac1cdc0735f8cdee4b2e",
+    "format": "gguf",
+    "prompt": "plamo",
+    "files": [
+      {
+        "path": "plamo-3-translate-0.8b-Q4_K_M.gguf",
+        "bytes": 573126848,
+        "sha256": "70891ec70dc7ab4205745a38307867c2881b99239f20327927633abfe4bc9ec6"
+      }
+    ]
+  },
+  "plamo-2": {
+    "repo": "pfnet/plamo-3-translate-2b-GGUF",
+    "revision": "784723518cc5a92bdca184a79b4b9934c9543b2d",
+    "format": "gguf",
+    "prompt": "plamo",
+    "files": [
+      {
+        "path": "plamo-3-translate-2b-Q4_K_M.gguf",
+        "bytes": 1807203040,
+        "sha256": "1ffd9073afcc70e35ccc942428aa2b73d7aa2b9ea779bf504b775369e0276c13"
+      }
+    ]
+  },
+  "qwen-08": {
+    "repo": "ggml-org/Qwen3.5-0.8B-GGUF",
+    "revision": "1c0b5292de5ccd62235595d1557c0d70d46c3d9d",
+    "format": "gguf",
+    "prompt": "qwen",
+    "files": [
+      {
+        "path": "Qwen3.5-0.8B-Q4_0.gguf",
+        "bytes": 563036064,
+        "sha256": "57d1997790d1744fba5b40a7317df71ea5e2acee28c47e78f0cce39c0703f8cf"
+      }
+    ]
+  }
+}

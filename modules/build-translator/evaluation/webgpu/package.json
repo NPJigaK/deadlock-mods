@@ -1,0 +1,11 @@
+{
+  "name": "build-translator-webgpu-screen",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@huggingface/transformers": "4.3.2",
+    "@wllama/wllama": "4.0.0",
+    "onnxruntime-web": "1.31.0-dev.20260914-8d85527a0",
+    "playwright-core": "1.60.0"
+  }
+}

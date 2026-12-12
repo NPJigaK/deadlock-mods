@@ -6,6 +6,10 @@ how to decide. Production models and measurements are still open.
 
 ## Candidate screen
 
+Run the [standalone WebGPU screen](webgpu/README.md) to check local
+inference after an offline browser restart with authored development notes.
+Keep desktop timings separate from the in-game checks below.
+
 1. At selection time, check current upstream releases, model cards, runtime
    support and distribution terms. Compare translation-specific models and
    compact multilingual language models. Include Download candidates above
