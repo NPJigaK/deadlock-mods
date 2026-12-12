@@ -136,6 +136,46 @@ responses back to the source. Reading the same text twice can itself help
 comprehension. Interpret this as feedback from one reader. Keep this
 review separate from the two-model blind comparison below.
 
+## Compare translation instructions and terms
+
+Use `prompts` with a reviewed array of note strings. This mode accepts
+the same three GGUF families as `stages`. It never supplies item labels
+or headings. Freeze reference meanings separately from the model input.
+Keep previously reviewed text apart from new cases and authored checks.
+
+```powershell
+node screen.mjs .local/models hy-q8 .local/results/prompts.json prompts decisions.json
+node stages.test.mjs
+```
+
+Optionally pass a reviewed JSON glossary as the final argument in
+`prompts` mode. It replaces the three default trial terms for that run.
+For example, use [trial-sides.json](trial-sides.json) to check the
+reader's team against the opposing side on individually reviewed
+examples. A third party's team can have another meaning. These phrases
+are experimental and should not be applied indiscriminately.
+
+```powershell
+node screen.mjs .local/models hy-q8 .local/results/sides.json prompts .local/sides.json trial-sides.json
+```
+
+For each source row, `study.cases[i].calls` maps the following columns to
+one-based IDs in `rows`. Read the result with `rows[id - 1]`. The first
+call is a warmup. The order of distinct variants rotates across notes.
+
+| Background | No terms | Matched trial terms only |
+| --- | --- | --- |
+| Minimum translation instruction (`plain`) | A | D |
+| Short game context (`context`) | B | E |
+| Detailed purchase guidance (`advice`) | C | F |
+
+The modes use each model's own translation format. When no term matches,
+D–F point to A–C respectively. Include only matched rows in the estimate
+of the effect of terminology. Inspect each translation for changes to
+side, ownership, quantity, exception and order, even when the expected
+term occurs. Compare complete warm call times for the same notes. Keep
+setup, repeats, truncation and missing results separate.
+
 ## Blind review
 
 After screening, freeze a new English array for two candidates. Set
@@ -186,5 +226,6 @@ answer export and reload.
   ONNX counts page-side compute dispatch calls during each translation.
   The count excludes workers and does not measure GPU time. Check actual
   kernels, CPU work and frame times in the embedded client before release.
-  The driver uses a 150-second limit per screen (360 seconds for `stages`), independent of the
+  The driver uses a 150-second limit per screen (360 seconds for `stages`
+  and 600 seconds for `prompts`), independent of the
   [player-facing timing goals](../README.md#timing-and-game-impact).

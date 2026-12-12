@@ -7,6 +7,7 @@ const advice = 'These are player-written item purchase tips for a multiplayer ga
     'The author discusses lane advantage, opposing heroes, abilities and item order. ' +
     'Preserve every name, number, condition, exception and negation. ' +
     'Leave ambiguous shorthand unresolved. Add no advice.';
+export const guidance = mode => mode === 'advice' ? advice : mode === 'context' ? situation : '';
 const contextual = (note, background) =>
     '[Background Information]\n' + background +
     '\n\nPlease translate the following text into Japanese, taking the provided background information into consideration.\n\n[Source Text]\n' + note;
@@ -108,7 +109,7 @@ export async function measure({ format, prompt, notes, mode }) {
             return dispatch.apply(this, args);
         };
     }
-    const background = mode === 'advice' ? advice : mode === 'context' ? situation : '';
+    const background = guidance(mode);
     const run = format === 'onnx' ? await onnx(background) : await gguf(prompt, background);
     const setupMs = Math.round(performance.now());
     const rows = [];

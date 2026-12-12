@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { digest, planStages, relevantTerms } from './stages.mjs';
-import { ggufRequest } from './translate.js';
+import { digest, planPrompts, planStages, relevantTerms } from './stages.mjs';
+import { ggufRequest, guidance } from './translate.js';
 
 const read = name => JSON.parse(readFileSync(join(import.meta.dirname, name), 'utf8'));
 const terms = read('trial-terms.json');
+const sides = read('trial-sides.json');
 const models = read('models.json');
 const first = {text:'Spend 200 Souls.', item:'指輪', category:'Start'};
 const control = {text:'Don’t sell it.</script>$&', item:'帽子', category:'Never display this'};
@@ -14,10 +15,36 @@ const notes = [first, {...first}, {...first, item:'靴'}, {...first, category:'�
     {...first, text:first.text + ' '}, control];
 assert.deepEqual(relevantTerms('Soulslike, lostsouls, CD, souls_2', terms), []);
 assert.deepEqual(relevantTerms('20 Souls!', terms), [{source:'Souls', target:'ソウル'}]);
+assert.deepEqual(relevantTerms('If their teammate owns it, check your team.', sides),
+    [{source:'your team', target:'味方チーム'}]);
+assert.deepEqual(relevantTerms('THEIR TEAM has 100 souls.', sides),
+    [{source:'THEIR TEAM', target:'相手チーム'}]);
 assert.deepEqual(relevantTerms('a.b / axb', [{source:'a.b',target:'test'}]), [{source:'a.b',target:'test'}]);
 assert.throws(() => planStages([{...first, item:''}], models['hy-q8'], terms));
 assert.throws(() => planStages(notes, models['hy-onnx'], terms));
+assert.throws(() => planPrompts(notes, models['plamo-8'], terms));
+assert.throws(() => planPrompts([' '], models['index-9'], terms));
+assert.equal(guidance('plain'), '');
+assert.ok(guidance('context').length > 0 && guidance('advice').length > guidance('context').length);
 for (const model of [models['plamo-8'], models['index-9'], models['hy-q8']]) {
+    const prompts = planPrompts([first.text, control.text, first.text], model, terms);
+    const [matched, unmatched, repeated] = prompts.study.cases;
+    assert.deepEqual(matched.matched, ['Souls']);
+    assert.deepEqual(matched, repeated);
+    assert.equal(new Set(matched.calls).size, 6);
+    assert.deepEqual(unmatched.calls.slice(0,3), unmatched.calls.slice(3));
+    assert.equal(prompts.requests.length, 1 + 6 + 3);
+    assert.equal(new Set(prompts.study.requestSha256).size, prompts.requests.length);
+    for (const [i, mode] of ['plain','context','advice'].entries()) {
+        const source = prompts.requests[matched.calls[i]-1];
+        const guided = prompts.requests[matched.calls[i+3]-1];
+        assert.deepEqual(source, ggufRequest(model.prompt, first.text, guidance(mode)));
+        assert.ok(JSON.stringify(guided).includes('ソウル'));
+        assert.ok(!JSON.stringify(source).includes('ソウル'));
+        assert.ok(!JSON.stringify(guided).includes('発射速度'));
+        assert.ok(!JSON.stringify(guided).includes('Shop labels'));
+        if (mode !== 'plain') assert.ok(JSON.stringify(guided).includes(guidance(mode)));
+    }
     const {requests, study} = planStages(notes, model, terms);
     const [base, copy, rename, regroup, rewrite, noTerms] = study.cases.map(x => x.calls);
     assert.equal(study.warmup, 1);

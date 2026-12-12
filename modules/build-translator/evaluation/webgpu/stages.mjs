@@ -1,6 +1,6 @@
 // Local comparison only. No player input or model data belongs in this file.
 import { createHash } from 'node:crypto';
-import { shopRequest } from './translate.js';
+import { ggufRequest, guidance, shopRequest } from './translate.js';
 
 export const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const filled = s => typeof s === 'string' && s.trim().length > 0;
@@ -16,11 +16,40 @@ export function relevantTerms(text, glossary) {
     });
 }
 
-export function planStages(notes, model, glossary) {
+function validate(notes, model, glossary) {
     if (!Array.isArray(notes) || !notes.length || !Array.isArray(glossary) ||
         model.format !== 'gguf' || !['plamo', 'index', 'hy'].includes(model.prompt)) {
         throw Error('Expected shop notes and a supported GGUF configuration');
     }
+}
+
+// A–C use the standalone modes exactly. D–F add matched terms only.
+export function planPrompts(notes, model, glossary) {
+    validate(notes, model, glossary);
+    const modes = ['plain','context','advice'];
+    const requests = [ggufRequest(model.prompt, 'This is a purchase tip.')];
+    const ids = new Map();
+    const cases = notes.map((text, i) => {
+        if (!filled(text)) throw Error('Expected note text at row ' + (i+1));
+        const terms = relevantTerms(text, glossary);
+        const calls = [];
+        const size = terms.length ? 6 : 3;
+        for (let j = 0; j < size; j++) {
+            const k = (i+j) % size;
+            const request = ggufRequest(model.prompt, text, guidance(modes[k%3]), k < 3 ? [] : terms);
+            const key = JSON.stringify(request);
+            if (!ids.has(key)) ids.set(key, requests.push(request));
+            calls[k] = ids.get(key);
+        }
+        if (size === 3) calls.push(...calls);
+        return {calls, matched:terms.map(t => t.source)};
+    });
+    return {requests, study:{warmup:1, cases, glossarySha256:digest(glossary),
+        requestSha256:requests.map(digest)}};
+}
+
+export function planStages(notes, model, glossary) {
+    validate(notes, model, glossary);
     // The map lives for one model, tokenizer, target, engine and sampling configuration.
     const ids = new Map();
     const requests = [shopRequest(model.prompt, {text:'This is a purchase tip.'})];

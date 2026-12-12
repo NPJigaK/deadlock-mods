@@ -1,0 +1,14 @@
+[
+  {
+    "source": "their team",
+    "target": "相手チーム",
+    "scope": "Use only in this trial of player advice about the opposing team.",
+    "example": "Skip this if their team has no healer."
+  },
+  {
+    "source": "your team",
+    "target": "味方チーム",
+    "scope": "Use only in this trial of player advice about the reader's side.",
+    "example": "Skip this if your team already owns one."
+  }
+]

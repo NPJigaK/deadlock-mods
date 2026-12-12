@@ -53,6 +53,25 @@ splits. A repeated input is useful for cache tests. Count its meaning once in
 quality comparisons. After a blind round, move used examples into the benchmark
 and reserve new examples for the next round.
 
+## Improve existing models first
+
+Keep the published weights fixed during input experiments. Compare the
+[instruction and terminology variants](webgpu/README.md#compare-translation-instructions-and-terms)
+without sending the visible item or category. Keep readability with a
+visible label separate from fidelity to the original note. A clear
+translation can still change the side, number or required action.
+
+Retain a small set of authored examples that differ only in ownership,
+negation, necessity or an exception. Check the same distinctions on
+previously unseen public notes before drawing conclusions. Keep a separate
+set for later blind review.
+
+Reconsider fine-tuning only if material errors recur on new examples
+after testing instructions and reviewed terminology. Document the failure
+class and why training might help. Evaluate data permissions, model terms,
+distribution and post-quantization quality before starting training.
+An evaluation sample does not grant permission to train on it.
+
 ## Quality decisions
 
 - Check each source against the final translation. Record the intended action,
