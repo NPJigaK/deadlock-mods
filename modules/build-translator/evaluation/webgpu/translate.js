@@ -3,27 +3,48 @@
 const plain = note =>
     'Translate the following text into Japanese. Note that you should only output the translated result without any additional explanation:\n\n' + note;
 const situation = 'These are item purchase tips in a competitive team video game.';
-const contextual = note =>
-    '[Background Information]\n' + situation +
+const advice = 'These are player-written item purchase tips for a multiplayer game. ' +
+    'The author discusses lane advantage, opposing heroes, abilities and item order. ' +
+    'Preserve every name, number, condition, exception and negation. ' +
+    'Leave ambiguous shorthand unresolved. Add no advice.';
+const contextual = (note, background) =>
+    '[Background Information]\n' + background +
     '\n\nPlease translate the following text into Japanese, taking the provided background information into consideration.\n\n[Source Text]\n' + note;
 
-async function gguf(prompt, context) {
+function formatNote(prompt, background, note) {
+    if (prompt === 'plamo') return note;
+    if (prompt === 'index') {
+        if (!background) return '请将以下文本翻译为日语，直接输出翻译结果，不要进行任何解释。\n\n' + note;
+        return '请将以下文本翻译成日语，并且严格遵循所有约束要求。\n\n【源文】\n' + note +
+            '\n\n【约束要求】\n1. 【注意】' + background + '\n\n只输出译文，不要有任何额外说明。';
+    }
+    if (background === advice && prompt !== 'hy') {
+        return advice + '\nTranslate the following note into natural Japanese. ' +
+            'Return only the translation without explanation.\n\n' + note;
+    }
+    return background ? contextual(note, background) : plain(note);
+}
+
+async function gguf(prompt, background) {
     const { Wllama } = await import('/wllama.js');
     const w = new Wllama({ default: location.origin + '/wllama.wasm' });
     const models = await w.modelManager.getModels();
     if (models.length !== 1) throw Error('Missing or ambiguous GGUF cache');
     await w.loadModel(models[0], {
         n_ctx: 512, n_gpu_layers: 99, n_threads: 1, log_level: 2, seed: 1,
+        ...(prompt === 'gemma' && { reasoning: false }),
     });
     const plamo = prompt === 'plamo';
     const extra = plamo ? {
-        chat_template_kwargs: { target_lang: 'ja', ...(context && { context: situation }) },
+        chat_template_kwargs: { target_lang: 'ja', ...(background && { context: background }) },
         stop: ['<|plamo:tag|>', '<|plamo:bos|>'],
-    } : prompt === 'qwen' ? { chat_template_kwargs: { enable_thinking: false } } : {};
-    const format = plamo ? note => note : context ? contextual : plain;
+    } : ['qwen', 'index', 'gemma'].includes(prompt) ? { chat_template_kwargs: { enable_thinking: false } } : {};
     return async note => {
+        // The default Ministral assistant preamble alone uses most of this context.
+        const messages = prompt === 'mistral' ? [{ role: 'system', content: 'You are a translator.' }] : [];
+        messages.push({ role: 'user', content: formatNote(prompt, background, note) });
         const out = await w.createChatCompletion({
-            messages: [{ role: 'user', content: format(note) }],
+            messages,
             temperature: 0, max_tokens: 96, ...extra,
         });
         return {
@@ -34,7 +55,7 @@ async function gguf(prompt, context) {
     };
 }
 
-async function onnx(context) {
+async function onnx(background) {
     const { pipeline, env } = await import('/tf.js');
     env.allowLocalModels = true;
     env.allowRemoteModels = false;
@@ -45,16 +66,15 @@ async function onnx(context) {
     const pipe = await pipeline('text-generation', 'hy-onnx', {
         device: 'webgpu', dtype: 'q4f16',
     });
-    const format = context ? contextual : plain;
     return async note => {
-        const [out] = await pipe([{ role: 'user', content: format(note) }], {
+        const [out] = await pipe([{ role: 'user', content: formatNote('hy', background, note) }], {
             max_new_tokens: 96, do_sample: false,
         });
         return { result: out.generated_text.at(-1).content };
     };
 }
 
-export async function measure({ format, prompt, notes, context }) {
+export async function measure({ format, prompt, notes, mode }) {
     if (!navigator.serviceWorker.controller) throw Error('No offline controller');
     const a = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
     if (!a || a.info.isFallbackAdapter) throw Error('No hardware WebGPU adapter');
@@ -73,7 +93,8 @@ export async function measure({ format, prompt, notes, context }) {
             return dispatch.apply(this, args);
         };
     }
-    const run = format === 'onnx' ? await onnx(context) : await gguf(prompt, context);
+    const background = mode === 'advice' ? advice : mode === 'context' ? situation : '';
+    const run = format === 'onnx' ? await onnx(background) : await gguf(prompt, background);
     const setupMs = Math.round(performance.now());
     const rows = [];
     for (const [i, note] of notes.entries()) {

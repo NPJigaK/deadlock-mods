@@ -11,8 +11,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const read = name => JSON.parse(readFileSync(join(here, name), 'utf8'));
 const [root, id, output, mode = 'plain', input = join(here, 'notes.json')] = process.argv.slice(2);
 const model = read('models.json')[id];
-if (!model?.files || !output || existsSync(output) || !['plain', 'context'].includes(mode)) {
-    throw Error('Expected asset directory, model ID, new output file, [plain|context], [notes.json]');
+if (!model?.files || !output || existsSync(output) || !['plain', 'context', 'advice'].includes(mode)) {
+    throw Error('Expected asset directory, model ID, new output file, [plain|context|advice], [notes.json]');
 }
 const dest = relative(resolve(here, '../../../..'), resolve(output));
 if (!isAbsolute(dest) && !dest.startsWith('..' + sep) && !dest.split(sep).includes('.local')) {
@@ -128,7 +128,7 @@ try {
     const result = await page.evaluate(async opts => {
         const { measure } = await import('/translate.js');
         return measure(opts);
-    }, { format: model.format, prompt: model.prompt, notes, context: mode === 'context' });
+    }, { format: model.format, prompt: model.prompt, notes, mode });
     Object.assign(data, result);
     if (data.rows.length !== notes.length || data.rows.some(r => !r.result?.trim() || r.finish === 'length')) {
         throw Error('Missing or truncated output');

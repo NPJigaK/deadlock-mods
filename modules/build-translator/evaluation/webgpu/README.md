@@ -50,6 +50,61 @@ Input is a JSON array of nonempty strings. Its SHA-256 is over the UTF-8
 encoding of `JSON.stringify(notes)`. The one-based row number refers to this
 array. Repeat with the same array, order and mode for every candidate.
 
+## Review short purchase notes
+
+Use [matchups.json](matchups.json) and [decisions.json](decisions.json) as
+authored regression examples. Each belongs to development once seen. The
+first file ends in German, Korean and Spanish. All other entries are English.
+Follow the [decision rules](../README.md#quality-decisions). Check against
+the source without adding a preferred interpretation to an uncertain note.
+
+| Rows | Meaning to check |
+| --- | --- |
+| Matchups 1–3 | Keep the ally's ownership condition. Preserve both groups of opposing heroes and the distinction between durable and fragile opponents. |
+| Matchups 4–7 | Preserve the negative recommendation, the conditional skip and the sustained exchange versus burst distinction. Keep an unresolved number open. Distinguish an explicit upgrade from a count of copies. |
+| Matchups 8–12 | Check the remaining balance, whether enemies *can* silence the player, purchase order, the losing side and mutual exclusion. |
+| Matchups 13–15 | Check a healing condition, a teammate veto and delayed purchase in three additional languages. |
+| Decisions 1–4 | Check both opponents, the ally exception, the rush exception, the currency amount and the first upgrade. |
+| Decisions 5–10 | Preserve both opponent groups, possible versus actual stun, sustained combat, an ambiguous numeral, the ban on replacing boots and the first sale. |
+
+The optional `advice` mode supplies the same short description of the game
+and asks for faithful names, numbers, uncertainty and decision rules. It
+uses each family's input format. PLaMo receives a context field, Hy-MT3
+uses its background template, Index uses its constrained translation prompt
+and general models receive a direct instruction. The Ministral test uses a
+short translator role to avoid its long default assistant prompt. Thinking
+is disabled for Index, Qwen and Gemma. This compares complete configurations,
+including the prompt and engine. It cannot isolate the effect of model size.
+
+```powershell
+node screen.mjs .local/models hy-q8 .local/results/matchups.json advice matchups.json
+node screen.mjs .local/models hy-q8 .local/results/decisions.json advice decisions.json
+node blind.test.mjs
+```
+
+## Blind review
+
+After screening, freeze a new English array for two candidates. Set
+`$notes` to that input path and `$first` and `$second` to their complete
+screen result paths. Use the same mode, source order and runtime settings.
+Check for cutoffs and unwanted explanations before generating the review.
+Choose a new directory under existing ignored storage.
+
+```powershell
+node blind.mjs $notes $first $second .local/review-01
+```
+
+Open only `review.html` in that directory for the reviewer. It contains the
+source and both translations, with shuffled questions and balanced random
+positions. It works offline. The reviewer can copy the choices
+or save a JSON file. Keep all generated files local. Treat the browser's
+saved progress as a convenience since file storage depends on the browser.
+Keep `key.json` out of sight until all responses are recorded. Match the
+review ID, then use each assignment's one-based `sourceRow` and zero-based
+`a` candidate index. The other candidate supplied B. The automated test
+uses invented data and covers pairing, input mismatch, safe display,
+answer export and reload.
+
 ## Interpret
 
 - [notes.json](notes.json) and [conditions.json](conditions.json) are authored

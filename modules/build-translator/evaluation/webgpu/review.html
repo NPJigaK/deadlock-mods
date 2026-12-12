@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>ビルド補足の読み比べ</title>
+<style>
+:root{font-family:system-ui,"Yu Gothic UI",sans-serif;color:#192f35;background:#f1f4f2;line-height:1.7;--teal:#006759;--line:#c7d5d0}
+*{box-sizing:border-box}
+body{margin:0}header{background:#102f32;color:#f6fffa}
+main,.bar{width:min(960px,92%);margin:auto}.bar,nav,.actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.bar{padding:18px 0}.brand{letter-spacing:.13em;font-size:.79rem;font-weight:700;color:#a3e6cf}
+main{padding:32px 0 60px}h1{font-size:clamp(1.45rem,4vw,2rem);letter-spacing:.015em;margin:0}
+p{margin:6px 0 18px}nav{margin-bottom:22px}#steps{display:flex;gap:6px;flex-wrap:wrap}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);padding:10px 19px;border-radius:9px;background:white;color:inherit;font-weight:600}
+button:disabled{opacity:.45;cursor:default}button:focus-visible,textarea:focus-visible{outline:3px solid #bd6d00;outline-offset:3px}
+button:hover:enabled{border-color:var(--teal)}button[aria-pressed=true],.primary,#steps [aria-current=true]{background:var(--teal);color:white;border-color:var(--teal)}
+#steps button{padding:3px 0;width:36px;border-radius:30px;line-height:1.75}
+#steps .done{background:#d5eee5;color:#005345;border-color:#72b6a6}
+small,.muted{color:#455f63}.source{background:#dfeae5;padding:17px 24px;border-radius:12px}
+.source b,.label{color:#00594e;font-size:.88rem}
+.source p,.version p{font-size:1.19rem;color:#132b30;letter-spacing:.01em;margin:5px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.source p{font-family:system-ui,sans-serif;font-weight:500}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0 22px}
+.version{background:white;border:1px solid var(--line);padding:20px 24px;min-height:150px;border-radius:12px}
+.version b{color:var(--teal);font-size:1.04rem}.version p{line-height:1.85}
+fieldset{border:none;margin:0;padding:0}legend{font-weight:700;margin-bottom:10px}
+.choices{display:grid;grid-template-columns:1fr 1fr 1.3fr 1.3fr;gap:10px}
+.choices button{padding:11px 5px}textarea{margin-top:6px;display:block;width:100%;font:inherit;border:1px solid var(--line);padding:11px 15px;resize:vertical;border-radius:9px;background:#fff}
+label{display:block;margin:16px 0;font-weight:600}.actions{margin-top:20px}#status{font-weight:600}
+[hidden]{display:none!important}#result{border-top:1px solid var(--line);margin-top:26px;padding-top:16px}
+@media(max-width:650px){.grid{grid-template-columns:1fr;gap:9px;margin:10px 0 14px}.version{min-height:0;padding:12px 16px}.choices{grid-template-columns:1fr 1fr}.source{padding:12px 16px}main{padding-top:18px}.version p,.source p{font-size:1.04rem}.bar{padding:12px 0}nav{gap:6px;margin-bottom:14px}}
+</style>
+</head>
+<body>
+<header><div class="bar"><span class="brand" lang="en">BUILD TRANSLATOR　/　EN → JA</span><span id="progress" aria-live="polite"></span></div></header>
+<main>
+<h1>ビルド補足の読み比べ</h1>
+<p class="muted">一読して、何をいつ買うかが原文どおりに伝わりますか。否定・条件・順番を優先してください。A と B の配置は設問ごとに変わります。</p>
+<nav aria-label="設問を選択"><div id="steps"></div><small id="number"></small></nav>
+<section class="source"><b>原文</b><p lang="en" id="original" dir="auto"></p></section>
+<div class="grid"><section class="version"><b>訳 A</b><p id="a"></p></section><section class="version"><b>訳 B</b><p id="b"></p></section></div>
+<fieldset><legend>ショップで使えるのはどちらですか？</legend>
+<div class="choices" id="choices"></div></fieldset>
+<label for="why">気になった点 <small>任意</small>
+<textarea id="why" rows="2" maxlength="500" placeholder="例　買わない条件が逆。原文にない個数が増えている。"></textarea></label>
+<div class="actions"><button id="prev">← 前へ</button><small id="save"></small><button class="primary" id="next">次へ →</button></div>
+<section id="result" hidden>
+<strong>全問の回答がそろいました</strong>
+<p>どの設問も修正できます。回答をコピーしてチャットに貼るか、回答ファイルを保存してください。自動送信はありません。</p>
+<textarea id="summary" rows="4" readonly aria-label="回答の一覧"></textarea>
+<div class="actions"><button id="copy" class="primary">回答をコピー</button><button id="download">回答ファイルを保存</button><span id="status" role="status"></span></div>
+</section>
+</main>
+<script>
+'use strict';
+const { id, cards } = /*REVIEW_DATA*/null;
+const $ = name => document.getElementById(name);
+const labels = ['A','B','どちらも使える','どちらも使えない'];
+const key = 'translation-review-' + id;
+let votes = cards.map(() => ({choice:null,reason:''}));
+try {
+    const saved = JSON.parse(localStorage.getItem(key));
+    if (Array.isArray(saved) && saved.length === cards.length &&
+        saved.every(v => v && (v.choice === null || labels.includes(v.choice)) && typeof v.reason === 'string')) votes = saved;
+} catch {}
+let i = Math.max(0, votes.findIndex(v => v.choice === null));
+function addButton(parent, label, action) {
+    const button = document.createElement('button');
+    button.textContent = label;
+    button.onclick = action;
+    $(parent).append(button);
+    return button;
+}
+const steps = cards.map((_, n) => addButton('steps', n + 1, () => show(n)));
+const choices = labels.map(label => addButton('choices', label, () => {
+    votes[i].choice = label;
+    save();
+}));
+function save() {
+    try {
+        localStorage.setItem(key, JSON.stringify(votes));
+        $('save').textContent = 'このブラウザに回答を保存しました';
+    } catch { $('save').textContent = '最後に回答をコピーしてください'; }
+    $('status').textContent = '';
+    update();
+}
+function update() {
+    const done = votes.filter(v => v.choice !== null).length;
+    $('progress').textContent = done + ' / ' + cards.length + ' 回答済み';
+    steps.forEach((button, n) => {
+        button.className = votes[n].choice === null ? '' : 'done';
+        button.setAttribute('aria-current', String(n === i));
+        button.setAttribute('aria-label', '問' + (n+1) + (votes[n].choice ? ' 回答済み' : ' 未回答'));
+    });
+    choices.forEach((button, n) => button.setAttribute('aria-pressed', String(votes[i].choice === labels[n])));
+    $('prev').disabled = i === 0;
+    $('next').textContent = i < cards.length - 1 ? '次へ →' : done === cards.length ? '回答を見る' : '未回答の設問へ';
+    $('result').hidden = done !== cards.length;
+    $('summary').value = '回答 ' + id.slice(0,8) + '\n' + votes.map((v,n) => (n+1) + ' ' +
+        (v.choice || '未回答') + (v.reason.trim() ? '　' + v.reason.trim() : '')).join('\n');
+}
+function show(n) {
+    i = n;
+    $('number').textContent = '問 ' + (i+1) + ' / ' + cards.length;
+    $('original').textContent = cards[i].note;
+    $('a').textContent = cards[i].answers[0];
+    $('b').textContent = cards[i].answers[1];
+    $('why').value = votes[i].reason;
+    update();
+}
+$('why').oninput = e => { votes[i].reason = e.target.value; save(); };
+$('prev').onclick = () => show(i-1);
+$('next').onclick = () => {
+    const n = i+1 < cards.length ? i+1 : votes.findIndex(v => !v.choice);
+    if (n < 0) { $('summary').focus(); return; }
+    show(n);
+    $('steps').scrollIntoView({block:'nearest'});
+};
+$('copy').onclick = async () => {
+    try { await navigator.clipboard.writeText($('summary').value); $('status').textContent = 'コピーしました'; }
+    catch { $('summary').select(); $('status').textContent = 'Ctrl+C でコピーできます'; }
+};
+$('download').onclick = () => {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([JSON.stringify({id,votes}, null, 2)], {type:'application/json'}));
+    link.download = 'answers-' + id.slice(0,8) + '.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+};
+show(i);
+</script>
+</body>
+</html>
