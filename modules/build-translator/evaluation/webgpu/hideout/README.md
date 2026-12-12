@@ -1,4 +1,4 @@
-# Hy-MT3 Q8 browser and Hideout check
+# WebGPU browser and Hideout checks
 
 Use this experiment to distinguish three things. A page can reach the shop,
 a model can run on a GPU, and a new note can appear in the stock tooltip
@@ -39,6 +39,42 @@ time for reuse. On a controlled restart the prototype refuses to fetch
 a missing or partial model. A changed timestamp triggers a digest check.
 The reuse marker is a performance shortcut for this experiment. Storage
 can be evicted. Interrupted setup and automatic repair are separate work.
+
+### PLaMo menu preparation
+
+To test the two-panel experiment, use the same pinned dependencies and
+the `plamo-8` file from [models.json](../models.json). Allow additional
+space for a temporary 5,280,445,728-byte copy of the model. The following
+commands run locally. No public endpoint or game installation is needed.
+
+```powershell
+node hideout/stage.mjs "$d/menu" "$d/node_modules" "$d/llama-license.txt" loopback plamo-8
+node hideout/verify-menu.mjs "$d/menu" .local/models/plamo-3-translate-8b-Q4_K_M.gguf
+```
+
+The first page holds a Web Lock and prepares the model before the second
+page receives a note. The second requests translation via BroadcastChannel.
+The driver uses the compatibility runtime, checks GPU work, releases the
+model, translates again and repeats with Chrome restarted and the server
+down. It then retires the temporary installation. The prompt uses the
+short game context and only matching [trial terms](../trial-terms.json).
+There is no translation cache.
+
+The local game adapter also patches the dashboard. It adds a non-interactive
+HTML panel named `BTPrepareBrowser` and loads [menu.js](menu.js) with
+`URL_HERE` replaced by a quoted dedicated directory URL followed by
+`#prepare-<lock>`. For removal use `#retire-<lock>` on a fresh game start.
+Use the lock from a separate `official plamo-8` stage for both VPKs.
+Only the static application and runtime go on the host. The model comes
+directly from the pinned PFN repository. The dashboard starts setup without
+a hover. The ordinary tooltip-only adapter below does not add this panel.
+
+After a translation, 45 seconds without another request triggers a test
+release. Preparation alone does not start the timer. This simulates an
+unload without joining a match. It is not the intended scheduling policy.
+Compare `loadMs`, `readyMs`, completion `ms` and the label's `elapsed_ms`.
+The first two overlap. Do not add them together. The dashboard's timer
+gaps measure script scheduling, not frame presentation.
 
 ### Embedded WebGPU compatibility
 
@@ -85,6 +121,8 @@ local `hideout/pack.py` adapter. Check for all four before attempting
 the following steps. See the [module setup](../../../README.md#development)
 for the stock game layout and command-line tools.
 
+These steps describe the original Hy-MT3 Q8 tooltip-only check.
+
 1. Serve only the generated `official` files. The command below binds a
    loopback port for up to 45 minutes and records a new private URL.
    Stop with Ctrl+C. It never serves the model or a directory listing.
@@ -98,15 +136,20 @@ for the stock game layout and command-line tools.
    types and isolation headers. Save its exact directory URL with a
    trailing slash in a local file. Keep the endpoint, VPK, logs and any
    captured game content out of Git. Never disable certificate checks.
-3. Build into a new directory. The command verifies archive and entry
-   checksums. Keep this test package separate from release artifacts.
+3. Build into a new directory. The local draft can emit a version 2
+   archive with MD5 entries that passes the tool's checks but fails to
+   load on client 6913. For the menu experiment we packaged the generated
+   overlay as a single version 1 archive and checked entry CRCs. Keep
+   test packages separate from release artifacts.
 
    ```powershell
    python -B hideout/pack.py --site "$d/official" --url-file "$d/boot-url.txt" --stock $stock --viewer $viewer --packer $packer --out "$d/trial"
+   & $packer --no-progress --single-file --version 1 --output "$d/probe_dir.vpk" "$d/trial/overlay"
+   & $packer --no-progress --verify-checksums all "$d/probe_dir.vpk"
    ```
 
 4. Follow the [Hideout check](../../../README.md#hideout-check) with
-   `trial/test_dir.vpk`. Use the active build in the shop. Record the
+   `probe_dir.vpk`. Use the active build in the shop. Record the
    current selection so it can be restored. The first note starts setup.
    The page receives the local input through a URL fragment and returns
    the result through the panel title. No translation API is used. There

@@ -87,6 +87,7 @@ async function verifiedFile(cache) {
 }
 
 async function start() {
+    const entered = performance.now();
     phase('preflight');
     const result = await checkWorker();
     Object.assign(profile, result.info);
@@ -94,7 +95,7 @@ async function start() {
         stage = result.stage;
         throw Error('Worker capability');
     }
-    profile.engine = profile.jspi && profile.relaxed ? 'jspi' : 'compat';
+    profile.engine = WebAssembly.Suspending && profile.jspi && profile.relaxed ? 'jspi' : 'compat';
     phase('shell', { profile });
     await control();
     profile.sw = Boolean(navigator.serviceWorker.controller);
@@ -106,7 +107,10 @@ async function start() {
         const match = line.match(/offloaded (\d+)\/(\d+) layers to GPU/);
         if (match) profile.layers = match[1] + '/' + match[2];
         const memory = line.match(/WebGPU model buffer size = +([\d.]+) MiB/);
-        if (memory) profile.bufferMiB = Number(memory[1]);
+        if (memory) {
+            profile.bufferMiB = Math.round(((profile.bufferMiB || 0) + Number(memory[1])) * 100) / 100;
+            profile.buffers = (profile.buffers || 0) + 1;
+        }
         if (/assigned to device CPU/.test(line)) profile.cpu = true;
         if (/adapter_info:/.test(line)) profile.workerVendor = line.match(/vendor: ([a-z0-9_-]+)/i)?.[1];
     };
@@ -118,6 +122,7 @@ async function start() {
     phase('storage', { profile });
     const file = await verifiedFile(w.cacheManager);
     phase('load', {profile});
+    const loading = performance.now();
     try {
         await w.loadModel([file], { n_ctx:512, n_threads:1, rpc_workers:0, n_gpu_layers:99, log_level:2, seed:1 });
     } catch (error) {
@@ -125,6 +130,7 @@ async function start() {
         // arbitrary exception messages, URLs or the input to the game log.
         const cause = String(error.message).match(/subgroupMinSize|fillAdapterInfoStruct|requestAdapter|requestDevice|GPUAdapter|GPUDevice|GPUBuffer|GPUShaderModule|WGSL|createComputePipeline|bufferSize|WebAssembly\.\w+|out of bounds|unreachable|out of memory|shader|validation|not a function|CompileError|LinkError|aborted|TypeError|ReferenceError/i);
         if (cause) profile.error = cause[0].replaceAll(' ', '-');
+        await w.exit().catch(() => {});
         throw error;
     }
     if (profile.device !== 'WebGPU' || !(parseInt(profile.layers) > 0)) {
@@ -141,7 +147,9 @@ async function start() {
         };
         channel.postMessage(id);
     });
-    return { w, snapshot };
+    profile.loadMs = Math.round(performance.now() - loading);
+    profile.readyMs = Math.round(performance.now() - entered);
+    return { w, snapshot, close: async () => { channel.close(); await w.exit(); } };
 }
 
 // Only the explicit retirement VPK sends this request on a fresh page.
@@ -161,8 +169,118 @@ async function retire() {
     if (await caches.has(name) || !(await registration.unregister())) throw Error('Shell retained');
 }
 
+// The menu and tooltip are different documents on one dedicated test origin.
+// Only the holder of this browser lock may own a model. No note leaves the origin.
+const bus = settings.request && new BroadcastChannel('shop-' + settings.lock);
+let ownsModel = false, sequence = Promise.resolve(), idle;
+function enqueue(work) {
+    const next = sequence.then(work);
+    sequence = next.catch(() => {});
+    return next;
+}
+function elect() {
+    if (ownsModel) return true;
+    return new Promise((resolve, reject) => {
+        navigator.locks.request('model-' + settings.lock, {ifAvailable:true}, lock => {
+            ownsModel = Boolean(lock);
+            resolve(ownsModel);
+            if (lock) return new Promise(() => {}); // held for the lifetime of the menu
+        }).catch(reject);
+    });
+}
+async function release() {
+    clearTimeout(idle);
+    if (!setup) return;
+    const engine = await setup;
+    phase('releasing');
+    const t = performance.now();
+    await engine.close();
+    setup = null;
+    phase('released', {ms:Math.round(performance.now()-t)});
+}
+function prepare() {
+    if (!setup) {
+        modelBytes = 0;
+        setup = start();
+    }
+    return setup;
+}
+function requestFor(text) {
+    const request = structuredClone(settings.request);
+    request.messages[0].content = text;
+    const glossary = [];
+    for (const {source,target} of settings.terms) {
+        const phrase = new RegExp('(?<![\\p{L}\\p{N}_])' + source + '(?![\\p{L}\\p{N}_])', 'iu');
+        const match = phrase.exec(text);
+        if (match) glossary.push({source:match[0],target});
+    }
+    if (glossary.length) request.chat_template_kwargs.glossary = glossary;
+    return request;
+}
+async function runLocal(id, text, route) {
+    clearTimeout(idle);
+    try {
+        const {w,snapshot} = await prepare();
+        phase('inference', {profile});
+        const before = await snapshot();
+        const t = performance.now();
+        const answer = await w.createChatCompletion(requestFor(text));
+        const ms = Math.round(performance.now()-t);
+        const after = await snapshot();
+        const choice = answer.choices[0];
+        if (!choice?.message?.content?.trim() || choice.finish_reason !== 'stop') throw Error('Incomplete');
+        const result = {id,stage:'complete',text:choice.message.content,ms,route,
+            profile:{...profile}, downloaded:modelBytes,
+            dispatch: before && after ? after.dispatch-before.dispatch : null,
+            submit: before && after ? after.submit-before.submit : null};
+        modelBytes = 0;
+        return result;
+    } catch (error) {
+        return {id,stage,profile,text:null,error:error.name,downloaded:modelBytes};
+    } finally {
+        // A repeatable surrogate for unloading at match entry, without joining a match.
+        idle = setTimeout(() => enqueue(release), settings.idleMs);
+    }
+}
+if (bus) bus.onmessage = ({data}) => {
+    if (!ownsModel || data.type !== 'translate' || !/^\d+-\d+$/.test(data.id)) return;
+    enqueue(async () => {
+        const answer = await runLocal(data.id,data.text,'menu');
+        bus.postMessage({type:'answer',answer});
+        phase('served',{ms:answer.ms});
+    });
+};
+async function translateFromTooltip(id,text) {
+    if (await elect()) return enqueue(() => runLocal(id,text,'tooltip'));
+    return new Promise(resolve => {
+        const receiveAnswer = ({data}) => {
+            if (data.type === 'answer' && data.answer.id === id) {
+                bus.removeEventListener('message',receiveAnswer);
+                resolve(data.answer);
+            }
+        };
+        bus.addEventListener('message',receiveAnswer);
+        bus.postMessage({type:'translate',id,text});
+    });
+}
+
 async function receive() {
     const hash = location.hash.slice(1);
+    if (bus && hash === 'prepare-' + settings.lock) {
+        try {
+            if (!(await elect())) return phase('other-owner');
+            await prepare();
+            phase('prepared', {profile,downloaded:modelBytes});
+            modelBytes = 0;
+        } catch (error) {
+            report({id:'status',stage,profile,downloaded:modelBytes,error:error.name});
+        }
+        return;
+    }
+    if (bus && ownsModel && hash === 'release-' + settings.lock) {
+        await enqueue(release);
+        return;
+    }
     if (hash === 'retire-' + settings.lock) {
         try {
             await retire();
@@ -180,10 +298,15 @@ async function receive() {
     if (!request || request[1] === current) return;
     const id = current = request[1];
     history.replaceState(null, '', location.pathname);
-    modelBytes = 0;
     try {
         const text = decodeURIComponent(request[2]);
         if (!text.trim() || text.length > 1200 || /<\|/.test(text)) throw Error('Input');
+        if (bus) {
+            const answer = await translateFromTooltip(id,text);
+            if (id === current) report(answer);
+            return;
+        }
+        modelBytes = 0;
         setup ??= start();
         const {w, snapshot} = await setup;
         phase('inference', {profile});

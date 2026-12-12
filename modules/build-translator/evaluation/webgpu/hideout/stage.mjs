@@ -4,13 +4,15 @@ import {createHash} from 'node:crypto';
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {dirname,join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {ggufRequest, guidance} from '../translate.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const [out, packages, llamaLicense, mode = 'official'] = process.argv.slice(2);
+const [out, packages, llamaLicense, mode = 'official', id = 'hy-q8'] = process.argv.slice(2);
 if (!out || !packages || !llamaLicense || !['official', 'loopback'].includes(mode))
     throw Error('Supply the output dir, npm dependency root, llama.cpp license and [official|loopback]');
 const read = file => readFileSync(join(here,file),'utf8').replace(/\r\n/g, '\n');
-const model = JSON.parse(read('../models.json'))['hy-q8'];
+if (!['plamo-8','hy-q8'].includes(id)) throw Error('Expected plamo-8 or hy-q8');
+const model = JSON.parse(read('../models.json'))[id];
 const file = model.files[0];
 const address = 'https://huggingface.co/' + model.repo + '/resolve/' + model.revision + '/' + file.path;
 const digest = b => createHash('sha256').update(b).digest('hex');
@@ -44,6 +46,11 @@ const assets = {
 };
 const hashes = Object.fromEntries(Object.entries(assets).map(([name,bytes])=>[name === 'index.html'?'./':name,digest(bytes)]));
 const settings = {model:mode==='official' ? address : './model.gguf',file};
+if (id === 'plamo-8') {
+    settings.request = ggufRequest('plamo', '', guidance('context'));
+    settings.terms = JSON.parse(read('../trial-terms.json')).map(({source,target}) => ({source,target}));
+    settings.idleMs = 45000;
+}
 const sw = read('sw.js');
 const lock = digest(JSON.stringify([hashes, settings, sw]));
 assets['settings.js'] = 'export const settings = ' + JSON.stringify({...settings,lock}) + ';\n';
