@@ -95,6 +95,63 @@ was still in progress. `elapsedMs` includes the browser request, pending
 setup, inference and response polling. This fixed-order check gives one
 observation per load and does not measure an in-game hover.
 
+### Check the first note after launch
+
+Use the menu variant below with the tools and variables from the
+[module setup](../../../README.md#development). Use a fresh dedicated
+origin and a new output directory for each package. Keep the generated
+files local. Expose only the staged application under its generated
+path on an approved temporary HTTPS endpoint.
+
+```powershell
+node hideout/stage.mjs "$d/early" "$d/node_modules" "$d/llama-license.txt" official hy-q8-menu
+node hideout/server.mjs "$d/early" "$d/early-loopback.txt"
+```
+
+Verify the eleven public files and headers against the stage. Confirm
+requests for models and VPKs fail. Save the full HTTPS directory URL
+with its trailing slash in `$d/early-url.txt`. In a second shell run
+
+```powershell
+$tools = @('--stock', $stock, '--viewer', $viewer, '--packer', $packer)
+$site = @('--site', "$d/early", '--url-file', "$d/early-url.txt")
+foreach ($action in 'seed', 'prepare', 'retire') {
+    python -B hideout/pack-menu.py @tools @site --action $action --out "$d/early-$action"
+    if ($LASTEXITCODE) { throw "Failed to build $action" }
+}
+```
+
+1. Record the original build and add-ons. Capture control launches
+   without the test VPK using the same settings. Stay in the Hideout.
+   Select an annotated build. Change the test slot only with the game
+   closed and verify package hashes before replacing any test file.
+2. Use `seed` once. Require `seeded` and the expected byte count after
+   verification of the official Tencent download. Stop both host and
+   relay and confirm the URL no longer serves the application.
+3. Restart with `prepare` for each first-use observation. Open the shop
+   without waiting for a ready signal. Hold a different uncached note
+   on each restart. Record dashboard start, `prepared`, shop entry,
+   pointer movement, label update and the first observation of the
+   complete translation. Include any remaining setup. Require retained
+   weights, zero model bytes, `route=menu`, GPU work and a visible result.
+   Revisit a previous note, then check for `route=cache` and zero work.
+4. Report the clock boundaries. A screen check bounds the wait if
+   the full translation is visible. Neither `applied` nor `displayed`
+   timestamps the first rendered frame. Compare frame intervals across
+   the same startup window with and without the VPK. Include stalls that
+   cross a load boundary and report post-update stalls separately.
+5. Restore the active build. Run `retire` once, require `retired`, quit
+   and remove only the verified trial VPK. Check the other add-ons and
+   configuration against the pre-test inventory.
+
+The [tooltip](tooltip.js) keeps the original visible until the full
+translation arrives. A request still pending after about 180 ms shows
+a rotating ring in the upper right. The source reserves room so the
+ring adds no row. There is no known final token count for a percentage.
+Fast cache hits finish before the delay. The `BT-Note-Progress` events
+record indicator changes without note text. Check timers, pauses, stale
+answers and teardown with `node --test hideout/tooltip.test.mjs`.
+
 ### Simulate match entry in the Hideout
 
 These steps use the menu probe only. Follow the [module setup](../../../README.md#development)

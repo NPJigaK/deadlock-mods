@@ -20,7 +20,9 @@ experiment covers individual shop notes and simulated state changes only.
 | Review the constraints on packaging and data | [Editions](../../adrs/0001-package-build-translator-editions-separately.md) and [evaluation data](../../adrs/0002-separate-private-evaluation-data.md) |
 
 The Download prototype can show saved translations with the model
-unloaded after a game restart. In a [paired Hideout comparison](#paired-menu-comparison),
+unloaded after a game restart. [Early menu loading](#early-menu-loading)
+also let Hy-MT3 finish preparing before the first shop visit on four
+restarts. In a [paired Hideout comparison](#paired-menu-comparison),
 Hy-MT3 was faster on all eight new notes. Both models still changed
 important advice. Neither reached the four-second goal when a full reload
 was required. A [desktop meaning comparison](evaluation/webgpu/README.md#check-meaning-against-the-menu-request)
@@ -119,6 +121,30 @@ models with the short context. These results do not qualify a language
 pair or establish in-game speed. Keep the original note accessible.
 
 ## WebGPU check on Deadlock client 6913
+
+### Early menu loading
+
+On December 13, 2026, the [Hy-MT3 1.8B Q8_0 check](evaluation/webgpu/hideout/README.md#check-the-first-note-after-launch)
+used the original menu request and a verified local model. With the
+application host and relay down, the dashboard prepared all 33 layers
+on WebGPU before the shop opened on each of four game restarts. No
+additional model bytes were fetched. We saw no unfinished setup at
+first hover, so a slower start could still miss the four-second goal.
+
+Four different uncached English notes reached the Japanese label in
+1.212–2.105 seconds from the start of pointer movement. Three had a
+separate screen observation showing the full text within 3.608 seconds.
+The first run lacked a timed screen check within four seconds. A small
+ring appeared beside the original while waiting. Returning to cached
+text needed no new inference. These observations cover a single PC,
+one build and the Hideout only.
+
+The longest frame intervals around startup were 358–380 ms with the
+translator and 355–379 ms in two control launches. First translations
+had no frame over 31 ms between input and label update. Two runs had
+longer stalls after the update, up to 312 ms. Their cause is unresolved.
+Item names and the meaning of maintaining an effect still need work.
+Keep Hy-MT3 as the performance baseline only.
 
 ### Paired menu comparison
 

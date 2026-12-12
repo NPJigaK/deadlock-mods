@@ -5,60 +5,85 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
 function shop() {
-    const jobs=[], handlers={}, urls=[];
+    const jobs=[], handlers={}, urls=[], logs=[];
+    let tooltipVisible=true, valid=true, now=1000;
     const panel=()=>({text:'',visible:false,IsValid:()=>true});
-    const root={BHasClass:k=>k==='TooltipVisible'};
+    const root={BHasClass:k=>k==='TooltipVisible' && tooltipVisible};
     const source={...panel(),visible:true,GetParent:()=>({BHasClass:k=>k==='HasAnnotation'})};
-    const label=panel(),status=panel();
+    const label=panel(),status=panel(),progress=panel();
     const panels={
         PrimaryTooltipContainer:{GetParent:()=>root},BuildTranslatorAnnotation:source,
-        BuildTranslatorTranslation:label,BTNoteState:status,ModName:panel(),
+        BuildTranslatorTranslation:label,BTNoteState:status,BTNoteProgress:progress,ModName:panel(),
         BuildTranslatorBrowser:{SetURL:url=>urls.push(url)},
     };
-    const ctx={IsValid:()=>true,FindChildTraverse:id=>panels[id]};
-    const $={GetContextPanel:()=>ctx,Localize:t=>t,Msg:()=>{},
+    const ctx={IsValid:()=>valid,FindChildTraverse:id=>panels[id]};
+    const $={GetContextPanel:()=>ctx,Localize:t=>t,Msg:line=>logs.push(line),
         RegisterEventHandler:(name,_,callback)=>{handlers[name]=callback;},
         Schedule:(delay,fn)=>jobs.push({delay,fn})};
     runInNewContext(readFileSync(new URL('./tooltip.js',import.meta.url),'utf8'),
-        {$,URL_HERE:'https://example.invalid/',LOCK_HERE:'example'});
+        {$,Date:{now:()=>now},URL_HERE:'https://example.invalid/',LOCK_HERE:'example'});
     function advance(spinner=false) {
         const i=jobs.findIndex(j=>(j.delay===0.18)===spinner);
         assert.notEqual(i,-1);
-        jobs.splice(i,1)[0].fn();
+        const [job]=jobs.splice(i,1);
+        now+=job.delay*1000;
+        job.fn();
     }
     function hover(text) { source.text=text; advance(); advance(); }
+    function leave() { tooltipVisible=false; advance(); }
+    function destroy() { valid=false; advance(); }
     function answer(data) { handlers.HTMLTitle('build-translator:v1:'+JSON.stringify(data)); }
     const id=()=>urls.at(-1).split('#')[1].split(':')[0];
+    const progressEvents=()=>logs.filter(line=>line.startsWith('[BT-Note-Progress] '))
+        .map(line=>JSON.parse(line.slice('[BT-Note-Progress] '.length)));
     hover('Buy this first.');
     answer({id:'boot',lock:'example'});
-    return {source,label,status,hover,answer,advance,id,urls};
+    return {source,label,status,progress,hover,leave,destroy,answer,advance,id,urls,progressEvents};
 }
 
 test('slow stale results cannot replace a newly cached note',()=>{
     const s=shop();
     const old=s.id();
     s.advance(true);
-    assert.ok(s.source.visible && s.status.visible && !s.label.visible);
+    assert.ok(s.source.visible && s.progress.visible && !s.status.visible && !s.label.visible);
     s.hover('Skip this.');
     const next=s.id();
     assert.notEqual(old,next);
     s.answer({id:old,stage:'complete',text:'先に買う'});
-    assert.ok(s.source.visible && !s.label.visible);
+    assert.ok(s.source.visible && !s.progress.visible && !s.label.visible);
     s.answer({id:next,stage:'complete',text:'見送る',route:'cache'});
     s.advance(true);
-    assert.ok(!s.source.visible && s.label.visible && !s.status.visible);
+    assert.ok(!s.source.visible && s.label.visible && !s.progress.visible && !s.status.visible);
     assert.equal(s.label.text,'見送る');
-    s.hover('');
+    s.leave();
     assert.ok(s.source.visible && !s.label.visible && !s.status.visible);
+    assert.deepEqual(s.progressEvents(),[
+        {event:'shown',id:old,at:1180},
+        {event:'hidden',id:old,at:1180,visible_ms:0,reason:'switched'},
+    ]);
+});
+
+test('cache replies skip the ring if fast and dismiss it if the lookup ran long',()=>{
+    for (const slow of [false,true]) {
+        const s=shop();
+        if (slow) s.advance(true);
+        assert.equal(s.progress.visible,slow);
+        assert.ok(s.source.visible && !s.label.visible);
+        s.answer({id:s.id(),stage:'complete',route:'cache',text:'先に買う'});
+        if (!slow) s.advance(true);
+        assert.ok(s.label.visible && !s.source.visible && !s.progress.visible);
+        assert.deepEqual(s.progressEvents().map(e=>e.event),slow?['shown','hidden']:[]);
+    }
 });
 
 test('a paused note keeps its original and retries on menu return only while visible',()=>{
     const s=shop();
     const id=s.id();
-    s.answer({id,stage:'paused',text:null});
     s.advance(true);
-    assert.ok(s.source.visible && !s.label.visible && s.status.visible);
+    s.answer({id,stage:'paused',text:null});
+    assert.ok(s.source.visible && !s.label.visible && !s.progress.visible && s.status.visible);
     assert.equal(s.status.text,'試合中は新規翻訳を停止中');
+    assert.equal(s.progressEvents().at(-1).reason,'paused');
     s.answer({id:'status',stage:'resuming'});
     assert.notEqual(s.id(),id);
     s.answer({id:s.id(),stage:'complete',route:'menu',text:'最初に購入'});
@@ -70,6 +95,39 @@ test('a paused note keeps its original and retries on menu return only while vis
     s.answer({id:'status',stage:'resuming'});
     assert.equal(s.id(),later);
     assert.ok(s.source.visible && !s.status.visible && !s.label.visible);
+});
+
+test('an old timer cannot show progress early on a resumed request',()=>{
+    const s=shop();
+    s.answer({id:s.id(),stage:'paused',text:null});
+    s.answer({id:'status',stage:'resuming'});
+    const id=s.id();
+    s.advance(true);
+    assert.equal(s.progress.visible,false);
+    s.advance(true);
+    assert.ok(s.progress.visible && s.source.visible && !s.status.visible);
+    s.answer({id,stage:'complete',route:'menu',text:'先に買う'});
+    assert.ok(!s.progress.visible && !s.source.visible && s.label.visible);
+    assert.deepEqual(s.progressEvents(),[
+        {event:'shown',id,at:1360},
+        {event:'hidden',id,at:1360,visible_ms:0,reason:'complete'},
+    ]);
+});
+
+test('error, tooltip close, and context teardown clear progress and keep the source',()=>{
+    for (const [reason,finish] of [
+        ['failed',s=>s.answer({id:s.id(),stage:'menu-unavailable',error:'Timeout'})],
+        ['left',s=>s.leave()],
+        ['destroyed',s=>s.destroy()],
+    ]) {
+        const s=shop();
+        s.advance(true);
+        assert.equal(s.progress.visible,true);
+        finish(s);
+        assert.ok(s.source.visible && !s.progress.visible && !s.status.visible && !s.label.visible);
+        assert.equal(s.progressEvents().at(-1).reason,reason);
+        assert.equal(s.progressEvents().length,2);
+    }
 });
 
 test('a tooltip opened before its owner retries once on resume',()=>{

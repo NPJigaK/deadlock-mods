@@ -16,15 +16,17 @@
         var native = ctx.FindChildTraverse("BuildTranslatorAnnotation");
         var label = ctx.FindChildTraverse("BuildTranslatorTranslation");
         var status = ctx.FindChildTraverse("BTNoteState");
+        var progress = ctx.FindChildTraverse("BTNoteProgress");
         var title = ctx.FindChildTraverse("ModName");
-        if (!primary || !native || !label || !status || !title) return null;
+        if (!primary || !native || !label || !status || !progress || !title) return null;
         var root = primary.GetParent();
         if (!root.BHasClass("TooltipVisible")) return null;
         for (var p = native.GetParent(); p; p = p.GetParent()) {
             if (p.BHasClass("HasAnnotation")) {
                 var text = native.text;
                 if (!text || !text.trim() || text === token || text === placeholder) return null;
-                return {native:native, label:label, status:status, title:title.text, text:text};
+                return {native:native, label:label, status:status, progress:progress,
+                    title:title.text, text:text};
             }
             if (p === root) break;
         }
@@ -32,10 +34,20 @@
     }
     function same(a,b) {
         return a && b && a.native === b.native && a.label === b.label &&
+            a.progress === b.progress && a.status === b.status &&
             a.title === b.title && a.text === b.text;
     }
-    function clear() {
+    function endProgress(entry,reason) {
+        if (entry.progressAt === undefined) return;
+        if (entry.progress.IsValid()) entry.progress.visible = false;
+        var at = Date.now();
+        $.Msg("[BT-Note-Progress] " + JSON.stringify({event:"hidden", id:entry.id, at:at,
+            visible_ms:at-entry.progressAt, reason:reason}));
+        entry.progressAt = undefined;
+    }
+    function clear(reason) {
         if (!hover) return;
+        endProgress(hover,reason);
         if (hover.label.IsValid()) hover.label.visible = false;
         if (hover.status.IsValid()) hover.status.visible = false;
         if (hover.applied && hover.native.IsValid()) hover.native.visible = hover.wasVisible;
@@ -52,10 +64,13 @@
         if (fragment.length > 1000) return;
         $.Msg("[BT-Note] request " + Date.now() + " chars=" + entry.text.length);
         client.SetURL(url + "#" + entry.id + ":" + fragment);
+        var id = entry.id;
         $.Schedule(0.18, function () {
-            if (ctx.IsValid() && entry === hover && !entry.done && same(entry,note())) {
-                entry.status.text = "翻訳中…";
-                entry.status.visible = true;
+            // A paused entry may be retried before the previous timer runs.
+            if (ctx.IsValid() && entry === hover && entry.id === id && !entry.done && same(entry,note())) {
+                entry.progress.visible = true;
+                entry.progressAt = Date.now();
+                $.Msg("[BT-Note-Progress] " + JSON.stringify({event:"shown", id:id, at:entry.progressAt}));
             }
         });
     }
@@ -81,12 +96,18 @@
         if (m.id !== hover.id || hover.done) return false;
         hover.done = true;
         hover.status.visible = false;
-        hover.retryOnResume = m.stage === "paused" || m.error === "OwnerClosed";
-        if (m.stage === "paused") {
+        var paused = m.stage === "paused";
+        var complete = m.stage === "complete" && typeof m.text === "string" && m.text.trim();
+        var reason = "failed";
+        if (paused) reason = "paused";
+        else if (complete) reason = "complete";
+        endProgress(hover,reason);
+        hover.retryOnResume = paused || m.error === "OwnerClosed";
+        if (paused) {
             hover.paused = true;
             hover.status.text = "試合中は新規翻訳を停止中";
             hover.status.visible = true;
-        } else if (m.stage === "complete" && typeof m.text === "string" && m.text.trim()) {
+        } else if (complete) {
             hover.wasVisible = hover.native.visible;
             hover.applied = true;
             hover.label.text = m.text;
@@ -107,10 +128,13 @@
         return false;
     }
     function scan() {
-        if (!ctx.IsValid()) return;
+        if (!ctx.IsValid()) {
+            clear("destroyed");
+            return;
+        }
         var next = note();
         if (!same(hover,next)) {
-            clear();
+            clear(next ? "switched" : "left");
             if (next) {
                 hover = next;
                 hover.start = Date.now();

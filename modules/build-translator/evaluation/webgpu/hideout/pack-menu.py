@@ -24,11 +24,30 @@ def patch_tooltip(layout, *, static_html):
             prop = ui.property_node
             index = next(i for i, node in enumerate(children)
                          if prop("id", "BuildTranslatorAnnotation") in ui.children(node))
-            children.insert(index, {
-                "eType": "PANEL", "name": "Label", "sourceLineColumn": [0, 0],
-                "vecChildren": [prop("id", "BTNoteState"), prop("visible", "false"),
-                                prop("style", "horizontal-align: right; font-size: 14px; color: #f6dfab;")],
-            })
+            # Keep the original stationary when the delayed indicator appears.
+            # The translated label still gets the full width.
+            source = children[index]["vecChildren"]
+            if any(child.get("name") == "style" for child in source):
+                raise ValueError("Stock annotation already has inline styles")
+            source.append(prop("style", "padding-right: 22px;"))
+            children[index:index] = [
+                {
+                    "eType": "PANEL", "name": "Panel", "sourceLineColumn": [0, 0],
+                    "vecChildren": [prop("id", "BTNoteProgress"), prop("visible", "false"),
+                                    prop("hittest", "false"), prop("style",
+                                        "ignore-parent-flow: true; horizontal-align: right; vertical-align: top; "
+                                        "width: 18px; height: 18px; "
+                                        'background-image: url("s2r://panorama/images/control_icons/spinner_png.vtex"); '
+                                        "background-size: contain; wash-color: #f6dfab; animation-name: RotateIcon; "
+                                        "animation-duration: 2s; animation-timing-function: linear; "
+                                        "animation-iteration-count: infinite;")],
+                },
+                {
+                    "eType": "PANEL", "name": "Label", "sourceLineColumn": [0, 0],
+                    "vecChildren": [prop("id", "BTNoteState"), prop("visible", "false"),
+                                    prop("style", "horizontal-align: right; font-size: 14px; color: #f6dfab;")],
+                },
+            ]
             return
     raise ValueError("Missing annotation container")
 
