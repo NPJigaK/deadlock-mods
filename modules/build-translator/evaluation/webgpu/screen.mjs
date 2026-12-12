@@ -6,13 +6,14 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
+import { planStages } from './stages.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const read = name => JSON.parse(readFileSync(join(here, name), 'utf8'));
 const [root, id, output, mode = 'plain', input = join(here, 'notes.json')] = process.argv.slice(2);
 const model = read('models.json')[id];
-if (!model?.files || !output || existsSync(output) || !['plain', 'context', 'advice'].includes(mode)) {
-    throw Error('Expected asset directory, model ID, new output file, [plain|context|advice], [notes.json]');
+if (!model?.files || !output || existsSync(output) || !['plain', 'context', 'advice', 'stages'].includes(mode)) {
+    throw Error('Expected asset directory, model ID, new output file, [plain|context|advice|stages], [notes.json]');
 }
 const dest = relative(resolve(here, '../../../..'), resolve(output));
 if (!isAbsolute(dest) && !dest.startsWith('..' + sep) && !dest.split(sep).includes('.local')) {
@@ -20,7 +21,9 @@ if (!isAbsolute(dest) && !dest.startsWith('..' + sep) && !dest.split(sep).includ
 }
 if (!statSync(dirname(output)).isDirectory()) throw Error('Missing result directory');
 const notes = JSON.parse(readFileSync(input, 'utf8'));
-if (!Array.isArray(notes) || !notes.length || notes.some(x => typeof x !== 'string' || !x)) {
+const plan = mode === 'stages' ? planStages(notes, model, read('trial-terms.json')) : null;
+const requests = plan?.requests ?? notes;
+if (!plan && (!Array.isArray(notes) || !notes.length || notes.some(x => typeof x !== 'string' || !x))) {
     throw Error('Expected a nonempty array of nonempty strings');
 }
 const gguf = model.format === 'gguf';
@@ -85,7 +88,7 @@ const launch = () => chromium.launchPersistentContext(profile, {
 const data = {
     id, mode, revision: model.revision, runtime, logs: [],
     inputSha256: createHash('sha256').update(JSON.stringify(notes)).digest('hex'),
-    expected: notes.length, inferenceComplete: false,
+    expected: requests.length, inferenceComplete: false, ...(plan && { study:plan.study }),
 };
 let browser;
 let deadline;
@@ -102,7 +105,7 @@ async function open() {
     return page;
 }
 try {
-    deadline = setTimeout(() => browser?.close(), 150000);
+    deadline = setTimeout(() => browser?.close(), plan ? 360000 : 150000);
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     const origin = 'http://127.0.0.1:' + server.address().port;
     const setup = await open();
@@ -128,9 +131,9 @@ try {
     const result = await page.evaluate(async opts => {
         const { measure } = await import('/translate.js');
         return measure(opts);
-    }, { format: model.format, prompt: model.prompt, notes, mode });
+    }, { format: model.format, prompt: model.prompt, notes:requests, mode });
     Object.assign(data, result);
-    if (data.rows.length !== notes.length || data.rows.some(r => !r.result?.trim() || r.finish === 'length')) {
+    if (data.rows.length !== requests.length || data.rows.some(r => !r.result?.trim() || r.finish === 'length')) {
         throw Error('Missing or truncated output');
     }
     data.inferenceComplete = true;

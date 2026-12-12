@@ -25,6 +25,31 @@ function formatNote(prompt, background, note) {
     return background ? contextual(note, background) : plain(note);
 }
 
+export function ggufRequest(prompt, note, background = advice, terms = []) {
+    const plamo = prompt === 'plamo';
+    if (terms.length && !plamo) {
+        background += '\nReference the following translations:\n' +
+            terms.map(t => t.source + ' translates to ' + t.target).join('\n');
+    }
+    const extra = plamo ? {
+        chat_template_kwargs: { target_lang: 'ja', ...(background && { context: background }),
+            ...(terms.length && { glossary: terms }) },
+        stop: ['<|plamo:tag|>', '<|plamo:bos|>'],
+    } : ['qwen', 'index', 'gemma'].includes(prompt) ? { chat_template_kwargs: { enable_thinking: false } } : {};
+    // The default Ministral assistant preamble alone uses most of this context.
+    const messages = prompt === 'mistral' ? [{ role: 'system', content: 'You are a translator.' }] : [];
+    messages.push({ role: 'user', content: formatNote(prompt, background, note) });
+    return { messages, temperature: 0, max_tokens: 96, ...extra };
+}
+
+export function shopRequest(prompt, { text, item, category }, terms = []) {
+    if (!item) return ggufRequest(prompt, text);
+    const context = { item, ...(category && { category }) };
+    const background = advice + '\nShop labels (context only, do not translate these labels): ' +
+        JSON.stringify(context);
+    return ggufRequest(prompt, text, background, terms);
+}
+
 async function gguf(prompt, background) {
     const { Wllama } = await import('/wllama.js');
     const w = new Wllama({ default: location.origin + '/wllama.wasm' });
@@ -34,19 +59,9 @@ async function gguf(prompt, background) {
         n_ctx: 512, n_gpu_layers: 99, n_threads: 1, log_level: 2, seed: 1,
         ...(prompt === 'gemma' && { reasoning: false }),
     });
-    const plamo = prompt === 'plamo';
-    const extra = plamo ? {
-        chat_template_kwargs: { target_lang: 'ja', ...(background && { context: background }) },
-        stop: ['<|plamo:tag|>', '<|plamo:bos|>'],
-    } : ['qwen', 'index', 'gemma'].includes(prompt) ? { chat_template_kwargs: { enable_thinking: false } } : {};
     return async note => {
-        // The default Ministral assistant preamble alone uses most of this context.
-        const messages = prompt === 'mistral' ? [{ role: 'system', content: 'You are a translator.' }] : [];
-        messages.push({ role: 'user', content: formatNote(prompt, background, note) });
-        const out = await w.createChatCompletion({
-            messages,
-            temperature: 0, max_tokens: 96, ...extra,
-        });
+        const request = typeof note === 'string' ? ggufRequest(prompt, note, background) : note;
+        const out = await w.createChatCompletion(request);
         return {
             result: out.choices[0].message.content,
             finish: out.choices[0].finish_reason,

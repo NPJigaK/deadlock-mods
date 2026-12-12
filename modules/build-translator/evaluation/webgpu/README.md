@@ -46,7 +46,7 @@ node screen.mjs .local/models hy-q4 .local/results/second.json context notes.jso
 Each run requires a new output file in an existing directory. Use ignored
 `.local/` storage for all results, which contain output text and diagnostic
 messages. Give the input path explicitly for other approved datasets.
-Input is a JSON array of nonempty strings. Its SHA-256 is over the UTF-8
+Except in `stages` mode, input is an array of nonempty strings. Its SHA-256 is over the UTF-8
 encoding of `JSON.stringify(notes)`. The one-based row number refers to this
 array. Repeat with the same array, order and mode for every candidate.
 
@@ -81,6 +81,60 @@ node screen.mjs .local/models hy-q8 .local/results/matchups.json advice matchups
 node screen.mjs .local/models hy-q8 .local/results/decisions.json advice decisions.json
 node blind.test.mjs
 ```
+
+## Compare shop context
+
+Use `stages` with the PLaMo, Index or Hy-MT3 GGUF configurations. Supply
+the same JSON array of reviewed notes to every model. Each object needs
+nonempty strings for the original `text`, the verified `item` label in the
+game UI language, and the author's exact `category` heading. For example,
+one invented test case is
+
+```json
+[{"text":"Keep this until you need the slot.","item":"旅の指輪","category":"Start"}]
+```
+
+Freeze the notes, expected meaning, proposed terms and review subset before
+viewing the results. Keep player data in ignored local storage. Run from
+this directory with a new result path and a new review directory.
+
+```powershell
+node screen.mjs .local/models hy-q8 .local/results/study.json stages .local/shop.json
+node context-review.mjs .local/shop.json .local/results/study.json .local/reading 1
+node stages.test.mjs
+node context-review.test.mjs
+```
+
+For each source row, `study.cases[i].calls` contains five **one-based**
+IDs into `rows`, in the following order.
+
+1. The existing `advice` request with the note alone.
+2. The exact same output with the item visible to the reader.
+3. The note with its item name as background for the model.
+4. The preceding request with the original heading added.
+5. The preceding request with only the [trial terms](trial-terms.json)
+   found in the note. PLaMo receives a glossary field. The other two
+   families receive the mappings as instructions.
+
+The first model call is an unscored warmup. The planner rotates the order
+of variants and reuses identical requests within one configuration. Count
+each distinct call once. Compare the glossary against stage 4 only on
+rows with matches. Matching ignores case and checks phrase boundaries,
+without expanding abbreviations or rewriting the output. Review every
+term manually. Check both the intended term and any changes to the rest
+of the sentence, especially instructions concerning a different item.
+This experiment does not change the mod's translation or cache behavior.
+
+Pass the one-based English source rows to review as separate arguments
+after the directory. Give the reader only the resulting `review.html`.
+It randomizes rows and keeps the translation fixed when the item appears.
+Each answer locks immediately. The English source and optional comment
+appear after both answers on that card. Copy or download the responses
+before closing the page if the browser cannot save progress.
+Keep `key.json` private. Match the response ID and use `order` to map
+responses back to the source. Reading the same text twice can itself help
+comprehension. Interpret this as feedback from one reader. Keep this
+review separate from the two-model blind comparison below.
 
 ## Blind review
 
@@ -132,5 +186,5 @@ answer export and reload.
   ONNX counts page-side compute dispatch calls during each translation.
   The count excludes workers and does not measure GPU time. Check actual
   kernels, CPU work and frame times in the embedded client before release.
-  The driver uses a 150-second safety limit per screen, independent of the
+  The driver uses a 150-second limit per screen (360 seconds for `stages`), independent of the
   [player-facing timing goals](../README.md#timing-and-game-impact).

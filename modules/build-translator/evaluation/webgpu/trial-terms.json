@@ -1,0 +1,20 @@
+[
+  {
+    "source": "fire rate",
+    "target": "発射速度",
+    "scope": "Weapon stat in an English shop note.",
+    "example": "This improves fire rate."
+  },
+  {
+    "source": "cooldown reduction",
+    "target": "クールダウン短縮",
+    "scope": "Explicit stat name in an English shop note.",
+    "example": "I need more cooldown reduction."
+  },
+  {
+    "source": "souls",
+    "target": "ソウル",
+    "scope": "Game currency in an English shop note.",
+    "example": "Leave enough souls for boots."
+  }
+]

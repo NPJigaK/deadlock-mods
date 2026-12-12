@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>ビルド補足の分かりやすさ</title>
+<style>
+:root {
+    font-family: system-ui, "Yu Gothic UI", sans-serif;
+    color: #192f35;
+    background: #f1f4f2;
+    line-height: 1.7;
+    --teal: #006759;
+    --line: #c7d5d0;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+header { background: #102f32; color: #f6fffa; }
+main, .bar { width: min(960px, 92%); margin: auto; }
+.bar, nav, .actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.bar { padding: 18px 0; }
+.brand { letter-spacing: .13em; font-size: .79rem; font-weight: 700; color: #a3e6cf; }
+main { padding: 32px 0 60px; }
+h1 { font-size: clamp(1.45rem, 4vw, 2rem); letter-spacing: .015em; margin: 0; }
+h2 { font-size: 1.2rem; margin: 0 0 6px; }
+p { margin: 6px 0 18px; }
+nav { margin-bottom: 20px; }
+#steps { display: flex; gap: 6px; flex-wrap: wrap; }
+button {
+    font: inherit;
+    cursor: pointer;
+    border: 1px solid var(--line);
+    padding: 9px 16px;
+    border-radius: 9px;
+    background: white;
+    color: inherit;
+    font-weight: 600;
+}
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible, textarea:focus-visible, #item:focus-visible, #original:focus-visible { outline: 3px solid #bd6d00; outline-offset: 3px; }
+button:hover:enabled { border-color: var(--teal); }
+button[aria-pressed="true"], .primary, #steps [aria-current="true"] { background: var(--teal); color: white; border-color: var(--teal); }
+#after button:disabled[aria-pressed="true"] { opacity: 1; }
+#steps button { padding: 4px; min-width: 38px; border-radius: 30px; }
+#steps .done:not([aria-current="true"]) { background: #d5eee5; color: #005345; border-color: #72b6a6; }
+small, .muted { color: #455f63; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px; }
+.source, .version { border-radius: 12px; padding: 17px 23px; }
+.source { background: #dfeae5; border: 1px solid transparent; }
+.version { background: white; border: 1px solid var(--line); }
+#source[hidden] + .version { grid-column: 1 / -1; }
+.label { color: #00594e; font-size: .88rem; }
+.source p, .version p {
+    color: #132b30;
+    margin: 6px 0 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 1.15rem;
+}
+.source p { font-weight: 500; }
+.version p { line-height: 1.85; }
+.version #item {
+    color: #005345;
+    background: #e7f3ed;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-weight: 700;
+    font-size: 1.02rem;
+}
+fieldset { border: none; margin: 0; padding: 0; min-width: 0; }
+legend { font-weight: 700; margin-bottom: 8px; padding: 0; }
+.choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.choices button { min-height: 44px; padding: 8px; }
+.hint { display: block; margin: 7px 0 0; }
+textarea {
+    margin-top: 6px;
+    display: block;
+    width: 100%;
+    font: inherit;
+    border: 1px solid var(--line);
+    padding: 10px 13px;
+    resize: vertical;
+    border-radius: 9px;
+    background: white;
+    color: inherit;
+}
+label { display: block; margin-top: 16px; font-weight: 600; }
+.actions { margin-top: 16px; justify-content: flex-start; }
+.navigation { justify-content: space-between; flex-wrap: nowrap; }
+#save, #status { font-weight: 600; }
+#save { margin-bottom: 0; }
+#result { border-top: 1px solid var(--line); margin-top: 26px; padding-top: 17px; }
+#totals { margin-bottom: 8px; }
+[hidden] { display: none !important; }
+@media (max-width: 650px) {
+    .bar { padding: 12px 0; }
+    main { padding-top: 18px; }
+    nav { margin-bottom: 14px; }
+    .grid { grid-template-columns: 1fr; gap: 9px; margin-bottom: 14px; }
+    .source, .version { padding: 12px 16px; }
+    .source p, .version p { font-size: 1.04rem; }
+}
+</style>
+</head>
+<body>
+<header><div class="bar"><span class="brand" lang="en">BUILD TRANSLATOR　/　EN → JA</span><span id="progress" aria-live="polite"></span></div></header>
+<main>
+<h1>ビルド補足の分かりやすさ</h1>
+<p class="muted">まず補足だけで判断し、次にアイテム名つきで同じ訳文を読みます。両方に回答すると英語の原文が表示されます。</p>
+<nav aria-label="設問を選択"><div id="steps"></div><small id="number"></small></nav>
+<div class="grid">
+    <section class="source" id="source" hidden><b class="label">原文</b><p lang="en" id="original" dir="auto" tabindex="-1"></p></section>
+    <section class="version">
+        <b class="label">訳文</b>
+        <p id="item" dir="auto" tabindex="-1" hidden></p>
+        <p id="translation"></p>
+    </section>
+</div>
+<fieldset id="before">
+    <legend>作者の言いたいことが、一読で分かりますか？</legend>
+    <div class="choices">
+        <button data-choice="clear">分かる</button><button data-choice="unclear">分かりにくい</button>
+    </div>
+    <small class="hint">選ぶと回答が確定し、アイテム名が表示されます。</small>
+</fieldset>
+<fieldset id="after" hidden>
+    <legend>作者の言いたいことが、一読で分かりますか？</legend>
+    <div class="choices">
+        <button data-choice="clear" aria-pressed="false">分かる</button><button data-choice="unclear" aria-pressed="false">分かりにくい</button>
+    </div>
+    <small class="hint" id="locked"></small>
+</fieldset>
+<label id="memo" for="why" hidden>メモ <small>任意</small>
+    <textarea id="why" rows="2" maxlength="500" placeholder="例　アイテム名で「これ」が何を指すか分かった。"></textarea>
+</label>
+<p id="save" role="status"></p>
+<div class="actions navigation"><button id="prev">← 前へ</button><button class="primary" id="next">次へ →</button></div>
+<section id="result" hidden>
+    <h2>全問の回答がそろいました</h2>
+    <p id="totals"></p>
+    <small>○ 分かる　△ 分かりにくい　　補足だけ → アイテム名つき</small>
+    <textarea id="summary" rows="4" readonly aria-label="回答の一覧"></textarea>
+    <div class="actions"><button id="copy" class="primary">回答をコピー</button><button id="download">JSONを保存</button><span id="status" role="status"></span></div>
+</section>
+</main>
+<script>
+'use strict';
+const { id, cards } = /*REVIEW_DATA*/null;
+const $ = name => document.getElementById(name);
+const labels = {clear: '分かる', unclear: '分かりにくい'};
+const marks = {clear: '○', unclear: '△'};
+const isChoice = value => value === 'clear' || value === 'unclear';
+const key = 'translation-context-review-' + id;
+let votes = cards.map(() => ({before: null, after: null, reason: ''}));
+try {
+    const saved = JSON.parse(localStorage.getItem(key));
+    if (Array.isArray(saved) && saved.length === cards.length && saved.every(v => v &&
+        (v.before === null || isChoice(v.before)) &&
+        (v.after === null || (isChoice(v.before) && isChoice(v.after))) && typeof v.reason === 'string')) {
+        votes = saved;
+    }
+} catch {}
+let i = Math.max(0, votes.findIndex(v => v.after === null));
+const steps = cards.map((_, n) => {
+    const button = document.createElement('button');
+    button.textContent = n + 1;
+    button.onclick = () => show(n);
+    $('steps').append(button);
+    return button;
+});
+const afterButtons = document.querySelectorAll('#after button');
+
+function save(change) {
+    votes[i] = {...votes[i], ...change};
+    let warning = '';
+    try {
+        localStorage.setItem(key, JSON.stringify(votes));
+    } catch {
+        warning = 'このブラウザでは途中経過を保存できません。ページを閉じるか再読み込みする前に、全問に答えて回答をコピーするか、JSONを保存してください。';
+    }
+    if ($('save').textContent !== warning) $('save').textContent = warning;
+    $('status').textContent = '';
+    update();
+}
+
+function update() {
+    const vote = votes[i];
+    const revealed = vote.before !== null;
+    const answered = vote.after !== null;
+    $('before').hidden = revealed;
+    $('item').hidden = !revealed;
+    $('after').hidden = !revealed;
+    $('after').disabled = answered;
+    $('source').hidden = !answered;
+    $('original').textContent = answered ? cards[i].note : '';
+    $('memo').hidden = !answered;
+    if (revealed) {
+        const first = '補足だけの回答は「' + labels[vote.before] + '」';
+        $('locked').textContent = answered ? first + '、アイテム名つきは「' + labels[vote.after] + '」で確定しました。' :
+            first + 'で確定済みです。次の回答を選ぶと原文が表示されます。';
+    }
+    afterButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.choice === vote.after)));
+
+    const done = votes.filter(v => v.after !== null).length;
+    const complete = done === cards.length;
+    $('progress').textContent = done + ' / ' + cards.length + ' 問完了';
+    steps.forEach((button, n) => {
+        const step = votes[n];
+        const state = step.after ? '回答済み' : step.before ? 'アイテム名つきの回答待ち' : '未回答';
+        button.classList.toggle('done', step.after !== null);
+        button.setAttribute('aria-current', String(n === i));
+        button.setAttribute('aria-label', '問' + (n + 1) + ' ' + state);
+    });
+    $('prev').disabled = i === 0;
+    $('next').textContent = i < cards.length - 1 ? '次へ →' : complete ? '集計を見る' : '未完了の設問へ';
+    $('result').hidden = !complete;
+    if (!complete) return;
+
+    const beforeClear = votes.filter(v => v.before === 'clear').length;
+    const afterClear = votes.filter(v => v.after === 'clear').length;
+    const clearer = votes.filter(v => v.before === 'unclear' && v.after === 'clear').length;
+    const lessClear = votes.filter(v => v.before === 'clear' && v.after === 'unclear').length;
+    $('totals').textContent = '「分かる」は補足だけで ' + beforeClear + ' 問、アイテム名つきで ' + afterClear +
+        ' 問。回答が変わったのは △→○ が ' + clearer + ' 問、○→△ が ' + lessClear + ' 問。';
+    $('summary').value = '回答 ' + id.slice(0, 8) + '（○ 分かる / △ 分かりにくい）\n' + votes.map((v, n) => {
+        const memo = v.reason.trim().replace(/\s+/g, ' ');
+        return (n + 1) + ' ' + marks[v.before] + '→' + marks[v.after] + (memo ? '　' + memo : '');
+    }).join('\n');
+}
+
+function show(n) {
+    i = n;
+    $('number').textContent = '問 ' + (i + 1) + ' / ' + cards.length;
+    $('translation').textContent = cards[i].base;
+    $('item').textContent = votes[i].before === null ? '' : cards[i].item;
+    $('why').value = votes[i].reason;
+    $('status').textContent = '';
+    update();
+}
+
+document.querySelectorAll('#before button').forEach(button => {
+    button.onclick = () => {
+        if (votes[i].before !== null) return;
+        save({before: button.dataset.choice});
+        $('item').textContent = cards[i].item;
+        $('item').focus();
+    };
+});
+afterButtons.forEach(button => {
+    button.onclick = () => {
+        if (votes[i].before === null || votes[i].after !== null) return;
+        save({after: button.dataset.choice});
+        $('original').focus();
+    };
+});
+$('why').oninput = e => save({reason: e.target.value});
+$('prev').onclick = () => show(i - 1);
+$('next').onclick = () => {
+    const n = i + 1 < cards.length ? i + 1 : votes.findIndex(v => v.after === null);
+    if (n < 0) { $('summary').focus(); return; }
+    show(n);
+    steps[n].focus();
+};
+$('copy').onclick = async () => {
+    try {
+        await navigator.clipboard.writeText($('summary').value);
+        $('status').textContent = 'コピーしました';
+    } catch {
+        $('summary').focus();
+        $('summary').select();
+        $('status').textContent = '選択した回答をコピーしてください';
+    }
+};
+$('download').onclick = () => {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([JSON.stringify({id, votes}, null, 2)], {type: 'application/json'}));
+    link.download = 'context-answers-' + id.slice(0, 8) + '.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+};
+show(i);
+</script>
+</body>
+</html>
