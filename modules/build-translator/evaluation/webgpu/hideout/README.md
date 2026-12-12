@@ -40,6 +40,19 @@ a missing or partial model. A changed timestamp triggers a digest check.
 The reuse marker is a performance shortcut for this experiment. Storage
 can be evicted. Interrupted setup and automatic repair are separate work.
 
+### Embedded WebGPU compatibility
+
+Client 6913 reported Chromium 126, no JSPI and the older
+`requestAdapterInfo()` method. The compute probe worked, but the first
+model load raised `RuntimeError`. The WebGPU bindings in the wllama 4.0.0
+compatibility binary read `adapter.info`. The evaluation worker now
+populates that property from the adapter's own method when needed.
+The change applies only inside the model worker. Check `adapterAPI`,
+`engine`, `workerVendor`, `layers`, `dispatch` and `submit` on a real
+completion. A successful preflight alone missed the original failure.
+
+### Storage and restart
+
 The service worker caches a fixed list of hashed application files,
 including the primary and compatibility WebAssembly binaries. It has
 no network fallback for these files. Use a new, dedicated origin for
@@ -113,3 +126,10 @@ for the stock game layout and command-line tools.
    This removes the test model, verification marker, application cache
    and worker registration for this scope. Restore the prior build,
    close the game and remove only the matching test VPK.
+
+If a test requires a corrected page after a successful model verification,
+use a separate directory outside the first service worker's scope on the
+same dedicated origin. A matching model URL and verification marker allow
+the new page to reuse the file. Record the change of VPK and page. Keep the
+corrected VPK identical across the outage test. Retire each test scope
+afterward. They share the model, so finish measuring before retiring any.

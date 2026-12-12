@@ -34,6 +34,7 @@ self.onmessage = async () => {
         stage = 'adapter';
         const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
         if (!adapter) throw Error('No adapter');
+        info.adapterAPI = adapter.info ? 'info' : 'requestAdapterInfo';
         const desc = adapter.info || await adapter.requestAdapterInfo?.() || {};
         info.vendor = desc.vendor;
         info.arch = desc.architecture;

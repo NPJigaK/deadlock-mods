@@ -118,7 +118,15 @@ async function start() {
     phase('storage', { profile });
     const file = await verifiedFile(w.cacheManager);
     phase('load', {profile});
-    await w.loadModel([file], { n_ctx:512, n_threads:1, rpc_workers:0, n_gpu_layers:99, log_level:2, seed:1 });
+    try {
+        await w.loadModel([file], { n_ctx:512, n_threads:1, rpc_workers:0, n_gpu_layers:99, log_level:2, seed:1 });
+    } catch (error) {
+        // Keep only a known failing API or error category. Never forward
+        // arbitrary exception messages, URLs or the input to the game log.
+        const cause = String(error.message).match(/subgroupMinSize|fillAdapterInfoStruct|requestAdapter|requestDevice|GPUAdapter|GPUDevice|GPUBuffer|GPUShaderModule|WGSL|createComputePipeline|bufferSize|WebAssembly\.\w+|out of bounds|unreachable|out of memory|shader|validation|not a function|CompileError|LinkError|aborted|TypeError|ReferenceError/i);
+        if (cause) profile.error = cause[0].replaceAll(' ', '-');
+        throw error;
+    }
     if (profile.device !== 'WebGPU' || !(parseInt(profile.layers) > 0)) {
         await w.exit();
         throw Error('No GPU layers');

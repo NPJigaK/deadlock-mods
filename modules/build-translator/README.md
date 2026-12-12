@@ -19,17 +19,17 @@ review. Its behavior and the first-release requirements differ.
 | Check what ran in the game | [Current GPU experiment](#webgpu-check-on-deadlock-client-6913) and [earlier CPU result](#verified-on-deadlock-client-6911) |
 | Review the constraints on packaging and data | [Editions](../../adrs/0001-package-build-translator-editions-separately.md) and [evaluation data](../../adrs/0002-separate-private-evaluation-data.md) |
 
-The next decision is which multilingual model and browser runtime to use for
-the Download edition. Start with the [candidate screen](evaluation/README.md#candidate-screen).
-Confirm real model inference on the embedded browser's GPU before attributing
-any speedup to hardware. The existing CPU result is a baseline. No production
-model, GPU runtime, or distribution host has been selected.
+The Download prototype has run local WebGPU inference in the Hideout.
+The next comparison should measure first use with menu preparation and
+review purchase advice on fresh examples. Follow the
+[evaluation plan](evaluation/README.md#candidate-screen). Production model,
+runtime and hosting choices remain open.
 
 ## Entry points
 
-In the local prototype, the Download VPK opens a static page in the game's
-HTML panel. A browser worker feeds binary weights
-directly to the Bergamot WebAssembly engine. The Panorama script reads the
+The Download VPK opens a static page in the game's HTML panel. The Q8
+experiment runs a binary GGUF model with wllama and WebGPU in a browser
+worker. The earlier CPU baseline used Bergamot WebAssembly. Panorama reads the
 author's note from the game's label and displays the worker's reply in a
 separate label in the same tooltip slot. Keeping the native label bound lets
 the game update the source when the player hovers another item.
@@ -88,17 +88,30 @@ The build checks its entry and archive checksums. The local draft's
 
 ## WebGPU check on Deadlock client 6913
 
-The [Q8 browser experiment](evaluation/webgpu/hideout/README.md) can
-download the pinned GGUF directly, verify it and translate a different
-note after restarting desktop Chrome with the application host down.
-The model worker submitted WebGPU compute work during inference.
+On December 12, 2026, the [Q8 experiment](evaluation/webgpu/hideout/README.md)
+translated public-build notes from English to Japanese in the original
+shop tooltip. A temporary HTTPS host served only the page and runtime.
+The embedded browser fetched the 1,908,528,448-byte Hy-MT3 1.8B Q8_0 GGUF
+directly from Tencent's pinned repository and verified its SHA-256.
+The first load failed. After adding support for the older adapter API
+in the inference worker, the revised app reused the same verified file.
+The worker reported 33 of 33 layers on WebGPU and submitted compute work
+on an NVIDIA RTX 3080 Ti. The runtime also reported CPU assignments.
 
-In the Hideout the tooltip script captured notes on an active public
-build. Both loopback HTTP addresses timed out before the page handshake.
-A separate control received the expected title from a public HTTPS page
-without sharing a note. Test the staged application on an approved HTTPS
-origin next. The embedded GPU, model storage and offline restart checks
-for this model remain open.
+With the app host and relay stopped, a fresh game process using the
+identical revised VPK translated three previously unseen notes in place.
+The service worker served the app locally. The model loader downloaded
+zero bytes and the prototype had no translation cache. Steam stayed
+online. The test did not block the model repository. Browser storage was
+best-effort and can be evicted.
+
+After restart the first note, a repeat used as a control, took 4.477 s
+from script observation to label update. This exceeds the four-second
+goal even before initial polling and rendering. The three fresh notes
+then took 0.512, 1.215 and 0.759 s with the model loaded. These are
+individual observations on one PC. One output omitted examples of
+opponents and another interpreted an ambiguous number as a quantity.
+Translation quality, menu preparation and match impact need separate tests.
 
 ## Verified on Deadlock client 6911
 
@@ -118,8 +131,8 @@ require the origin again.
 
 Bergamot ran inference in a WebAssembly SIMD worker using binary model
 weights. The same embedded browser also created a WebGL2 context and ran a
-WebGPU compute shader that returned 42. Model inference on WebGPU and a
-fully bundled VPK still need their own game tests. The baseline confused
+WebGPU compute shader that returned 42. The fully bundled VPK still
+needs a game test. The baseline confused
 fire rate with general speed and widened advice against one category of items
 into advice against buying any items.
 

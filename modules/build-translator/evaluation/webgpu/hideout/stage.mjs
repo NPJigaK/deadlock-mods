@@ -28,7 +28,7 @@ const instrumentation = read('worker-counts.js');
 if (instrumentation.includes('$'+'{') || instrumentation.includes(String.fromCharCode(96))) throw Error('Invalid worker prefix');
 const library = source.replace(marker, () => instrumentation + '\n' + marker);
 const notices = [
-    'wllama 4.0.0 and wllama-compat 4.0.0. Added GPU counters to the evaluation worker.',
+    'wllama 4.0.0 and wllama-compat 4.0.0. Added adapter compatibility and GPU counters to the evaluation worker.',
     readFileSync(join(vendor,'LICENCE'),'utf8'), 'llama.cpp', readFileSync(llamaLicense,'utf8'),
     'hash-wasm 4.12.0', readFileSync(join(packages,'hash-wasm/LICENSE'),'utf8'),
 ].join('\n');
