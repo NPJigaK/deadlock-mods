@@ -41,7 +41,7 @@ function shop(options={}) {
         .map(line=>JSON.parse(line.slice('[BT-Note-Progress] '.length)));
     hover('Buy this first.');
     answer({id:'boot',lock:'example'});
-    return {source,label,status,progress,hover,leave,destroy,answer,advance,id,urls,progressEvents};
+    return {source,label,status,progress,hover,leave,destroy,answer,advance,id,urls,progressEvents,logs};
 }
 
 test('the tooltip keeps source and translated UI labels inside the fragment only',()=>{
@@ -58,6 +58,18 @@ test('the tooltip keeps source and translated UI labels inside the fragment only
         s.answer({id,stage:'complete',text:'売らない'});
         assert.equal(s.label.text,'売らない');
         assert.ok(s.label.visible && !s.source.visible);
+    }
+});
+
+test('the name diagnostic counts non-overlapping labels without logging text',()=>{
+    const s=shop({index:{one:'Quiet Bell',two:'Blue Chime'},labels:{'#one':'鐘','#two':'青い鐘'}});
+    for (const [value,count] of [['青い鐘',1],['鐘、青い鐘',2]]) {
+        s.hover('Only buy Quiet Bell after Blue Chime. '+count);
+        s.answer({id:s.id(),stage:'complete',text:value,route:'cache'});
+        const record=JSON.parse(s.logs.filter(l=>l.startsWith('[BT-Note] {')).at(-1).slice(10));
+        assert.equal(record.hints,2);
+        assert.equal(record.found,count);
+        assert.doesNotMatch(s.logs.join(' '),/Bell|Chime|鐘/);
     }
 });
 

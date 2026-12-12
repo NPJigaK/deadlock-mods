@@ -38,7 +38,8 @@ remain on hold. The default menu still translates whole notes with the
 original request. A local [official name experiment](evaluation/webgpu/README.md#check-official-ui-names)
 can supply matching item and ability labels to Hy-MT3. The installed
 game supplies these labels separately from the reviewed stat glossary.
-The optional tooltip has desktop coverage only.
+In the [Japanese Hideout](#installed-ui-names), the tooltip used the
+supplied item labels but missed an ability when a note named four things.
 Follow the [evaluation plan](evaluation/README.md#candidate-screen).
 Production model, runtime and hosting choices remain open.
 
@@ -133,6 +134,25 @@ models with the short context. These results do not qualify a language
 pair or establish in-game speed. Keep the original note accessible.
 
 ## WebGPU check on Deadlock client 6913
+
+### Installed UI names
+
+On December 13, 2026, the [opt-in Hy-MT3 Q8 test](evaluation/webgpu/hideout/README.md#try-installed-ui-names)
+used the installed Japanese labels and the ordinary stat glossary.
+The test kept the original visible beside a small ring until the full
+translation replaced it. With the application host down, two restarts
+reused the model and all eight new notes appeared in the shop within
+3.542 seconds of pointer movement. Label updates took 0.749–2.505 seconds.
+Both repeat visits used the cache, including one across restarts.
+
+Seven notes supplied nine item labels in total. All nine appeared in
+the output. The three-label limit excluded a fourth name in one note,
+and the ability translation disagreed with its in-game label. Another
+note described maintaining an effect as chasing it. Keep this test
+separate from the default package. A 113 ms display interval overlapped
+one label update. The initial download session also hung on exit.
+This single build on one PC cannot establish smoothness or translation
+quality. No match was played.
 
 ### Early menu loading
 

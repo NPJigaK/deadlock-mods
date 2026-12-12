@@ -179,10 +179,18 @@ plain note. Never shorten the source to fit. The manual
 stat and currency translations in the target language. Do not copy
 game tables into that list or infer an expansion for a short name.
 
-Before general use, check in both English and Japanese game UIs
-that the label tokens resolve, a cache hit shows the right name,
-and an unrecognized term leaves the regular request unchanged.
-Compare a cold shop visit and warm hovers with the default package.
+For each completed request, compare the visible tooltip with the
+native labels. When the tooltip includes names, its `BT-Note` result
+reports `hints` (pairs sent) and `found` (non-overlapping target
+strings in the result, longest first). These counters do not log text.
+They cannot detect omitted hints, wrong references or glossary echoes.
+List the names in the source separately before scoring a note.
+
+The [Japanese UI run](../../../README.md#installed-ui-names) covered
+new translations, a plain request and cache hits across sessions.
+Repeat with the English UI before general use. Include a note with
+both items and abilities, check for omissions and compare frame
+intervals around the label update with the default package.
 
 ### Simulate match entry in the Hideout
 

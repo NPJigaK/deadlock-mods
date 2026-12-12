@@ -67,6 +67,12 @@
         } catch (error) { return; }
         // This test only accepts whole notes. Never cache a partial translation.
         if (fragment.length > 1000) return;
+        // Keep labels in memory for this one hover. Log counts only.
+        entry.targets = [];
+        if (fragment.indexOf("n/") === 0) {
+            var names = JSON.parse(decodeURIComponent(fragment.slice(2)))[1];
+            for (var i = 0; i < names.length; i++) entry.targets.push(names[i][1]);
+        }
         $.Msg("[BT-Note] request " + Date.now() + " chars=" + entry.text.length);
         client.SetURL(url + "#" + entry.id + ":" + fragment);
         var id = entry.id;
@@ -125,6 +131,17 @@
         var info = {at:Date.now(), elapsed:Date.now()-hover.start, applied:!!hover.applied,
             paused:!!hover.paused, chars:hover.text.length, out:hover.applied ? m.text.length : 0};
         if (m.route === "cache" || m.route === "menu") info.route = m.route;
+        if (hover.targets && hover.targets.length) {
+            info.hints = hover.targets.length;
+            info.found = 0;
+            var remaining = hover.applied ? m.text : "";
+            hover.targets.slice().sort(function (a,b) { return b.length - a.length; }).forEach(function (target) {
+                var index = remaining.indexOf(target);
+                if (index < 0) return;
+                info.found++;
+                remaining = remaining.slice(0,index) + "\n" + remaining.slice(index+target.length);
+            });
+        }
         if (typeof m.sample === "string" && /^[0-9a-f]{20}$/.test(m.sample)) info.sample = m.sample;
         ["ms","downloaded","dispatch","submit"].forEach(function (key) {
             if (typeof m[key] === "number") info[key] = m[key];
