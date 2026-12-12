@@ -25,8 +25,11 @@ Hy-MT3 was faster on all eight new notes. Both models still changed
 important advice. Neither reached the four-second goal when a full reload
 was required. A [desktop meaning comparison](evaluation/webgpu/README.md#check-meaning-against-the-menu-request)
 found that targeted hints can clarify duration and improve item names,
-but also change the meaning of nearby words. Both models remain on hold.
-The experimental request variants are confined to the evaluation tool.
+but also change the meaning of nearby words. A [follow-up on names and roles](evaluation/webgpu/README.md#check-roles-and-names)
+recovered a name that both models had read as a number. Hiding role words
+could change who received an effect even when every marker survived.
+Both models remain on hold. The menu still translates whole notes with
+the original request. These experiments run only in the evaluation tool.
 Follow the [evaluation plan](evaluation/README.md#candidate-screen).
 Production model, runtime and hosting choices remain open.
 

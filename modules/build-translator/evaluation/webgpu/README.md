@@ -220,6 +220,55 @@ one timing. Report changed requests separately. Freeze source groups
 and expected readings first. Keep known errors and invented contrasts
 separate from new material and from the owner's blind review.
 
+## Check roles and names
+
+Use `roles` with the same two menu models and whole English notes. Start
+with the [authored contrasts](role-checks.json). Compare who performs the
+action, who receives it and which side has to meet a condition. The last
+six notes also check shorthand, possession, exceptions, time and a number.
+
+```powershell
+node screen.mjs .local/models hy-q8 .local/results/hy-roles.json roles role-checks.json
+node screen.mjs .local/models plamo-8 .local/results/plamo-roles.json roles role-checks.json
+node --test roles.test.mjs stages.test.mjs hideout/translations.test.mjs
+```
+
+The optional final argument replaces the whole [trial configuration](trial-roles.json).
+Supply all three arrays. Use hand-checked `source` and `target` pairs for
+`items` and `roles`, and exact-case strings for `keep`. The example item
+is fictional. Match the game UI when supplying item labels. Keep an
+unresolved name in its original spelling. Leave ambiguous pronouns such
+as `their` out of the list. Check capitalization and word boundaries
+by reading the complete sentence.
+
+| Column | Model input and displayed reading |
+| --- | --- |
+| A, E | Same two requests as A and E in the [meaning comparison](#check-meaning-against-the-menu-request) |
+| P | Use E's expanded text, replace matched item names and retained strings with distinct markers, then restore the requested spellings |
+| R | As P, with markers for matched roles too |
+| J | As P, with the Japanese role phrases inserted directly into the input |
+
+P, R and J omit item hints. They retain matching stat, currency and time
+hints in the modified input. Compare E with R for the overall effect.
+Check P against R to isolate what changes when roles are hidden.
+J can lose a role even when all name markers survive.
+
+Read `readings[i][j]` for the displayed result and status. Use
+`study.cases[i].calls[j]` for the corresponding one-based raw row ID,
+in `study.columns` order. A null ID means no inference for that cell.
+A source containing marker brackets or a request needing more than ten
+markers falls back to the original note. Missing, repeated or unexpected
+markers and incomplete outputs also fall back. Count these separately.
+Identical requests share inference and timing, even across notes. Restore
+each case with its own `replacements[j]`. Never share a restored reading
+based on the raw request alone.
+
+Check meaning even after every marker is restored. Both desktop models
+recovered a name previously read as a number, yet hiding roles could
+change who acted on whom. Keep these experiments out of the game and
+apply the [quality decisions](../README.md#quality-decisions) to the
+entire note.
+
 ## Blind review
 
 After screening, freeze a new English array for two candidates. Set
@@ -271,5 +320,5 @@ answer export and reload.
   The count excludes workers and does not measure GPU time. Check actual
   kernels, CPU work and frame times in the embedded client before release.
   The driver uses a 150-second limit per screen (360 seconds for `stages`
-  and 600 seconds for `prompts` and `meaning`), independent of the
+  and 600 seconds for `prompts`, `meaning` and `roles`), independent of the
   [player-facing timing goals](../README.md#timing-and-game-impact).

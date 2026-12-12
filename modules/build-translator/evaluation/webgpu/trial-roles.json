@@ -1,0 +1,101 @@
+{
+  "items": [
+    {
+      "source": "Quiet Bell",
+      "target": "静かな鐘"
+    }
+  ],
+  "keep": [
+    "MS",
+    "QE",
+    "CC",
+    "M1",
+    "DPS",
+    "AOE",
+    "HP",
+    "CDR",
+    "QSR",
+    "AoE",
+    "T2",
+    "T3",
+    "T4"
+  ],
+  "roles": [
+    {
+      "source": "your team",
+      "target": "味方チーム"
+    },
+    {
+      "source": "our team",
+      "target": "味方チーム"
+    },
+    {
+      "source": "the enemy team",
+      "target": "敵チーム"
+    },
+    {
+      "source": "enemy team",
+      "target": "敵チーム"
+    },
+    {
+      "source": "the opposing team",
+      "target": "敵チーム"
+    },
+    {
+      "source": "the other team",
+      "target": "相手チーム"
+    },
+    {
+      "source": "your lane partner",
+      "target": "レーンの相方"
+    },
+    {
+      "source": "your teammates",
+      "target": "味方"
+    },
+    {
+      "source": "a teammate",
+      "target": "味方の一人"
+    },
+    {
+      "source": "your teammate",
+      "target": "味方"
+    },
+    {
+      "source": "teammates",
+      "target": "味方"
+    },
+    {
+      "source": "your allies",
+      "target": "味方"
+    },
+    {
+      "source": "an ally",
+      "target": "味方の一人"
+    },
+    {
+      "source": "allies",
+      "target": "味方"
+    },
+    {
+      "source": "the enemy",
+      "target": "敵"
+    },
+    {
+      "source": "an enemy",
+      "target": "敵一人"
+    },
+    {
+      "source": "enemies",
+      "target": "敵"
+    },
+    {
+      "source": "opponents",
+      "target": "対戦相手"
+    },
+    {
+      "source": "you",
+      "target": "あなた"
+    }
+  ]
+}

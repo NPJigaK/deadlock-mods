@@ -1,0 +1,16 @@
+[
+  "Skip this if your team already has a healer.",
+  "Skip this if the enemy team already has a healer.",
+  "Buy this only if an ally can silence the enemy.",
+  "Buy this only if the enemy can silence an ally.",
+  "Use this if your team has no stun, not if the enemy team has none.",
+  "Use this if the enemy team has no stun, not if your team has none.",
+  "If an enemy stuns you, shield your teammate.",
+  "If you stun an enemy, shield your teammate.",
+  "Keep MS for 4s. Sell QE first.",
+  "Keep QE for 4s. Sell MS first.",
+  "A teammate bought it. Don't sell yours yet.",
+  "Don't rush it unless an enemy can disable you.",
+  "This shields allies for 3s every 12s. It never shields enemies.",
+  "It takes seven hits to stun an enemy."
+]
