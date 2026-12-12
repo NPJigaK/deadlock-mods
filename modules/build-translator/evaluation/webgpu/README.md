@@ -371,10 +371,11 @@ node screen.mjs .local/models hy-q8 .local/results/clauses.json clauses .local/n
 The `official` arm retains any UI names, manual terms and the complete
 source. The `clause` arm adds one literal phrase from the manually
 maintained [experimental list](trial-clauses.json) to the same native
-hint block. It runs even when no UI label matches. Position or rank
-phrases require a following delimiter or end of text. If several
-phrases match, including a repeated phrase, keep the original request.
-These rules are absent from the staged application.
+hint block. It runs even when no UI label matches. Require a following
+delimiter or end of text. Keep the original request when a phrase is
+marked `incomplete`, immediately follows "only", or occurs alongside
+another match, including a repetition. This avoids splitting a verb
+from its object. These rules are absent from the staged application.
 
 Follow the actual `study.schedule`. A control has one shared call per
 pass. Compare separate calls for changed notes only, with the order

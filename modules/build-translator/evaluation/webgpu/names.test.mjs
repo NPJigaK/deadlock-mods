@@ -22,11 +22,20 @@ test('rank hints stop before positional or competing meanings',()=>{
         'Stay behind.', 'Only if behind-the-line.', 'xif behind.', 'If behind, if behind, wait.',
         'If behind, wait until mid game.', 'Wait until they dash.'])
         assert.equal(singleClause(s,clauses),null);
-    for (const row of clauses) assert.deepEqual(singleClause(row.source,clauses),row);
+    for (const row of clauses) assert.deepEqual(singleClause(row.source,clauses),row.incomplete ? null : row);
+});
+
+test('never split a verb from its object or change a restricted condition',()=>{
+    for (const s of ['If they buy a shield, wait.', 'Save until you can buy boots.',
+        'If they buy boots, skip this when behind.', 'Wait until mid game starts.',
+        'Only if ahead.', 'Buy it ONLY IF YOU ARE BEHIND.', 'Wait until you can afford.'])
+        assert.equal(singleClause(s,clauses),null);
+    assert.equal(singleClause('Stay until mid game.',clauses).group,'timing');
+    assert.equal(singleClause('When they dash, wait.',clauses).group,'actor');
 });
 
 test('a clause changes only the hint block and shares identical controls',()=>{
-    const source='Keep Quiet Bell until mid game for fire rate.';
+    const source='For fire rate, keep Quiet Bell until mid game.';
     const catalog=[{token:'test',source:'Quiet Bell',target:'静かな鐘'}];
     const {requests,study}=planNames([source,'Wait here.'],settings,settings.terms,catalog,clauses);
     assert.equal(requests.length,7);

@@ -11,16 +11,16 @@
   {"source":"until you are ahead","target":"優勢になるまで","group":"standing"},
   {"source":"until you're ahead","target":"優勢になるまで","group":"standing"},
   {"source":"until your team is ready","target":"味方の準備が整うまで","group":"timing"},
-  {"source":"until you can afford","target":"買えるようになるまで","group":"timing"},
-  {"source":"until you can buy","target":"買えるようになるまで","group":"timing"},
-  {"source":"until you buy","target":"購入するまで","group":"timing"},
+  {"source":"until you can afford","target":"買えるようになるまで","group":"timing","incomplete":true},
+  {"source":"until you can buy","target":"買えるようになるまで","group":"timing","incomplete":true},
+  {"source":"until you buy","target":"購入するまで","group":"timing","incomplete":true},
   {"source":"until you need the slot","target":"枠が必要になるまで","group":"timing"},
   {"source":"until late game","target":"終盤まで","group":"timing"},
   {"source":"until mid game","target":"中盤まで","group":"timing"},
-  {"source":"until you have enough","target":"十分に貯まるまで","group":"timing"},
+  {"source":"until you have enough","target":"十分に貯まるまで","group":"timing","incomplete":true},
   {"source":"after they dash","target":"彼らがダッシュした後","group":"actor"},
   {"source":"when they dash","target":"彼らがダッシュするとき","group":"actor"},
   {"source":"if they dash","target":"彼らがダッシュしたら","group":"actor"},
-  {"source":"if they buy","target":"彼らが購入した場合","group":"actor"},
-  {"source":"if they use","target":"彼らが使う場合","group":"actor"}
+  {"source":"if they buy","target":"彼らが購入した場合","group":"actor","incomplete":true},
+  {"source":"if they use","target":"彼らが使う場合","group":"actor","incomplete":true}
 ]

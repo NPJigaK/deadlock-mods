@@ -4,17 +4,19 @@ import {ggufRequest, guidance} from './translate.js';
 import {nameFragment} from './hideout/names.js';
 import {decodeNote, requestFor} from './hideout/translations.js';
 
-// Development-only phrase hints. A rank comparison can also specify a
-// physical position, so require punctuation or the end of the note there.
+// Development-only hints. Keep incomplete phrases as exclusions so a
+// second candidate in the same note cannot hide an ambiguous match.
 export function singleClause(text, clauses) {
     let selected = null;
-    for (const {source,target,group} of clauses) {
+    for (const {source,target,group,incomplete} of clauses) {
         const literal = source.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
         const wordEnd = '(?![\\p{L}\\p{N}_-])';
         const phrase = new RegExp('(?<![\\p{L}\\p{N}_-])' + literal + wordEnd, 'giu');
         for (const match of text.matchAll(phrase)) {
             const tail = text.slice(match.index + match[0].length);
-            if (selected || (group === 'standing' && !/^\s*(?:$|[.,?!;:)])/u.test(tail))) return null;
+            const before = text.slice(0,match.index);
+            if (selected || incomplete || !/^\s*(?:$|[.,?!;:)])/u.test(tail) ||
+                /\bonly\s+$/iu.test(before)) return null;
             selected = {source:match[0],target,group};
         }
     }
