@@ -19,16 +19,18 @@ review. Its behavior and the first-release requirements differ.
 | Check what ran in the game | [Current GPU experiment](#webgpu-check-on-deadlock-client-6913) and [earlier CPU result](#verified-on-deadlock-client-6911) |
 | Review the constraints on packaging and data | [Editions](../../adrs/0001-package-build-translator-editions-separately.md) and [evaluation data](../../adrs/0002-separate-private-evaluation-data.md) |
 
-The Download prototype has run local WebGPU inference in the Hideout.
-The next comparison should measure first use with menu preparation and
-review purchase advice on fresh examples. Follow the
+The Download prototype has translated new notes in the Hideout after
+two restarts with its application host down. Preparing a large model in
+the menu worked, but loading it on the next hover after release took
+over 30 seconds. Next, measure a hover that overlaps preparation, test
+menu return and review purchase advice on fresh examples. Follow the
 [evaluation plan](evaluation/README.md#candidate-screen). Production model,
 runtime and hosting choices remain open.
 
 ## Entry points
 
 The Download VPK opens a static page in the game's HTML panel. The Q8
-experiment runs a binary GGUF model with wllama and WebGPU in a browser
+and PLaMo experiments run binary GGUF models with wllama and WebGPU in a browser
 worker. The earlier CPU baseline used Bergamot WebAssembly. Panorama reads the
 author's note from the game's label and displays the worker's reply in a
 separate label in the same tooltip slot. Keeping the native label bound lets
@@ -88,6 +90,33 @@ The build checks its entry and archive checksums. The local draft's
 
 ## WebGPU check on Deadlock client 6913
 
+### PLaMo 3 Translate 8B with menu preparation
+
+On December 13, 2026, the [two-panel experiment](evaluation/webgpu/hideout/README.md#plamo-menu-preparation)
+prepared PFN's 5,280,445,728-byte Q4_K_M model in the menu. The first
+setup took about 189 seconds including download, SHA-256 verification
+and loading. Two fresh game processes then reused the application and
+model with the application host and relay stopped. Each downloaded zero
+model bytes. Steam stayed online and access to PFN was not blocked.
+
+Five previously unseen English notes appeared in Japanese in the original
+shop tooltip across those restarts. Four with the model ready took
+1.739–2.685 seconds. One after an experimental unload took 33.456 seconds,
+including 32.085 seconds of preparation. Repeating it with the model
+loaded took 0.835 seconds. All were computed locally without a translation
+cache. These times start at script observation and end at label update.
+They exclude the initial hover detection interval and screen presentation.
+
+Menu preparation took 12.093 and 13.116 seconds on restart. In both cases
+the first observed note arrived after preparation. The four-second target
+with preparation still in progress remains unverified. The experiment
+released the model on a timer in the Hideout. It did not test a match,
+post-match return, or a production scheduler. Some priority and late-game
+instructions were ambiguous in Japanese. No model or language pair has
+passed the quality checks.
+
+### Hy-MT3 1.8B Q8 with setup on demand
+
 On December 12, 2026, the [Q8 experiment](evaluation/webgpu/hideout/README.md)
 translated public-build notes from English to Japanese in the original
 shop tooltip. A temporary HTTPS host served only the page and runtime.
@@ -111,7 +140,8 @@ goal even before initial polling and rendering. The three fresh notes
 then took 0.512, 1.215 and 0.759 s with the model loaded. These are
 individual observations on one PC. One output omitted examples of
 opponents and another interpreted an ambiguous number as a quantity.
-Translation quality, menu preparation and match impact need separate tests.
+The two experiments used different models and notes. Their timings cannot
+isolate the effect of preparing in the menu.
 
 ## Verified on Deadlock client 6911
 

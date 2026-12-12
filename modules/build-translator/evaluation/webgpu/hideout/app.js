@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
-// One-shot Hideout experiment. All source and result data stay in this panel.
+// Hideout experiment. Note text and results stay on this test origin.
 import { settings } from './settings.js';
 
 const prefix = 'build-translator:v1:';
 const wasControlled = Boolean(navigator.serviceWorker?.controller);
 const base = new URL('./', location.href);
 let current, setup, stage = 'boot', seq = 0, modelBytes = 0;
-const profile = { controlled: wasControlled };
+let profile;
 function report(message) {
     document.title = prefix + JSON.stringify(message);
 }
@@ -88,6 +88,8 @@ async function verifiedFile(cache) {
 
 async function start() {
     const entered = performance.now();
+    // Every load must prove GPU use independently, including after release.
+    profile = { controlled: wasControlled };
     phase('preflight');
     const result = await checkWorker();
     Object.assign(profile, result.info);
@@ -172,6 +174,7 @@ async function retire() {
 // The menu and tooltip are different documents on one dedicated test origin.
 // Only the holder of this browser lock may own a model. No note leaves the origin.
 const bus = settings.request && new BroadcastChannel('shop-' + settings.lock);
+const modelLock = 'model-' + settings.lock;
 let ownsModel = false, sequence = Promise.resolve(), idle;
 function enqueue(work) {
     const next = sequence.then(work);
@@ -181,7 +184,7 @@ function enqueue(work) {
 function elect() {
     if (ownsModel) return true;
     return new Promise((resolve, reject) => {
-        navigator.locks.request('model-' + settings.lock, {ifAvailable:true}, lock => {
+        navigator.locks.request(modelLock, {ifAvailable:true}, lock => {
             ownsModel = Boolean(lock);
             resolve(ownsModel);
             if (lock) return new Promise(() => {}); // held for the lifetime of the menu
@@ -246,21 +249,33 @@ if (bus) bus.onmessage = ({data}) => {
     if (!ownsModel || data.type !== 'translate' || !/^\d+-\d+$/.test(data.id)) return;
     enqueue(async () => {
         const answer = await runLocal(data.id,data.text,'menu');
-        bus.postMessage({type:'answer',answer});
+        bus.postMessage({type:'answer',token:data.token,answer});
         phase('served',{ms:answer.ms});
     });
 };
 async function translateFromTooltip(id,text) {
     if (await elect()) return enqueue(() => runLocal(id,text,'tooltip'));
+    // Different tooltip documents can assign the same local hover ID.
+    const token = crypto.randomUUID();
     return new Promise(resolve => {
-        const receiveAnswer = ({data}) => {
-            if (data.type === 'answer' && data.answer.id === id) {
-                bus.removeEventListener('message',receiveAnswer);
-                resolve(data.answer);
-            }
+        const guard = new AbortController();
+        const {signal} = guard;
+        const finish = answer => {
+            clearTimeout(deadline);
+            guard.abort();
+            resolve(answer);
         };
-        bus.addEventListener('message',receiveAnswer);
-        bus.postMessage({type:'translate',id,text});
+        const fail = error => finish({id,text:null,stage:'menu-unavailable',error});
+        // Match the test VPK's transport limit, independent of the four-second goal.
+        const deadline = setTimeout(() => fail('TimeoutError'), 600000);
+        bus.addEventListener('message', ({data}) => {
+            if (data.type === 'answer' && data.token === token && data.answer?.id === id) finish(data.answer);
+        }, {signal});
+        // The menu holds this lock for its lifetime. If it closes, keep the
+        // original note visible instead of silently starting a second model.
+        navigator.locks.request(modelLock, {signal}, () => fail('OwnerClosed'))
+            .catch(error => { if (!signal.aborted) fail(error.name); });
+        bus.postMessage({type:'translate',id,token,text});
     });
 }
 

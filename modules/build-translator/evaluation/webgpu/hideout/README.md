@@ -56,9 +56,19 @@ The first page holds a Web Lock and prepares the model before the second
 page receives a note. The second requests translation via BroadcastChannel.
 The driver uses the compatibility runtime, checks GPU work, releases the
 model, translates again and repeats with Chrome restarted and the server
-down. It then retires the temporary installation. The prompt uses the
+down. After restart it also runs the same authored note at three points
+in separate reloads. It checks routing when two panels reuse a request
+ID and verifies that a disappearing owner leaves the original intact.
+It then retires the temporary installation. The prompt uses the
 short game context and only matching [trial terms](../trial-terms.json).
 There is no translation cache.
+
+In the `preparation` rows, `offset` is the requested delay after observing
+the load stage, in milliseconds, or `ready` for a completed load.
+`fromObservationMs` is the actual delay. Use `stage` to see whether loading
+was still in progress. `elapsedMs` includes the browser request, pending
+setup, inference and response polling. This fixed-order check gives one
+observation per load and does not measure an in-game hover.
 
 The local game adapter also patches the dashboard. It adds a non-interactive
 HTML panel named `BTPrepareBrowser` and loads [menu.js](menu.js) with

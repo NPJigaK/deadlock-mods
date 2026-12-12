@@ -6,10 +6,10 @@ the loopback server, then opens the same profile with the origin down. It
 translates all notes after restart. No player input or precomputed translation
 is bundled. The harness does not launch or modify Deadlock.
 
-For the next engineering step, use the [Q8 browser and Hideout
-check](hideout/README.md). It tests a direct model download, counts GPU
-submissions inside the inference worker and separates desktop observations
-from the in-game acceptance check.
+Use the [browser and Hideout checks](hideout/README.md) for the Q8
+on-demand control and the PLaMo menu preparation experiment. Both count
+GPU submissions inside the inference worker. Keep the standalone restart
+checks separate from [in-game observations](../../README.md#webgpu-check-on-deadlock-client-6913).
 
 ## Run
 
