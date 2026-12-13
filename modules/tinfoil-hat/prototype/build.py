@@ -6,6 +6,7 @@
 Coordinates during sculpt: X right, Y back, Z up; exported glTF: X right, Y up, +Z front.
 One sculpt unit = 110 mm. The local origin sits in the nominal opening plane.
 """
+import argparse
 import io
 import json
 import math
@@ -260,10 +261,14 @@ def write_glb(name, data, normal, *, output=OUT):
 
 
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--single', action='store_true', help='Build just the shared cap without comparison renders')
+    args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     normal_map = crinkles()
-    for twin, name in enumerate(('foil_single', 'foil_twin')):
-        write_glb(name, buffers(*sculpt(twin)), normal_map)
-    sys.dont_write_bytecode = True
-    from preview import compare
-    compare(OUT)
+    write_glb('foil_single', buffers(*sculpt(0)), normal_map)
+    if not args.single:
+        write_glb('foil_twin', buffers(*sculpt(1)), normal_map)
+        sys.dont_write_bytecode = True
+        from preview import compare
+        compare(OUT)

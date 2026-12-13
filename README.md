@@ -45,8 +45,8 @@ without launching Deadlock or downloading a model.
 Read the [repository terms](LICENSE.md) and [component licenses](LICENSES/README.md)
 before reusing material. Original project work outside existing grants has
 limited permission for upstream contributions. The [MPL 2.0](LICENSES/MPL-2.0.txt)
-covers this README, other files derived from the [AI-Friendly Monorepo
-Template](https://github.com/NPJigaK/ai-friendly-monorepo-template), and files
+covers this README, other files derived from the [monorepo
+template](https://github.com/NPJigaK/ai-friendly-monorepo-template), and files
 already under that license. [Doom Projector credits](modules/doom-projector/README.md#credits-and-licenses)
 identify the engine, game content, music and runtime licenses.
 
