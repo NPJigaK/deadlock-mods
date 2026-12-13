@@ -1,0 +1,210 @@
+# Build Translator runtime rules
+
+This is the runtime part of the [first-release specification](SPECIFICATION.md).
+See the [five responsibilities](../../adrs/0003-separate-translation-work-from-game-state-and-display.md)
+for ownership. These rules describe required behavior. Signal availability,
+cancellation, storage and UI integration still need [verification](evaluation/README.md#first-checks).
+
+## Game states
+
+The Game State Monitor grants permission for expensive work only when it
+can confirm a safe state. Read valid translations independently of model
+residency. Match acceptance overrides every other decision.
+
+| Confirmed context | Translation and residency | Model files and maintenance |
+| --- | --- | --- |
+| Main menu | Prepare the model early. Allow eligible foreground work and bounded prefetch. | Start or resume setup. Switch models and prune storage when the shop is closed and play is idle. |
+| Hideout with practice translation on | Normal reading and prefetch. | Preparation and file transfers may continue. Defer starting a model switch while the shop is open. |
+| Verified solo practice with the setting on | Only settled notes and visible text in the open shop. Keep the loaded model when the shop closes. | No new downloads, model updates or cache pruning here. |
+| Hideout or solo practice with the setting off | Release the model. Serve cached text only. | Defer heavy work. This setting does not disable the main menu. |
+| Accepted match, loading, play or reconnect | Stop inference and release the model. Serve cached text only. | Interrupt transfers, verification, switching and maintenance. |
+| Bot or custom game, spectator or replay | Cache only. Release the model. | Defer heavy work. |
+| Unknown at startup or after signal loss | Cache only. No new load. Pause work immediately. Only a brief loss after a safe state may keep the model resident. Release it if uncertainty persists. | Wait for positive identification. Never infer safety from a timeout or a visible shop. |
+
+Apply these rules when states overlap.
+
+1. **Match accepted.** Cancel pending and active inference, prefetch,
+   transfers and model operations even during first setup or replacement.
+   Release model memory and GPU resources. Retain verified files and valid
+   translations. Reject late callbacks that could restart work. Stay paused
+   through loading, UI recreation and lost signals until confirmed menu return.
+2. **Menu return.** Resume missing files and read the verified model locally.
+   Rebuild demand from current state. If a player is still reading a note,
+   resume it without requiring another hover. Count the remaining preparation
+   in the first-note latency.
+3. **Match search** narrows what the underlying state permits. It does not
+   mean acceptance. Continue normal reading, eligible prefetch, first setup
+   and low-impact transfers and verification. Do not start model replacement
+   or storage cleanup. If transfers or verification harm play, suspend model
+   updates during search. Reassess after cancellation or return to menu.
+4. **Shop open** also blocks starting a replacement or storage cleanup.
+   On solo practice shop close, stop admitting work and safely cancel the
+   active generation, keeping completed units and the model. If necessary,
+   finish just the current safe unit. Re-evaluate on reopen.
+5. **Practice safeguards.** Enable solo translation only after both reliable
+   identification and acceptable performance. Otherwise use cache only.
+   If the Hideout cannot be distinguished from the main menu, respect the
+   player's off setting. The exact signals and brief-loss interval are open.
+
+## Scheduling
+
+The Translation Queue admits work lazily. Join in-flight requests by
+[effective input](#translation-storage) and serve hits before scheduling.
+Start with one active generation. Visible loading indicators track actual
+work. A second lane is an experiment.
+
+| Order | Work |
+| --- | --- |
+| 1 | A settled, visible item note in Translated mode. Preempt lower work safely without unloading the model. If cancellation is unsafe, finish the current unit and run the note next. |
+| 2 | Visible fields of the selected build. Start at the top, including a visible preview overview, then read left to right on each row. |
+| 3 | Nearby fields in the direction of scrolling. Reorder as the viewport changes. |
+| 4 | The current hero's **one active build** in progression order. Start on the main menu if exposed, otherwise on opening the shop. |
+| 5 | At most **one recent favorite** explicitly opened or starred by the player. Prepare accessible unseen notes as well. |
+
+For background work follow the author's category order. Translate the
+heading, then the description, then that category's item notes before
+moving on. Leave an unseen overview until last. Solo practice permits only
+the first two priorities. In Original mode eligible prefetch stays low
+priority and never displaces a reader waiting for a translation.
+
+- Keep at most one viewed build, one active build and one recent favorite.
+  Merge overlapping work. Replace stale interest instead of appending every
+  field. Never enumerate historical favorites on startup or list open.
+  Never schedule a build merely because its hero is a matchmaking candidate.
+- Read cache and detect language immediately on preview selection. Wait
+  for a stable selection before new inference. Skip this delay for explicit
+  Use Build, shop opening, starring or switching back to Translated.
+- Going from preview to use preserves the same build's work and reorders
+  it for the new surface. On another selection drop unstarted work for
+  abandoned previews, unless still eligible above. Stop work with no
+  remaining consumer when safe. Keep valid completions.
+- Ignore targets passing under the pointer during scrolling. Track the item
+  **and note** together. Run scroll-settle and hover timers concurrently.
+  When both pass, prioritize the still-hovered note without new pointer
+  movement. A passing hover can fall back to normal build priority without
+  creating its own backlog.
+- Recheck the current view, target, source, item, segment and panel binding
+  before painting. A new subscriber can reuse the same translation. A late
+  result for an old binding cannot draw there, even after a scroll delay.
+  Discard incomplete generations. Separate cancellation from a failed
+  translation. On engine failure, pause dispatch and recover centrally.
+
+## Translation storage
+
+Persist translations across game restarts. Reuse a result across authors,
+copies and build revisions when the edition, model, target and **exact input
+supplied to the model** match. This includes any supplied context and relevant
+glossary or instruction changes. Include any other output-affecting setting,
+such as the UI language used for item names, when it changes the result.
+Build and version identifiers can locate fields and track changes. They are
+insufficient to establish a cache hit.
+
+A purchase-order edit alone can reuse all identical inputs. A changed note
+invalidates its own result. A changed heading also affects the notes that
+received it as context. Reuse unaffected entries and translate only misses.
+
+For progressive display include the exact unit, boundary context and any
+output restoration rules that affect reuse. Never join translations from
+incompatible models, targets or segmentation. Save only validated complete
+units. A canceled, truncated, malformed or failed result is never a hit.
+
+| Tier | Contents and lifetime |
+| --- | --- |
+| L1 in memory | Bounded set for the viewed and active builds plus recent entries. Warm from saved text as fields become available. Release at game exit. Target the first drawing frame without flashing the original. |
+| L2 on disk | Per-edition reusable translations across launches. Populate L1 on hit. Target a visible hit within 100 ms. Measure the full path, including any browser round trip. |
+
+Set each tier's size cap after measurement. Under L2 pressure, reclaim
+obsolete entries first, then the least recently used (LRU), protecting
+the viewed and active builds. Leave headroom. No age-only expiry.
+Removing a favorite does not erase its translations. Record recent access in
+memory and batch maintenance at the idle main menu. Avoid disk writes on
+every hover. Model assets and settings are outside translation eviction.
+
+**Clear saved translations** clears both tiers and translation metadata
+for this edition across targets. Retain the model, engine, glossary,
+language and practice preferences. Invalidate outstanding lookups, inference
+results, writes and repaints before clearing. A delayed L2 read cannot
+restore L1 or the screen, even if the player is still on the same item.
+Prevent immediate bulk refill by prefetch. Cache misses in matches remain
+original. Never clear shared game or browser data.
+
+## Model lifecycle
+
+Allow at most one GPU-resident translation model. Coalesce duplicate
+downloads and loads. Do not dispatch inference during release. Validate
+the current state and operation before publishing any asynchronous result.
+
+### Installation and recovery
+
+- For Download, start automatically at the first main menu. Check device
+  support before a large transfer. Use pinned, verified assets and keep the
+  UI playable. Once complete, start the page, engine, tokenizer and model
+  locally without waiting for a network check, including after restart
+  when the host is down and the note is new.
+- Keep complete verified files across interruptions and VPK updates.
+  Verify expected size and SHA-256. Fetch only changed, missing or corrupt
+  files. Restart an unfinished file from its beginning. Prefer officially
+  supported shards. Avoid duplicate persistent model copies.
+- Limit automatic retries for transient errors with increasing delays.
+  Stop on non-recoverable failures. After exhaustion, offer manual recovery
+  when possible. Distinguish missing assets, lack of space, device failure
+  and an unsupported language pair. Never retry during a match.
+- Before acquiring a replacement check available disk space and browser
+  quota where observable. Handle failed writes even after a successful
+  estimate. On insufficient space, defer automatically, keep a compatible
+  old model usable and explain the hold. Never delete it to make room.
+  Recheck on menu return or next launch and resume when possible.
+
+### Replacing a model
+
+1. Reuse an unchanged verified model. During a genuine update keep the old
+   installation on disk while acquiring and verifying its replacement.
+   A compatible old model may still translate. Preserve language settings.
+   No extra in-game confirmation or “Later” action in the first release.
+2. Start the switch at an idle menu with the shop closed, outside search.
+   A shop opening or search start **before old model release** defers the
+   switch. **After release**, continue loading the new one through those
+   events to avoid restart loops. Match acceptance always interrupts.
+3. Close the saved file, reopen it from storage, load it and run actual
+   uncached inference. A successful ordinary request may replace a small
+   smoke test. Require normal completion and nonempty, usable output with
+   no runaway repetition. Run this operational check on update only.
+   Translation quality is a separate release decision.
+4. On success commit the new model and promptly delete the old model and
+   temporary files in the same session, subject to game-state restrictions.
+   Invalidate incompatible translations and prune them at the next permitted
+   opportunity. On failure preserve the old installation, restore it where
+   compatible and apply bounded recovery. If interrupted, retain verified
+   files and recheck eligibility before resuming.
+
+Keep the active model's capabilities and cache identity together until
+replacement succeeds. Recheck the selected target at cutover. Never silently
+switch languages or reuse the previous model's results for a new one.
+If a future update drops a manually selected target, keep originals visible.
+The exact prompt for that migration remains open.
+
+### Distribution and removal
+
+For model changes, lead the GameBanana update title and first change with
+the one-time setup requirement. Suggest updating after play if time is
+short. Include verified download size, temporary space, measured setup
+time where available, settings and cache impact, match pause and automatic
+cleanup behavior. Flag engine-only preparation when required. Avoid a
+reset warning for routine UI changes. Verify the notice in Deadlock Mod
+Manager (DMM). Its [v2.3.0 update view](https://github.com/deadlock-mod-manager/deadlock-mod-manager/blob/v2.3.0/apps/desktop/src/components/my-mods/update-changelog.tsx#L19-L54)
+may omit entries on fetch failure.
+
+Target one **DMM removal** that also cleans up this edition's model, partial
+downloads, runtime storage, translations and settings. Preserve them on
+disable and re-enable. No pre-uninstall game step, separate uninstaller or
+resident watcher. Support manual VPK removal where practical without
+additional infrastructure.
+
+**Unproven.** DMM v2.3.0 [removes VPKs and its mod folder](https://github.com/deadlock-mod-manager/deadlock-mod-manager/blob/v2.3.0/apps/desktop/src-tauri/src/mod_manager/manager/lifecycle.rs#L400-L456).
+Its [plugin events](https://github.com/deadlock-mod-manager/deadlock-mod-manager/blob/v2.3.0/packages/plugin-runtime/README.md#L104-L155)
+alone grant no file access or reliable replay. The experiment stores the
+model in the browser's origin-private file system (OPFS), translations in
+Cache Storage and a verification marker in local storage. Its explicit
+[test cleanup](evaluation/webgpu/hideout/app.js#L164-L185) needs a running
+page. Verify ownership and removal before promising cleanup. A bundled
+model alone does not account for separately saved translations or settings.

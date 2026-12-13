@@ -1,8 +1,8 @@
 # Build Translator first-release specification
 
-These are product decisions. See the [module status](README.md#current-status)
-for the subset demonstrated in the game. Use the [evaluation plan](evaluation/README.md)
-to judge model and runtime choices.
+These are the player-facing decisions. Read them with the [runtime rules](RUNTIME.md).
+The [module status](README.md#current-status) distinguishes working experiments
+from targets. The [evaluation plan](evaluation/README.md) covers unproven behavior.
 
 ## What the player installs
 
@@ -22,18 +22,23 @@ JavaScript conversion of weights has been retired. See [the edition decision](..
 
 ## Language and meaning
 
-- Support builds from any author. Translate the description, category headings
-  and item notes. Keep the title in its original language in every view.
-- Detect the source language of each field independently. Offer all target
-  languages the model officially supports. Mark quality verification per
-  **source and target pair** using the [review criteria](evaluation/README.md#quality-decisions).
-- Default to the game UI language. When it is unavailable, open in the original
-  language, offer a target picker once, and remember an explicit choice across
-  restarts within this edition.
-- Keep text already in the target language unchanged. Leave indeterminate short
-  abbreviations unmarked. For a known unsupported direct pair, keep the original
-  and add a small unsupported-translation indicator at the top right.
-  [English pivoting](https://github.com/NPJigaK/deadlock-mods/issues/1) is deferred.
+- Support public builds from any author in both the build browser preview and
+  the active shop. Keep the build title in its original language everywhere.
+  Translate the author's overview, category headings, category descriptions
+  and item notes. A heading and the text beside its native Optional badge
+  are separate fields. Leave game labels, badges, stats and item controls intact.
+- Detect the source language per field. Offer every target the pinned model
+  officially supports. Require direct translation from multiple languages
+  into Japanese. [English pivoting](https://github.com/NPJigaK/deadlock-mods/issues/1)
+  is deferred.
+- Keep text already in the target language and indeterminate short forms
+  unchanged and unmarked. For a known unsupported pair, retain the source
+  with a small upper-right “Translation unavailable” (翻訳未対応) indicator.
+  Neither counts as work waiting for translation.
+- Publish quality checks **only on distribution pages and in the README**.
+  Keep the in-game list free of badges, model details and quality claims.
+  Record evidence for each [source and target pair](evaluation/README.md#quality-decisions)
+  and model revision. Recheck after model or quantization changes.
 - Preserve what the author advises, including conditions, exceptions, negation,
   quantities, timing and priority. Preserve voice and humor where natural.
   Do not invent instructions or expand an ambiguous reference.
@@ -50,80 +55,147 @@ JavaScript conversion of weights has been retired. See [the edition decision](..
 
 ## Reading a build
 
-Place a clickable **Translated | Original** control at the top right of the
-build view. It applies to all translatable fields together. Original mode
-survives closing and reopening the shop on the same build. Switching builds
-or restarting the game resets the view to Translated. An unsupported game
-language without a selected target still opens on the original. The status
-indicators below apply only in Translated mode to fields requiring translation.
+Use a native-looking **Original | Translated | ⌄** control (原文｜翻訳｜⌄).
+Use the game's UI language for controls, independent of the translation target.
 
-| State | What the player sees |
+| Surface | Position and behavior |
 | --- | --- |
-| Original selected | Original text without spinners. Background work may continue outside matches. |
-| A valid translation exists | Show it immediately, including after switching back to Translated or restarting. |
-| Translating a visible note | Leave the original readable, with a small spinner at the top right. Replace it once with the complete translation, even after four seconds. |
-| The player moved on | Bind replies to the current field and source. Cache a completed result for later. Never apply an old reply to a different item. |
-| A known pair is unsupported | Keep the original with a small “Translation unavailable” indicator (翻訳未対応). |
-| A match is active and a supported note has no cached result | Keep the original with “New translations paused during matches” (試合中は新規翻訳を停止中). |
+| Build browser | In the selected preview, immediately left of Build Options. Leave the list and its titles alone. Start with the visible overview. |
+| Active shop build | Immediately left of the information icon next to Quick Buy. Translate visible fields from the top, left to right within a row. |
 
-In the Hideout, show a small count next to the switch, for example **8/12
-notes translated**. If the game exposes only part of the build, show **8 notes
-translated** with no inferred denominator. Long-text segmentation at sentence
-boundaries remains an experiment. Preserve the single complete replacement.
+- Default to Translated. One explicit click changes the whole build's view.
+  Retain Original across shop closes and between preview and use of the same
+  build. A different build or game restart restores Translated when a target
+  exists. Once the switch is available, a player can always reveal the source.
+- In Original, show the source without per-field translation indicators
+  or a pause mark on the switch.
+  Idle prefetch may continue where permitted. Switching back uses ready
+  results immediately and prioritizes missing visible fields.
+- Target and view are independent. Change the target immediately, including
+  in a match. Retire old-target requests, remove the previous language in
+  one display change, then show valid hits and original text for misses.
+  Preserve the previous target's cache. Stay in Original if explicitly
+  selected. Only [eligible game states](RUNTIME.md#game-states) can start work.
 
-## Reuse across builds
+### Which control to show
 
-Persist translations across game restarts. Reuse a result across authors,
-copies and build revisions when the edition, model, target and **exact input
-supplied to the model** match. This includes any supplied context and relevant
-glossary or instruction changes. Include any other output-affecting setting,
-such as the UI language used for item names, when it changes the result.
-Build and version identifiers can locate fields and track changes. They are
-insufficient to establish a cache hit.
+**A cache hit does not make setup complete.** Display valid saved text in
+Translated mode even while the switch is hidden. No early switch during
+mandatory preparation. Use the same space for every state.
 
-A purchase-order edit alone can reuse all identical inputs. A changed note
-invalidates its own result. A changed heading also affects the notes that
-received it as context. Reuse unaffected entries and translate only misses.
+Distinguish installation on disk from the model being in memory. If a
+match interrupts a reload of an **installed** model, cancel the reload and
+use the intentional cache-only control. If the first installation itself
+is incomplete, show the pause explanation. On menu return show preparation
+again while mandatory work remains. An unsupported target takes precedence
+over the normal switch once the control is available.
 
-## Setup and recovery for Download
+| Situation | Control and feedback |
+| --- | --- |
+| Mandatory setup, including a local reload, GPU initialization or a model change with no usable model yet | Show “Preparing translation” (翻訳ツールを準備中) over a thin bar as wide as the text. Leave misses readable. Skip the bar if already ready on opening. |
+| Setup interrupted by a match before installation finished | In the build area when opened, explain that play takes priority, new text stays original and preparation resumes in the main menu. No match-start notification. |
+| Setup ready but no supported target selected | Keep originals and show **Select translation language ⌄**. Give one unobtrusive hint. Open the picker directly on click, without forcing a dialog. Keep the button until a choice is made. |
+| Ready, or intentionally cache-only with setup complete | Show the switch, including in matches and with practice translation off. Serving cached text does not require a resident model. |
+| A compatible old model works during an update | Keep the switch usable. Put update text and progress in its hover tooltip. A failed or deferred update gets a discreet warning and the reason there. |
+| Setup cannot continue and no usable model is available | Keep valid cached text and originals. Explain the reason on hover. Missing files while the host is offline mean incomplete setup, even for supported languages. Offer Retry in the same slot after bounded automatic recovery, only when retry is possible. |
 
-1. On the first main menu, start setup automatically. Show download size and
-   progress while normal play remains available. Verify expected sizes and
-   hashes before using assets.
-2. With a complete local installation, start without waiting for an origin
-   check. The page, engine, tokenizer and model must boot after a game restart
-   with the distribution host down, including for previously unseen input.
-3. Reuse verified files after a VPK update with unchanged model assets. Fetch
-   changed, missing or corrupt files automatically in the main menu. After
-   interruption, retry the unfinished file from the beginning. Prefer supported
-   upstream shards. Custom splitting and byte-range resume are deferred.
-4. Preserve readable originals and available cached translations during setup
-   or recovery. If the origin is down and assets are missing, explain that
-   setup is incomplete. The language can still be supported.
+Use measured byte progress where available. Use quiet indeterminate motion
+for work of unknown duration. Stop motion on pause or failure. No fake
+percentages, download wording, sizes or numeric progress in the setup UI.
+Do not report completion while loading or verification is pending.
 
-## Scheduling and match transitions
+### Progress and errors
 
-Outside a match, a note the pointer has settled on in Translated mode has
-highest priority. Then serve visible fields on the open build. Put notes
-briefly crossed by the pointer back in the background queue. Pretranslate
-unseen notes when the game exposes them. Original mode may fill the cache
-during idle time without changing the selected view.
+- Keep counts in the **switch tooltip**. Group by overview, categories and
+  item notes. Show completed over total only when the game supplies the
+  total. Otherwise show just the completed count. Distinguish a partly
+  translated field from a completed one. Count a field only once, regardless
+  of its number of internal units.
+  Show failures only when present.
+- In a match, show one small, non-clickable pause mark on the switch only
+  in Translated mode with eligible misses. Explain the pause and automatic
+  menu resumption on hover. Avoid repeating the mark on every heading.
+  An uncached hovered note retains its own upper-right “New translations
+  paused during matches” (試合中は新規翻訳を停止中).
+- Show a small, non-interactive spinner after a brief delay only for a
+  visible unit actually being translated. Never show it for queued, hidden,
+  cached or intentionally paused text. Use the existing left margin of
+  overview and category text. Use the upper right for a single item note.
+  The spinner must never intercept item input or shift the text.
+- On a retryable failure keep the original in place. Reuse the indicator
+  slot for a discreet retry affordance. Retry a disappearing item tooltip
+  on deliberate re-hover, with a cooldown and bounded attempts. No purchase
+  clicks, bulk retries or retries during a match. A cancellation is not a failure.
 
-In the main menu, gradually prepare accessible favorites, including previously
-saved ones. During matchmaking, if candidate heroes and their active builds
-are available, alternate one early note per hero before returning to the
-same hero. Continue through the builds in category order. Give the player's
-current reading priority over both queues. This is a scheduling policy for
-one inference job at a time. Access to the lists still needs a game test.
+### Long text
 
-**At match acceptance**, immediately stop model downloads, cancel inference
-and prefetch, and release the model and GPU resources. Serve only cached
-translations for the entire match. Preserve verified files on disk. If setup
-was interrupted, explain in the shop's build area that gameplay takes priority,
-new notes will remain in the original language, and setup resumes in the main
-menu. Show this message when the shop opens, without a match-start notification.
+Start with whole-field measurements, then try progressive display in the
+overview. The target extends to long category descriptions and long item
+notes once [meaning and layout checks](evaluation/README.md#first-checks)
+pass. Keep short fields and headings atomic.
 
-**Back in the main menu**, resume missing downloads and reload the model from
-disk. The first note still has the four-second Download target, including
-unfinished preparation. Reconsider in-match inference only after measuring
-frame-time impact on the player's PC.
+1. Split only at safe boundaries for the source language. Preserve lists,
+   URLs, decimals and abbreviations. Keep dependent conditions, exceptions,
+   negation and their actions together. Use one field if alignment is doubtful.
+2. Replace each complete unit in place as soon as it is ready. Never expose
+   raw tokens or infer the consumed source from generated length. Leave the
+   rest readable in the original. Move the spinner to the left of the active
+   unit as work advances. Four seconds is a target, never a cutoff.
+3. If a unit fails, leave its source and continue independent units. Retry
+   just the failed unit or dependent group. On match entry keep completed
+   units, discard unfinished output and show the remaining originals.
+   Reopening the shop restores the same mix from cache. Resume only eligible
+   misses on menu return.
+
+### Settings and input
+
+The arrow opens a compact menu with **Translation language ›** and its
+current value, **Automatic translation in practice**, and a separated
+**Clear saved translations…** action. Use a second level in the same panel
+for language selection. Only the initial no-target case bypasses the menu.
+
+- Pin **Use game language** as the default and follow game language changes.
+  If unsupported, offer the picker as above. Persist explicit targets per
+  edition across restarts. List endonyms without flags. Search locally by
+  endonym, English name, localized name or language code. Require a click
+  before taking keyboard focus for search.
+- Practice includes the Hideout and verified solo practice. The setting
+  (練習中の自動翻訳) persists and defaults on after validation. Explain that
+  it translates the selected build, translation may affect performance,
+  and saved text remains available when off. It cannot enable match inference.
+- Confirm [clearing translations](RUNTIME.md#translation-storage) in a
+  standard dialog. Disable it in matches. Keep this separate from uninstall.
+- Prefer stock dropdown behavior when safe. Consume the first outside
+  left or right click to dismiss. No purchase, Quick Buy or favorite action
+  underneath. Keep wheel input inside the menu and suppress covered item
+  tooltips. Escape goes back a level or closes the root. The arrow toggles
+  the menu. Close on shop exit, match acceptance or scene change. Release
+  input focus and hit regions. Preserve native gameplay and shop bindings.
+
+### Layout and scrolling
+
+Use Deadlock's fonts, palette, controls and motion. Preserve the existing
+title, information icon, item positions and hit targets. No extra hotkey,
+branding or game settings page. Adapt to available width on each surface,
+including localized labels and UI scale.
+
+| Space | Ready | Preparing |
+| --- | --- | --- |
+| Normal | Both segments plus arrow | Full preparation label over a bar |
+| Compact | Current mode plus arrow | Short label over a bar |
+| Minimum | Translation icon with selected state plus arrow | Circular progress with hover details |
+
+Keep one-click toggling, settings and status available at each ready size.
+Reserve stable widths for both modes and status icons. Avoid oscillating at
+breakpoints or measuring the entire layout every frame.
+
+For headings, try native text size first, then modest shrinkage, then up
+to two lines within existing room. Ellipsize only as a last resort and
+expose full text on hover. Wrap overviews and note tooltips naturally.
+Keep the reading position stable as text or indicators change.
+
+While scrolling, continue eligible work, caching and priority updates.
+Hold build layout changes until scrolling settles. Recheck what is visible,
+preserve the scroll position and spread large updates across frames.
+An independent item tooltip can still show a cache hit immediately.
+See [hover and scheduling](RUNTIME.md#scheduling) for passing items.

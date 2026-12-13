@@ -8,16 +8,36 @@ title, and the game's own item descriptions stay intact.
 
 ## Current status
 
-This module contains an English-to-Japanese [Hideout experiment](evaluation/webgpu/hideout/README.md)
-and a first-release specification. There is no release package. The
-experiment covers individual shop notes and simulated state changes only.
+**Design checkpoint · 2026-12-13.** The first release is specified. The
+[Hideout experiment](evaluation/webgpu/hideout/README.md) covers individual
+English-to-Japanese shop notes and simulated state changes. There is no
+release package. No production model or language pair has passed review.
 
-| To resume work | Start here |
+### Resume work here
+
+Read the player specification and runtime rules together. Treat the dated
+results below as evidence about specific experiments. When a decision changes,
+update the relevant rule and its evaluation criteria together. Preserve the
+original observations, including failed trials.
+
+| Question | Source of truth |
 | --- | --- |
-| Understand the player experience and scheduling | [First-release specification](SPECIFICATION.md) |
-| Compare models, measure first use, or simulate matchmaking | [Evaluation plan](evaluation/README.md) |
-| Check what ran in the game | [Current GPU experiment](#webgpu-check-on-deadlock-client-6913) and [earlier CPU result](#verified-on-deadlock-client-6911) |
-| Review the constraints on packaging and data | [Editions](../../adrs/0001-package-build-translator-editions-separately.md) and [evaluation data](../../adrs/0002-separate-private-evaluation-data.md) |
+| What does the player see, including during setup? | [Player specification](SPECIFICATION.md) and [control states](SPECIFICATION.md#which-control-to-show) |
+| When may work run and what survives a transition? | [Runtime rules](RUNTIME.md), starting with [game states](RUNTIME.md#game-states) |
+| Why separate these responsibilities? Which earlier ideas changed? | [Architecture and tradeoffs](../../adrs/0003-separate-translation-work-from-game-state-and-display.md) |
+| What needs evidence before shipping? | [Evaluation plan](evaluation/README.md), [first checks](evaluation/README.md#first-checks) and [alternatives](evaluation/README.md#alternatives-to-compare) |
+| What has actually run? | [Hideout frame and exit checks](#hideout-frame-and-exit-checks), [GPU trials](#webgpu-check-on-deadlock-client-6913) and [CPU baseline](#verified-on-deadlock-client-6911) |
+| What may go in a package or this repository? | [Editions](../../adrs/0001-package-build-translator-editions-separately.md), [data boundary](../../adrs/0002-separate-private-evaluation-data.md) and [release checks](../../LICENSES/README.md#build-translator-release-checks) |
+
+**Start with the unverified boundaries.** The prototype simulates match
+entry, queues whole notes in order and uses an explicit cleanup package.
+It does not establish reliable game-state detection, safe preemption, access
+to both full build views or automatic removal of browser data. Check those
+assumptions before depending on them. Keep the [offline tests](#development)
+independent of a game installation. A design decision or a previous test
+run does not authorize another live session, public test host or release.
+
+### What the prototype demonstrates
 
 The Download prototype can show saved translations with the model
 unloaded after a game restart. [Early menu loading](#early-menu-loading)
@@ -352,5 +372,6 @@ other mods from implementation research.
 
 An archive checksum verifies packaging. A browser-only test exercises the engine
 and persistent browser storage. The in-game acceptance check requires a visible
-translation in the game's tooltip. Translation quality comparisons, favorite-build
-prefetch and match performance measurements follow the Hideout milestone.
+translation in the game's tooltip. For broader checks, follow the
+[evaluation plan](evaluation/README.md). Label simulations separately from
+observed game behavior.

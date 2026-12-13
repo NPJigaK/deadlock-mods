@@ -1,8 +1,44 @@
-# Choosing a translation model
+# Evaluating Build Translator
 
-Use this plan with the [product specification](../SPECIFICATION.md) and the
-[observed baseline](../README.md#verified-on-deadlock-client-6911). It records
-how to decide. Production models and measurements are still open.
+Use the [player specification](../SPECIFICATION.md) and
+[runtime rules](../RUNTIME.md) for decisions. The [observations](../README.md#current-status)
+are scoped to the tested builds. Hy-MT3 Q8 is the speed baseline. Both it
+and PLaMo 8B remain on quality hold. No production model is selected.
+
+## First checks
+
+These are proposed checks for the next development session. The existing
+[offline suite](../README.md#development) covers the experiment. Extend
+coverage with authored inputs before relying on the new behavior.
+
+1. **Prove the game signals.** Trace startup, shop and preview reuse, scroll,
+   practice, search, acceptance, reconnect and confirmed menu return.
+   Identify which fields and stable identifiers the game exposes. Test
+   lost signals and late callbacks during every model phase. No heavy work
+   may start in an unknown state. Keep simulated transitions distinct from
+   real observations.
+2. **Prove storage ownership.** Check whether a single VPK can read binary
+   Lite assets, and whether Download can persist a verified model without
+   duplicate copies. Investigate DMM-managed storage and supported removal
+   integration. Do not assume an event can delete browser data. Measure what
+   remains after disable, re-enable, update and removal with the game closed.
+   Include incomplete setup and an unavailable host. Protect unrelated data.
+3. **Establish a whole-field reference**, then compare progressive overviews
+   on identical inputs. Extend to long descriptions and notes only if
+   purchase meaning, hover responsiveness and layout hold up. Test decimal
+   points, lists, abbreviations, URLs, mixed punctuation and an exception
+   in a later sentence. Keep uncertain groups intact. Test an isolated
+   failure and match acceptance halfway through a field.
+4. **Exercise the two shop views.** Bind to the same build, switch targets,
+   return to Original, rapidly change and reopen builds, and recreate
+   panels while work is pending. Confirm no stale draws, cross-language
+   flashes or ghost spinners. Preserve native input and the reading position.
+
+Use the [Hideout check procedure](webgpu/hideout/README.md) for the existing
+probe only. Its timed pause does not detect real match entry. The probe's
+[official label limit](webgpu/hideout/README.md#try-installed-ui-names)
+and encoded message budget need checking with long text. Never truncate
+advice to fit. Validate actual labels on fresh inputs before enabling hints.
 
 ## Candidate screen
 
@@ -83,8 +119,8 @@ An evaluation sample does not grant permission to train on it.
   to isolate terms from added context. Distinguish a wrong
   instruction from awkward wording. An unresolved reading stays unverified.
 - Compare text alone and available context on the same examples. Look for
-  improved terminology, invented advice and extra time. Test long-text
-  segmentation separately if needed.
+  improved terminology, invented advice and extra time. Compare whole and
+  segmented readings of the same advice, including previously correct cases.
 - Hold a candidate that changes purchase conditions or reverses negation.
   If a common cause is fixed, rerun **all** candidates with the same settings
   on fresh unseen notes. Keep the original failure as a regression example.
@@ -120,16 +156,77 @@ Four seconds is a goal, never a display timeout.
 | Warm runs | Measure fresh notes and translation cache hits separately. Report sample size, typical and slow cases, and the actual times above target. |
 | Origin down | Stop distribution, fully restart Deadlock, and translate another unseen note in place. Confirm verified local asset reads and zero additional asset bytes. A previous translation cache hit cannot pass this check. |
 | Recovery | Check a missing file, interrupted file, unchanged model across VPK updates and a changed model. Verify retained files, progress, original text and automatic menu recovery. |
-| Matchmaking simulation | With the same candidate roster and builds, alternate early notes per hero. Compare empty and partially populated translation caches with the same starting state for each candidate. |
-| Match transition | Record RAM, VRAM and frame times before setup, during prefetch, after unloading and after menu return. Confirm immediate download cancellation, zero new match inference, cached display and the pause explanation. |
+| Prefetch during search | Compare empty and partly warm caches with the same active build, recently opened favorite and navigation sequence. Vary the candidate roster alone and confirm it creates zero work. |
+| Match transition | Record RAM, VRAM and frame times before setup, during prefetch, after unloading and after menu return. Confirm immediate transfer cancellation, zero new match inference, cached display and the pause explanation. |
+| Solo practice | Compare no mod, resident idle model and active translation. Measure FPS, 1% lows, frame times, VRAM, cancellation latency and GPU activity immediately after closing the shop. Repeat rapid closes, reopening and exit. |
+| Scroll and hover | Compare a fresh hover alone and during a long overview. Include time to real GPU stop, wasted work, repeated cancellations, memory drift and effects on frame time and exit. Scrolling under a stationary pointer must not trigger a succession of interrupts. |
+| Progressive display | Measure time to first readable unit, intervals between units, full text, and 50%, 90% and 100% of the known visible fields. Record layout shifts and translation quality separately. |
+| Cache tiers | Separate L1, L2 and misses. Check first visible frame, end-to-end latency and source flashes. Change only a heading, term, locale, model, or input boundary. Clear during pending writes and verify no resurrection. |
+| Storage limits | Measure bytes per unit and build, deduplication, lookup cost, quota, peak disk use and frame impact of cleanup. Set caps and eviction headroom from evidence. Confirm pruning preserves model assets and settings. |
 
-For the simulation, take snapshots at **15, 30, 60 and 120 seconds**. Record
-the count ready per hero, early-category coverage, overall coverage and the
-least-prepared hero. Separate pre-existing hits from newly translated notes.
-Use a known denominator only. Report inaccessible notes or missing roster
-access explicitly. Label a fixture-driven simulation as such.
+Take prefetch snapshots at **15, 30, 60 and 120 seconds**. Report early
+category and total coverage for eligible builds. Separate existing hits
+from newly completed notes, and inaccessible fields from misses. Use
+known totals only. Keep simulations out of live matchmaking.
 
-Keep detailed runs with the approved evaluation inputs. For a release, publish
-the measured environment, supported and checked pairs, model and runtime
-versions, a performance summary and known limitations. Review all examples
-and output for publication first.
+For frame and shutdown work, repeat the [five Hideout controls](webgpu/hideout/README.md#compare-frame-intervals-and-shutdown)
+including first download separately. Correlate independent presentation
+and UI timing. Separate startup, model load, generation, idle, cancellation
+and shutdown. Record hangs, exit time and resource recovery. Keep one
+long interval distinct from a reproducible regression.
+
+## Transition checks
+
+| Scenario | Expected observation |
+| --- | --- |
+| Restart with a warm cache and slow mandatory setup | Saved translations can appear under preparation UI. The mode switch stays hidden until ready. No bar flash on an already ready opening. |
+| Installed, deliberate cache-only mode | Switch available. In a match, change target, show hits and originals only, then change back without recomputation. Never initiate a download. |
+| No supported default language | Untranslated build, one hint, direct picker on click. Subsequent manual choices survive restart. Explicit Original survives a target change. |
+| Match acceptance during a transfer, a generation or a replacement | Stop at every phase. Preserve verified files and completed units. Late results cannot revive work. Stay paused through reconnect. |
+| Match interrupts a reload versus an unfinished first install | An installed model enters cache-only mode with the switch. An incomplete install shows the pause explanation. On menu return hide the switch during required reload. |
+| Clear saved translations with the same note open | Complete an old L2 lookup, pending inference and queued draw after the clear. None may restore text or repopulate either tier. |
+| Update changes supported languages | Only a successful switch can change available targets and cache identity. A dropped target must never cause a silent language change. |
+| Search or shop opens during replacement | Defer before old model release. Continue after release unless blocked by game state. Prevent repeated unload and reload cycles. |
+| New model fails after a valid hash | Fail a real uncached call or storage reopen. Retain the old installation. On success confirm same-session cleanup and separately test an offline restart. |
+| Low storage or quota | No destructive fallback or retry loop. Preserve the old model, recover on menu return or next launch when space permits. |
+| Practice off or identification fails | Cache only in the affected environment. Verify the Hideout setting separately from normal main-menu preparation. |
+| Transient note failure versus device loss | Retry just the failed group on request or deliberate re-hover. Stop dispatch on engine failure. Do not fan out failed jobs or retry during matches. |
+| Native controls and layout | Check the two anchors across widths, UI scales and locales. Test both buttons, wheel, Escape, search, focus restoration, overlays and scene changes against native dropdowns. No unintended purchase, Quick Buy or favorite action. |
+
+## Alternatives to compare
+
+These are trials or conditional fallbacks. They do not change the
+[first-release rules](../RUNTIME.md#scheduling) by themselves.
+
+| Area | First choice | Fallback or comparison |
+| --- | --- | --- |
+| Hover | Interrupt safely with a resident model | Finish one unit first if necessary. Compare a concurrent lane only with frame, memory and throughput evidence. |
+| Practice shop close | Cancel promptly and keep the resident model | Finish the active unit if safer. Try a short grace period only for measured waste on repeated opens. |
+| Search | Allow low-impact download and verification | Suspend updates during search if they affect play. |
+| Long text | Start with overviews, then long fields | Whole field on unsafe splits. Compare splitting shorter text separately. |
+| Scrolling | Defer build repaints until settled | Compare deferring only geometry changes. Consider speed-sensitive hover handling only if needed. |
+| Setup display | Bar at normal and compact widths, ring at minimum | Compare a circular indicator at every size in motion. |
+| Background model update | Progress in the switch tooltip | Compare a very thin lower edge on the switch. |
+| Removal | One DMM removal action | Manual VPK cleanup only if practical. Validate each edition separately. |
+
+**Provisional values.** Try roughly 300 ms of stable preview,
+150–250 ms on the same note and 100–150 ms after scroll movement. Overlap
+the last two timers. Try a spinner around 70–85% of text height and a
+heading font floor near 90%. Tune against measured behavior. The unknown
+state grace period, retry counts, storage budgets and acceptable frame
+impact remain open.
+
+Defer adaptive preview delays, bulk retry, per-language clearing, performance
+presets, manual update postponement, deleting the working model to reclaim
+space and custom download sharding or byte-range resume. Revisit only with
+measurements or concrete user feedback. Keep [pivot translation](https://github.com/NPJigaK/deadlock-mods/issues/1)
+out of the first release.
+
+## Release evidence
+
+Keep detailed runs with the approved evaluation inputs. For a release,
+publish the measured environment, supported and checked pairs, model
+and runtime versions, a performance summary and known limitations. Review
+examples and output for publication first. Verify the [update notice and
+removal behavior](../RUNTIME.md#distribution-and-removal) independently
+of translation quality.
