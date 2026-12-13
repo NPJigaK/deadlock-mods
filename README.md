@@ -21,6 +21,7 @@ or [check the controls](modules/doom-projector/README.md#controls).
 | --- | --- | --- | --- |
 | [Doom Projector](modules/doom-projector/README.md) | Play Freedoom Phase 1 in the Hideout, with sound and music. | [Build from source](modules/doom-projector/README.md#build-from-source) | [Released on GameBanana](https://gamebanana.com/mods/745004) |
 | [Build Translator](modules/build-translator/README.md) | Translate English item notes from public builds into Japanese on your PC. | [Try the WebGPU experiment](modules/build-translator/evaluation/webgpu/README.md#run) | Prototype · no download |
+| [Tinfoil Hat](modules/tinfoil-hat/README.md) | Give Deadlock heroes handmade foil hats and matching top-bar portraits. | [Build from source](modules/tinfoil-hat/README.md#development) | Prototype · no download |
 
 ## Develop a mod
 
