@@ -22,7 +22,9 @@ function shop(options={}) {
     const $={GetContextPanel:()=>ctx,Localize:t=>options.labels?.[t]??t,Msg:line=>logs.push(line),
         RegisterEventHandler:(name,_,callback)=>{handlers[name]=callback;},
         Schedule:(delay,fn)=>jobs.push({delay,fn})};
-    runInNewContext(readFileSync(new URL('./tooltip.js',import.meta.url),'utf8'),
+    let script=readFileSync(new URL('./tooltip.js',import.meta.url),'utf8');
+    if (options.control) script=script.replace('var observeOnly = false;', 'var observeOnly = true;');
+    runInNewContext(script,
         {$,Date:{now:()=>now},URL_HERE:'https://example.invalid/',LOCK_HERE:'example',
             ...(options.index && {nameFragment,officialIndex:options.index})});
     function advance(spinner=false) {
@@ -43,6 +45,18 @@ function shop(options={}) {
     answer({id:'boot',lock:'example'});
     return {source,label,status,progress,hover,leave,destroy,answer,advance,id,urls,progressEvents,logs};
 }
+
+test('a control boots the browser but never sends notes, translates or starts the spinner',()=>{
+    const s=shop({control:true});
+    s.hover('Keep the original text visible.');
+    s.advance();
+    assert.deepEqual(s.urls,['https://example.invalid/']);
+    assert.equal(s.source.visible,true);
+    assert.equal(s.label.visible,false);
+    assert.equal(s.progress.visible,false);
+    assert.equal(s.logs.filter(l=>l.startsWith('[BT-Control] ')).length,2);
+    assert.doesNotMatch(s.logs.join(' '),/original|Buy this|BT-Note/);
+});
 
 test('the tooltip keeps source and translated UI labels inside the fragment only',()=>{
     const text='Do not sell Quiet Bell.';

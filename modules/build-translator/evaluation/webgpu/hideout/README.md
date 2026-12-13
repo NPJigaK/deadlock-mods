@@ -196,6 +196,43 @@ Japanese and English UI before general use. Include a note with
 both items and abilities, check for omissions and compare frame
 intervals around the label update with the default package.
 
+### Compare frame intervals and shutdown
+
+Use the same four-label menu stage for the whole comparison. Build
+the two extra packages locally before installing the trial. Keep the
+same game settings, selected build, note order and exit path.
+
+```powershell
+foreach ($control in 'ui', 'idle') {
+    python -B hideout/pack-menu.py @tools @site --action prepare --official-names --control $control --out "$d/early-$control"
+    if ($LASTEXITCODE) { throw "Failed to build $control" }
+}
+```
+
+| Run | Package | Required evidence |
+| --- | --- | --- |
+| A | No trial VPK | Original annotations |
+| B | `--control ui` | Browser released, original annotations |
+| C | `--control idle` | Retained model prepared, original annotations |
+| E | `prepare --official-names` | Fresh menu replies with GPU work |
+| D | Same VPK after restarting | Cache replies with zero dispatches |
+
+Run A after choosing the build. Time the one-time seed separately.
+Stop the host and relay before B through D. B and C record only the
+time and length of each observed annotation in `BT-Control`. They do
+not forward text or request translations. Run E before D to populate
+the cache. Confirm both notes and the indicator state on screen.
+
+Capture displayed intervals for the game process and align the trace
+clock with the millisecond timestamps. Separate intervals already in
+progress at `loadAt` from those starting before `loadedAt` during the
+load. Compare identical windows after opening the shop and moving the
+pointer. Check generation (`inferenceAt` to `finishedAt`) separately
+from the 100 ms on either side of the label update. An overlap alone
+cannot establish the cause of a stall. Report interrupted runs separately.
+Measure from quit confirmation through engine shutdown to process exit.
+Record the exit code and any timeout. Restore and retire as above.
+
 ### Simulate match entry in the Hideout
 
 These steps use the menu probe only. Follow the [module setup](../../../README.md#development)

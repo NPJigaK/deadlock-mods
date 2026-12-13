@@ -16,7 +16,7 @@ function report(message) {
 function phase(name, detail = {}) {
     stage = name;
     if (forward) return forward(name,detail);
-    report({ id: 'status', seq: ++seq, stage, ...detail });
+    report({ id: 'status', seq: ++seq, stage, phaseAt:Date.now(), ...detail });
 }
 function checkWorker() {
     return new Promise((resolve, reject) => {
@@ -127,6 +127,7 @@ async function start(verifyOnly = false) {
     phase('storage', { profile });
     const file = await verifiedFile(w.cacheManager);
     if (verifyOnly) return;
+    profile.loadAt = Date.now();
     phase('load', {profile});
     const loading = performance.now();
     try {
@@ -155,6 +156,7 @@ async function start(verifyOnly = false) {
         channel.postMessage(id);
     });
     profile.loadMs = Math.round(performance.now() - loading);
+    profile.loadedAt = Date.now();
     profile.readyMs = Math.round(performance.now() - entered);
     return { w, snapshot, close: async () => { channel.close(); await w.exit(); } };
 }
@@ -199,13 +201,15 @@ function elect() {
 async function generate(request) {
     const {w,snapshot} = await setup;
     const before = await snapshot();
+    const inferenceAt = Date.now();
     const t = performance.now();
     const answer = await w.createChatCompletion(request);
     const ms = Math.round(performance.now()-t);
+    const finishedAt = Date.now();
     const after = await snapshot();
     const choice = answer.choices[0];
     if (!choice?.message?.content?.trim() || choice.finish_reason !== 'stop') throw Error('Incomplete');
-    return {stage:'complete',text:choice.message.content,ms,route:'menu',
+    return {stage:'complete',text:choice.message.content,ms,route:'menu',inferenceAt,finishedAt,
         profile:{...profile},downloaded:0,
         dispatch:before && after ? after.dispatch-before.dispatch : null,
         submit:before && after ? after.submit-before.submit : null};

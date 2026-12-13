@@ -54,9 +54,9 @@
         }
         copy(m.profile || {}, ["controlled","chrome","jspi","relaxed","isolated","freeMiB","persisted","opfs","vendor",
             "arch","fallback","fp16","maxBufferMiB","check","engine","sw","cache","workerVendor","adapterAPI",
-            "readyMs","loadMs","buffers","device","layers","bufferMiB","cpu","error"]);
+            "readyMs","loadMs","loadAt","loadedAt","buffers","device","layers","bufferMiB","cpu","error"]);
         if (details.error) details.cause = details.error;
-        copy(m, ["stage","total","done","ms","detachMs","downloaded","stored","error"]);
+        copy(m, ["stage","phaseAt","total","done","ms","detachMs","downloaded","stored","error"]);
         $.Msg("[BT-Menu] " + JSON.stringify(details));
         simulate(m.stage, m.seq);
         if (companion && (m.stage === "seeded" || m.stage === "retired")) {

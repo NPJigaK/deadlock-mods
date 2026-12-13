@@ -6,6 +6,7 @@
     var ctx = $.GetContextPanel();
     var url = URL_HERE;
     var lock = LOCK_HERE;
+    var observeOnly = false;
     // OPTIONAL_OFFICIAL_NAMES
     var prefix = "build-translator:v1:";
     var token = "#Citadel_Item_Build_Annotation";
@@ -58,6 +59,10 @@
         if (!ready || !hover || hover.sent || !same(hover,note())) return;
         var entry = hover;
         entry.sent = true;
+        if (observeOnly) {
+            $.Msg("[BT-Control] " + JSON.stringify({at:Date.now(),start:entry.start,chars:entry.text.length}));
+            return;
+        }
         entry.id = Date.now() + "-" + (++serial);
         var fragment;
         try {
@@ -132,7 +137,7 @@
             info.found = m.found;
         }
         if (typeof m.sample === "string" && /^[0-9a-f]{20}$/.test(m.sample)) info.sample = m.sample;
-        ["ms","downloaded","dispatch","submit"].forEach(function (key) {
+        ["ms","downloaded","dispatch","submit","inferenceAt","finishedAt"].forEach(function (key) {
             if (typeof m[key] === "number") info[key] = m[key];
         });
         $.Msg("[BT-Note] " + JSON.stringify(info));

@@ -77,7 +77,11 @@ def main():
     parser.add_argument("--action", choices=["prepare", "simulate", "seed", "retire"], required=True)
     parser.add_argument("--companion", nargs=2, type=Path, metavar=("SITE", "URL_FILE"))
     parser.add_argument("--official-names", action="store_true", help="Use installed UI names in the local Hy Q8 tooltip")
+    parser.add_argument("--control", choices=["ui", "idle"],
+                        help="Observe hovers without translating. Only idle prepares the model.")
     args = parser.parse_args()
+    if args.control and args.action != "prepare":
+        parser.error("A control needs the prepare action")
     if args.official_names and args.action not in {"prepare", "simulate"}:
         parser.error("Names require a tooltip")
     url, lock = endpoint(parser, args.site, args.url_file, args.official_names)
@@ -126,6 +130,11 @@ def build(args, url, lock, second):
             raise ValueError("Panel template changed")
         rendered = src.replace("URL_HERE", json.dumps(target)).replace("LOCK_HERE", json.dumps(lock))
         rendered = rendered.replace("NEXT_HERE", json.dumps(second))
+        if name == "tooltip.js" and args.control:
+            marker = "var observeOnly = false;"
+            if rendered.count(marker) != 1:
+                raise ValueError("Missing hover control flag")
+            rendered = rendered.replace(marker, "var observeOnly = true;")
         if name == "tooltip.js" and args.official_names:
             marker = "// OPTIONAL_OFFICIAL_NAMES"
             if rendered.count(marker) != 1:
@@ -145,7 +154,10 @@ def build(args, url, lock, second):
     ui.LAYOUT = Path("panorama/layout/dashboard.vxml_c")
     ui.SCRIPT = Path("panorama/scripts/build_translator_prepare.vjs_c")
     ui.SCRIPT_REF = ui.SCRIPT.as_posix().removesuffix("_c")
-    compile_panel("menu.js", url + "#" + args.action + "-" + lock, patch_dashboard)
+    # A fresh page entering release owns the same browser lock but starts
+    # no engine. Both controls open the normal HTML panel in the tooltip.
+    action = "release" if args.control == "ui" else args.action
+    compile_panel("menu.js", url + "#" + action + "-" + lock, patch_dashboard)
     vpk = out / "test_dir.vpk"
     subprocess.run([args.packer, "--no-progress", "--single-file", "--version", "1",
                     "--output", vpk, overlay], check=True)
@@ -153,11 +165,11 @@ def build(args, url, lock, second):
     if vpk.stat().st_size > 512 * 1024:
         raise ValueError("Unexpected test package size")
     data = vpk.read_bytes()
-    if (url + "#" + args.action + "-" + lock).encode() not in data:
+    if (url + "#" + action + "-" + lock).encode() not in data:
         raise ValueError("Unexpected boot target")
     if second and second.encode() not in data:
         raise ValueError("Missing second boot target")
-    print(args.action, len(data), hashlib.sha256(data).hexdigest())
+    print(args.control or args.action, len(data), hashlib.sha256(data).hexdigest())
 
 
 if __name__ == "__main__":
