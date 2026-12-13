@@ -220,7 +220,9 @@ foreach ($control in 'ui', 'idle') {
 Run A after choosing the build. Time the one-time seed separately.
 Stop the host and relay before B through D. B and C record only the
 time and length of each observed annotation in `BT-Control`. They do
-not forward text or request translations. Run E before D to populate
+not forward text or request translations. Use `start` for the first
+observation, including visits shorter than browser startup.
+Run E before D to populate
 the cache. Confirm both notes and the indicator state on screen.
 
 Capture displayed intervals for the game process and align the trace
@@ -228,7 +230,12 @@ clock with the millisecond timestamps. Separate intervals already in
 progress at `loadAt` from those starting before `loadedAt` during the
 load. Compare identical windows after opening the shop and moving the
 pointer. Check generation (`inferenceAt` to `finishedAt`) separately
-from the 100 ms on either side of the label update. An overlap alone
+from the 100 ms on either side of the label update. Use the menu's
+`served` times if the user has moved on. A processed request may
+never reach the label. Count each generation once. Cross-check unusual
+display intervals against `BT-Gap`, which records the end time, span,
+tick count, longest tick and count above 33 ms in each UI window.
+Keep disagreements visible. An overlap alone
 cannot establish the cause of a stall. Report interrupted runs separately.
 Measure from quit confirmation through engine shutdown to process exit.
 Record the exit code and any timeout. Restore and retire as above.

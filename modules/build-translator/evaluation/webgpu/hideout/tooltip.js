@@ -56,13 +56,9 @@
         hover = null;
     }
     function issue() {
-        if (!ready || !hover || hover.sent || !same(hover,note())) return;
+        if (observeOnly || !ready || !hover || hover.sent || !same(hover,note())) return;
         var entry = hover;
         entry.sent = true;
-        if (observeOnly) {
-            $.Msg("[BT-Control] " + JSON.stringify({at:Date.now(),start:entry.start,chars:entry.text.length}));
-            return;
-        }
         entry.id = Date.now() + "-" + (++serial);
         var fragment;
         try {
@@ -156,6 +152,10 @@
                 hover.start = Date.now();
                 // A fresh panel can appear before the first delayed show.
                 hover.progress.visible = false;
+                if (observeOnly) {
+                    // A short visit can end before the browser reports boot.
+                    $.Msg("[BT-Control] " + JSON.stringify({at:Date.now(),start:hover.start,chars:hover.text.length}));
+                }
                 if (!client) {
                     client = ctx.FindChildTraverse("BuildTranslatorBrowser");
                     $.RegisterEventHandler("HTMLStartRequest",client,function () { return false; });

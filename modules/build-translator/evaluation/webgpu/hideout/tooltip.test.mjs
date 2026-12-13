@@ -43,7 +43,7 @@ function shop(options={}) {
     const progressEvents=()=>logs.filter(line=>line.startsWith('[BT-Note-Progress] '))
         .map(line=>JSON.parse(line.slice('[BT-Note-Progress] '.length)));
     hover('Buy this first.');
-    answer({id:'boot',lock:'example'});
+    if (!options.delayBoot) answer({id:'boot',lock:'example'});
     return {source,label,status,progress,hover,leave,destroy,answer,advance,id,urls,progressEvents,logs};
 }
 
@@ -58,6 +58,16 @@ test('a control boots the browser but never sends notes, translates or starts th
     assert.equal(s.progress.visible,false);
     assert.equal(s.logs.filter(l=>l.startsWith('[BT-Control] ')).length,2);
     assert.doesNotMatch(s.logs.join(' '),/original|Buy this|BT-Note/);
+});
+
+test('a control records a visit that ended before the browser booted',()=>{
+    const s=shop({control:true,delayBoot:true});
+    s.leave();
+    s.answer({id:'boot',lock:'example'});
+    assert.deepEqual(s.urls,['https://example.invalid/']);
+    assert.equal(s.logs.length,1);
+    const data=JSON.parse(s.logs[0].split('] ')[1]);
+    assert.deepEqual(data,{at:1000,start:1000,chars:'Buy this first.'.length});
 });
 
 test('the tooltip keeps source and translated UI labels inside the fragment only',()=>{
@@ -226,18 +236,26 @@ test('simulation counts only fresh, stored translations that reached the visible
 });
 
 function dashboard(url,companion) {
-    const jobs=[],handlers={},urls=[];
+    const jobs=[],handlers={},urls=[],logs=[];
     const panel={SetURL:value=>urls.push(value),IsValid:()=>true};
     const ctx={IsValid:()=>true,FindChildTraverse:()=>panel};
-    const $={GetContextPanel:()=>ctx,Msg:()=>{},
+    const $={GetContextPanel:()=>ctx,Msg:line=>logs.push(line),
         RegisterEventHandler:(name,_,callback)=>{handlers[name]=callback;},
         Schedule:(delay,fn)=>jobs.push({delay,fn})};
     runInNewContext(readFileSync(new URL('./menu.js',import.meta.url),'utf8'),
         {$,URL_HERE:url,NEXT_HERE:companion});
     jobs.find(j=>j.delay===0.5).fn();
-    const send=(stage,seq)=>handlers.HTMLTitle('build-translator:v1:'+JSON.stringify({id:'status',stage,seq}));
-    return {send,jobs,urls};
+    const send=(stage,seq,detail)=>handlers.HTMLTitle('build-translator:v1:'+JSON.stringify({id:'status',stage,seq,...detail}));
+    return {send,jobs,urls,logs};
 }
+
+test('the dashboard records inference boundaries without a displayed event or note text',()=>{
+    const {send,logs}=dashboard('https://example.invalid/#prepare-test');
+    send('served',1,{ms:2300,inferenceAt:1100,finishedAt:3400,text:'Secret',token:'Private'});
+    const row=JSON.parse(logs.at(-1).split('] ')[1]);
+    assert.deepEqual([row.stage,row.inferenceAt,row.finishedAt],['served',1100,3400]);
+    assert.doesNotMatch(logs.join(' '),/Secret|Private/);
+});
 
 test('a paired dashboard advances once on success and stays on a failed site',()=>{
     for (const [action,complete,failed] of [['seed','seeded','seed-failed'],['retire','retired','retirement-failed']]) {

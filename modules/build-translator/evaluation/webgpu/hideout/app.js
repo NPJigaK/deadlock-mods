@@ -290,7 +290,9 @@ if (bus) bus.onmessage = ({data}) => {
         } catch { result.stored = false; }
         if (run !== session) return;
         reply(result);
-        phase('served',{ms:result.ms,stored:result.stored});
+        // The pointer may have left before the reply reached the label.
+        phase('served',{ms:result.ms,stored:result.stored,
+            inferenceAt:result.inferenceAt,finishedAt:result.finishedAt});
     }).catch(error => {
         if (run === session) reply({stage:'inference',error:error.name,text:null});
     });
