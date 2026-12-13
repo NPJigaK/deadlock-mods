@@ -5,6 +5,10 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import sys
+
+sys.dont_write_bytecode = True
+from companions import EXTRA_MODELS
 
 
 HERO = re.compile(r"^\t(hero_[a-z0-9_]+) = *$", re.MULTILINE)
@@ -68,6 +72,7 @@ def main():
     images = sorted({value for hero in heroes for value in hero["cards"].values()})
     images.append("panorama/images/hero_badges/hero_image_mask_psd.vtex_c")
     inputs = images + [hero["model"] for hero in heroes]
+    inputs.extend(model for hero in heroes for model in EXTRA_MODELS.get(hero["hero"], ()))
     stock = args.output / "stock"
     stock.mkdir(parents=True, exist_ok=True)
     (args.output / "inventory.json").write_text(json.dumps(heroes, indent=2) + "\n", encoding="utf-8")

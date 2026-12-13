@@ -8,8 +8,8 @@ Add a handmade tinfoil hat to every playable Deadlock hero as seen by the
 player who installs the mod. The first release targets hero models in matches
 and practice, together with the hero portraits in the in-match top bar. The
 shared design is a slightly oversized, crumpled cap with a folded rim and one
-bent tip. The cap is fitted to each hero's head and headwear, with custom
-silhouettes for heroes whose accessories or hair call for a different shape.
+bent tip. The cap is fitted to each hero's head, with custom silhouettes and
+miniature caps for selected companions.
 
 ## Hat and portrait designs
 
@@ -23,36 +23,79 @@ hat, sculpt folds into the mesh and give the silhouette a visible pinch.
 
 | Hero | Hat design |
 | --- | --- |
-| **Mo & Krill** | Fit a large foil cap around Mo's cap and a tiny matching cap to Krill. Give both the same folded rim and bend. |
+| **Mo & Krill** | Replace Mo's newsboy cap with a large fitted foil cap and give Krill a tiny match. Give both the same folded rim and bend. |
 | **Rem** | Keep the droop and tassel in both variants, fold the crown in 3D, and pull up one bent foil point. |
 | **The Doorman** | Fit a sculpted foil shell over the uniform cap, keeping its gold lower edge and pinching the foil above its original crown. |
 | **Abrams** | Tilt the cap around the long horn and leave the short horn visible below the raised foil edge. Bend the point over the slanted crown. |
 | **Billy** | Cut two openings and curl the torn foil back around the horns. Keep the gathered point and leave the hair spikes visible. |
-| **Rat King** | Wrap the middle of the crown, crimp foil around the five spire openings, and turn one foil point into a gap between them. |
-| **Haze** | Shape the hem to follow the rise of the swept hair, leaving the rear strands and forehead mark visible. |
-| **Paige** | Set a shallow cap behind the front curls and keep its folded rear edge clear of the moving bun. |
+| **Seven** | Crimp a wide tilted cuff around the head plate and wrap its three connectors in slender, bent foil rods. |
+| **Celeste** | Cap the end of the horn with a miniature tilted foil cap and leave the hair clear. |
+| **Rat King** | Wrap the middle of the crown, turn one foil point between the five spires, and cap the three riders and the summoned rat. |
+| **Haze** | Replace the high hair shape and smoke overhang with a fitted cap above the forehead mark. |
+| **Paige** | Remove the bun, close its opening and wrap the foil over the crown and behind the face-framing curls. |
+| **Holliday** | Replace the broad hat with a narrower cap that follows the sweep of her hair and leaves the side locks visible. |
+| **Nurse Harrow** | Remove the bun and long hairpin. Shorten the back of the cap and keep the flared hair at both temples. |
+| **Lady Geist** | Tuck the crown of the hair under a lower, smaller cap. Keep the side curls and the flower at her temple, and remove its three long pins. |
+| **Baba and Calico** | Cap Baba's seated and flying pigeon and fit a foil cap to Calico's shoulder cat after removing its ears. |
+| **Rem and Graves** | Cap Rem's helper and Graves's ghoul with small foil caps fitted to their animated heads. |
 
 ## Current status
 
 The full roster build targets Steam build `27334807`. Of 68 hero definitions
 in the installed `scripts/heroes.vdata_c`, the inventory selects the 44 that
-are enabled and marked Release. The 44 individual VPKs and the combined VPK were
-checked against that set. They cover one model and three top-bar cards per
-hero. Source 2 Viewer verified every archive and processed all 44 models
-through its glTF export test. The 132 cards decoded from the combined archive
-match the authoring PNGs.
+are enabled and marked Release. The 44 individual VPKs and the combined VPK
+cover the main model and three top-bar cards for each hero. The Rem, Graves
+and Rat King downloads also include their spawned companion model. The
+combined VPK includes the same companion models.
+
+Source 2 Viewer verified all 45 VPKs and exported the 47 staged models to
+glTF. The 132 cards decoded from the combined VPK match the authoring PNGs
+pixel for pixel. The companion check verified 28 foil draws across the
+relevant visibility groups and levels of detail (LODs).
+
+The latest fit pass reduced the cap width by 28% on Holliday, 14% on Nurse
+Harrow and 34% on Lady Geist relative to the preceding roster build. The
+three caps follow the head in 99 offline pose samples (11 samples per
+idle, run and jump clip per hero). The brims sit slightly inside the hair.
+No hair broke through the upper foil in these samples. The nine corresponding
+top-bar cards were checked under the HUD mask. The other 41 individual VPKs
+matched the preceding build in size and SHA-256. These three new fits still
+need an in-game check.
+
+### Earlier roster checks
+
+An offline fit pass reviewed all 44 heroes' default LOD0 meshes from five
+angles. The visible gap under Infernus's cap closed after lowering and
+leveling the brim. Mo and nine other heroes also received individual rim
+adjustments. The brim stayed seated in sampled idle, run, and jump poses
+for the ten common-cap adjustments. Seven's narrower rods are reflected in
+all three HUD cards.
+
+A local Hero Sandbox session on in-game build `#6,913` confirmed Seven's
+revised hat and the cap brim on Infernus, Celeste's horn-tip cap, the
+cap on Calico's shoulder cat, Rat King's riders, Rem's helper, and two
+ghouls spawned from Graves's gravestone. The corresponding hero portraits
+were visible in the top bar.
+
+The preceding roster revision removed parts of stock hats and hair from 20
+hero models, including the cat's ears, and closed scalp or ear openings on
+Calico, Kelvin, Holliday, and Paige. In that revision, offline comparisons
+showed no intersections for the 29 refitted heroes in the sampled default
+LOD0 bind pose. Holliday, Paige, Nurse Harrow, Yamato, and Silver also
+cleared 45 sampled idle, run, and jump poses. Companion pose previews covered
+the pigeon, the shoulder cat, the Rat King riders, and the separately
+spawned models. Seven and Celeste were previewed in stock movement clips.
 
 Rem's three cards now use the same illustrated cap in the individual and
 full roster builds. The bent point, jagged folds, and brighter creases were
 checked with the game's top-bar mask at widths of 70, 56, and 36 pixels.
-In bind-pose previews, Seven's cap now rests on the head plate, Bebop's brim
-is shorter front to back, Celeste's cap sits behind the horn, and Vindicta's
-cap rests above the hair. Rat King, Haze, and Paige use individual sculpts and
-matching top-bar cards. The fits were previewed in stock idle, run, jump, and
-one ability pose. Paige's foil also cleared the moving bun across 4,198 samples
-from 142 non-additive clip entries.
+In an earlier prototype, Seven's cap rested on the head plate, Celeste's cap
+sat behind the horn and Vindicta's cap rested above the hair. Rat King, Haze
+and Paige had individual sculpts and matching top-bar cards. Their fits were
+previewed in idle, run, jump and one ability pose. Paige's earlier cap cleared
+the moving bun across 4,198 samples from 142 non-additive clip entries.
 
-The current combined VPK was checked in a single solo Hero Sandbox session on
+The pre-review combined VPK was checked in a single solo Hero Sandbox session on
 in-game build `#6,913`. Rat King's wrap stayed on the crown in a jump. Haze's
 cap stayed visible during Bullet Dance. Paige's jumping pose showed the cap
 and bun separately. Bebop and Celeste wore the revised caps through jumps,
@@ -177,10 +220,21 @@ Check that the top-bar portrait follows the same enabled hero selection.
 - [`roster/stock.py`](roster/stock.py) reads the installed roster, names, models,
   and cards. [`roster/fit_caps.py`](roster/fit_caps.py) fits the common cap.
   [`roster/compile_models.py`](roster/compile_models.py) builds the model overlays.
+- [`roster/removals.py`](roster/removals.py) hides overlapping accessories and
+  hair on 21 heroes, closes selected seams and reshapes Lady Geist's crown.
+  [`roster/seven_celeste.py`](roster/seven_celeste.py) builds
+  Seven's crown and Celeste's horn cap.
+- [`roster/companions.py`](roster/companions.py) attaches miniature foil caps
+  to the embedded companions and their separate models.
+  [`roster/check_companions.py`](roster/check_companions.py) checks their LODs,
+  visibility groups, fit, and bone binding.
 - [`roster/portraits.py`](roster/portraits.py) builds the original-frame cards,
-  and [`roster/package.py`](roster/package.py) builds the complete archive set.
-- [`rat_king/fit.py`](rat_king/fit.py), [`haze/fit.py`](haze/fit.py), and
-  [`paige/fit.py`](paige/fit.py) sculpt caps against the stock model.
+  using [`roster/card_cutouts.py`](roster/card_cutouts.py) for the outlines of
+  the hair and headwear. [`roster/package.py`](roster/package.py) builds the
+  complete archive set.
+- [`rat_king/fit.py`](rat_king/fit.py) sculpts the crown wrap.
+  [`haze/fit.py`](haze/fit.py) and [`paige/fit.py`](paige/fit.py) reproduce
+  the earlier hair-preserving fits.
   [`paige/check_motion.py`](paige/check_motion.py) checks the bun clearance
   against a stock GLB exported with `--gltf_export_animations`.
 - [`vyper/compiled_material.py`](vyper/compiled_material.py) writes the foil
@@ -336,9 +390,9 @@ dummy near the gym can be viewed from `setpos 2050 -1115 65` and
 
 ### Full roster build
 
-Prepare the Vyper and Mo & Krill fitted GLBs and build Rem's folded model with
-the steps above. This uses the installed roster from build `27334807` and the
-same viewer, stock VPK, and Vyper foil finish `$package`.
+Prepare Vyper's fitted GLB, Rem's folded model, and `$decoder` with the steps
+above. This uses the installed roster from build `27334807` and the same
+viewer, stock VPK, and Vyper foil finish `$package`.
 The roster export includes material names for The Doorman, Abrams, and Billy
 so their fitting scripts can identify the stock cap and horns.
 Each run puts the stock exports, fits, overlays, cards, and packages under a
@@ -363,9 +417,10 @@ result for every selected hero.
     Invoke-BuildStep uv run --python 3.12 abrams/fit.py (Join-Path $geometry 'hero_atlas.glb') --no-preview
     Invoke-BuildStep uv run --python 3.12 billy/fit.py (Join-Path $geometry 'hero_punkgoat.glb') --no-preview
     Invoke-BuildStep uv run --python 3.12 rat_king/fit.py (Join-Path $geometry 'hero_ratking.glb') --no-preview
-    Invoke-BuildStep uv run --python 3.12 haze/fit.py (Join-Path $geometry 'hero_haze.glb') --no-preview
-    Invoke-BuildStep uv run --python 3.12 paige/fit.py (Join-Path $geometry 'hero_bookworm.glb') --no-preview
-    Invoke-BuildStep uv run --python 3.14 roster/compile_models.py --inventory $inventory --stock (Join-Path $roster 'stock') --fits $fits --output $models --signature-fits .local --rem-model $remOverlay
+    Invoke-BuildStep uv run --python 3.12 mo_krill/fit.py (Join-Path $geometry 'hero_krill.glb') --no-preview --replace-mo-hat
+    Invoke-BuildStep uv run --python 3.12 roster/seven_celeste.py
+    Invoke-BuildStep uv run --python 3.14 roster/compile_models.py --inventory $inventory --stock (Join-Path $roster 'stock') --fits $fits --output $models --signature-fits .local --rem-model $remOverlay --meshopt-decoder $decoder
+    Invoke-BuildStep uv run --python 3.14 roster/check_companions.py --inventory $inventory --models $models
     Invoke-BuildStep $viewer -i $models --recursive -e vmdl_c --test --test_gltf --threads 4
     Invoke-BuildStep uv run --python 3.12 roster/portraits.py --inventory-root $roster --output $cards
     Invoke-BuildStep uv run --python 3.12 roster/package.py --viewer $viewer --inventory-root $roster --models $models --vyper-vpk $package --output $archives

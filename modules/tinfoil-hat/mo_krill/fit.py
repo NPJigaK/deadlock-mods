@@ -20,23 +20,25 @@ from vyper import fit
 BUILD = '27334807'
 OUT = MODULE / '.local' / 'mo-krill' / f'steam-build-{BUILD}'
 PARTS = {'mo': ('digger.body', 'digger.hat'), 'krill': ('digger.rider',)}
-# glTF metres, +Y up, +Z forward. Follow the slope of Mo's newsboy cap
-# while exposing the visor. Krill's smaller brim sits above the forelock.
+# glTF metres, +Y up, +Z forward. The comparison build wraps Mo's visor.
+# The roster replaces the visor. Krill's brim sits above the forelock.
 HATS = {
     'mo': ('head', (0, 2.00032, .61507), fit.placement((-.005, 2.160, .790), (25, 0, 1), 2.29)),
     'krill': ('rider_head', (0, 1.05767, .64006), fit.placement((.003, 1.228, .600), (3, 0, 1), .72)),
 }
+MO_REPLACEMENT = fit.placement((0, 2.080, .717), (26, 0, 1), 2.51)
 
 
 class Digger(fit.Reference):
-    def __init__(self, source):
+    def __init__(self, source, replace_mo_hat):
         super().__init__(source)
         if len(self.doc.get('skins', [])) != 1:
             raise ValueError('Expected a single Mo & Krill skin')
         skin = self.doc['skins'][0]
         nodes = self.doc['nodes']
+        self.parts_by_wearer = PARTS | {'mo': ('digger.body',)} if replace_mo_hat else PARTS
         self.parts = {}
-        for name in PARTS['mo'] + PARTS['krill']:
+        for name in self.parts_by_wearer['mo'] + self.parts_by_wearer['krill']:
             parts = [nodes[i] for i in self.world if nodes[i].get('name') == name]
             if len(parts) != 1 or parts[0].get('skin') != 0:
                 raise ValueError(f'Expected {name} on the shared skin')
@@ -62,7 +64,7 @@ class Digger(fit.Reference):
     def geometry(self):
         # Krill stands below Mo in bind pose. Isolate them by mesh for the
         # two rows of the contact sheet without changing either transform.
-        for name in PARTS[self.wearer]:
+        for name in self.parts_by_wearer[self.wearer]:
             for prim in self.parts[name]['primitives']:
                 attrs = prim['attributes']
                 data = [self.accessor(attrs[key]) for key in ('POSITION', 'NORMAL', 'TEXCOORD_0')]
@@ -112,8 +114,8 @@ def preview(ref, placed):
     scale.save(OUT / 'fit-scale.png')
 
 
-def main(source, render_preview=True):
-    ref = Digger(source)
+def main(source, render_preview=True, replace_mo_hat=False):
+    ref = Digger(source, replace_mo_hat)
     OUT.mkdir(parents=True, exist_ok=True)
     info = dict(
         reference=dict(build_id=BUILD, model='models/heroes_staging/digger/digger.vmdl_c',
@@ -124,15 +126,20 @@ def main(source, render_preview=True):
         hats={})
     placed = {}
     for wearer, (bone, _, matrix) in HATS.items():
+        filename_key = wearer
+        if wearer == 'mo' and replace_mo_hat:
+            matrix = MO_REPLACEMENT
+            filename_key = 'mo_roster'
         node, joint = ref.heads[wearer]
         bind = ref.world[node]
         local = np.linalg.solve(bind, matrix)
-        filename, placed[wearer] = save_cap(wearer, matrix)
+        filename, placed[wearer] = save_cap(filename_key, matrix)
         info['hats'][wearer] = dict(file=filename, bone=bone, node=node, joint_index=joint,
                                     hat_to_world=fit.describe(matrix), hat_to_head=fit.describe(local),
                                     head_to_world_bind=fit.describe(bind))
         print(filename, bone, 'skin joint', joint, 'local origin (m)', local[:3, 3])
-    (OUT / 'fit.json').write_text(json.dumps(info, indent=2) + '\n', encoding='utf8')
+    report = 'roster-fit.json' if replace_mo_hat else 'fit.json'
+    (OUT / report).write_text(json.dumps(info, indent=2) + '\n', encoding='utf8')
     if render_preview:
         preview(ref, placed)
 
@@ -141,5 +148,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('reference', type=Path, help='Stock digger GLB in bind pose')
     parser.add_argument('--no-preview', action='store_true', help='Only write JSON and the standalone hats')
+    parser.add_argument('--replace-mo-hat', action='store_true', help='Fit Mo directly for the roster model with its stock visor removed')
     args = parser.parse_args()
-    main(args.reference, not args.no_preview)
+    main(args.reference, not args.no_preview, args.replace_mo_hat)

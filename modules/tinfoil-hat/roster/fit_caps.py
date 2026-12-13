@@ -86,23 +86,28 @@ def placement(cloud, cap_vertices):
     return np.array([center[0], base, center[1]]), scale
 
 
-def placed_glb(source, destination, origin, scale):
+def placed_glb(source, destination, origin, scale, pitch_degrees=0):
     doc = json.loads(json.dumps(source.doc))
     # Bake nonuniform placement and transform the tangent basis with it.
     blob = bytearray(source.blob)
     primitive = doc["meshes"][0]["primitives"][0]
+    # A negative pitch lowers the back of the brim without covering the eyes.
+    angle = np.deg2rad(pitch_degrees)
+    c, s = np.cos(angle), np.sin(angle)
+    rotation = np.array([[1, 0, 0], [0, c, -s], [0, s, c]])
     for name in ("POSITION", "NORMAL", "TANGENT"):
         index = primitive["attributes"][name]
         accessor = doc["accessors"][index]
         view = doc["bufferViews"][accessor["bufferView"]]
         values = source.accessor(index).copy()
         if name == "POSITION":
-            values[:, :3] = values[:, :3] * scale + origin
+            values[:, :3] = (values[:, :3] * scale) @ rotation.T + origin
             accessor["min"] = values.min(axis=0).tolist()
             accessor["max"] = values.max(axis=0).tolist()
             placed = values
         else:
             values[:, :3] *= (1 / scale if name == "NORMAL" else scale)
+            values[:, :3] = values[:, :3] @ rotation.T
             values[:, :3] /= np.linalg.norm(values[:, :3], axis=1, keepdims=True)
         start = view.get("byteOffset", 0) + accessor.get("byteOffset", 0)
         data = values.astype("<f4").tobytes()
@@ -165,16 +170,18 @@ def main():
         ref = Reference(args.geometry / f"{hero}.glb")
         cloud, pivot = head_geometry(ref, bone)
         origin, scale = placement(cloud, positions)
-        if hero in overrides:
-            spec = overrides[hero]
-            origin = np.asarray(spec.get("origin", origin))
-            scale = np.asarray(spec.get("scale", scale))
+        spec = overrides.get(hero, {})
+        origin = np.asarray(spec.get("origin", origin))
+        scale = np.asarray(spec.get("scale", scale))
+        pitch = spec.get("pitch_degrees", 0)
         folder = args.output / hero
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "bone.txt").write_text(bone + "\n", encoding="utf-8")
-        foil = placed_glb(source, folder / "foil.glb", origin, scale)
+        foil = placed_glb(source, folder / "foil.glb", origin, scale, pitch)
         images.append((hero, views(cloud, foil, indices)))
         report[hero] = {"bone": bone, "head_pivot": pivot.tolist(), "origin": origin.tolist(), "scale": scale.tolist()}
+        if pitch:
+            report[hero]["pitch_degrees"] = pitch
         print(hero, len(cloud), np.round(origin, 3), np.round(scale, 2), flush=True)
     (args.output / "fits.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     for start in range(0, len(images), 12):

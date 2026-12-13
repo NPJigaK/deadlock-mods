@@ -15,6 +15,8 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(MODULE / "vyper"))
 from compiled_model import BODY_LODS as VYPER_LODS, STOCK_SHA256 as VYPER_STOCK_SHA256
 from compiled_model import field, foil_vertex_format, items, optional_value, patch_hats, patch_model, read_hat, resource, value
+from companions import patch_companions
+from removals import suppress
 from sculpted_caps import HEAD_SCULPTS, cap_path
 
 
@@ -24,7 +26,7 @@ SIGNATURE_MODELS = {
     "hero_doorman": ("doorman", "models/heroes_wip/doorman_v2/materials/doorman_body.vmat",
                      {"head": "doorman/foil_single_doorman.glb"}),
     "hero_krill": ("body", "models/heroes_staging/digger/materials/digger_shape.vmat",
-                   {"head": "mo-krill/steam-build-27334807/foil_single_mo.glb",
+                   {"head": "mo-krill/steam-build-27334807/foil_single_mo_roster.glb",
                     "rider_head": "mo-krill/steam-build-27334807/foil_single_krill.glb"}),
     "hero_punkgoat": ("punkgoat_model", "models/heroes_wip/punkgoat/materials/rebuild/punkgoat_head.vmat",
                       {"head": "billy/foil_single_billy.glb"}),
@@ -43,11 +45,14 @@ def model_info(stock):
     return blocks, decode(b"DATA"), decode(b"CTRL")
 
 
-def choose_draw(stock, bone):
+def choose_draw(stock, bone, mesh_group=None):
     blocks, model, control = model_info(stock)
     lods = [entry["value"] for entry in items(model, "m_refLODGroupMasks")]
     groups = [entry["value"] for entry in items(model, "m_refMeshGroupMasks")]
     active = value(model, "m_nDefaultMeshGroupMask")
+    if mesh_group is not None:
+        names = [entry["value"] for entry in items(model, "m_meshGroups")]
+        active = 1 << names.index(mesh_group)
     required = reduce(or_, (mask for mask, group in zip(lods, groups) if group & active), 0)
     if not required:
         raise ValueError("No playable default model LODs")
@@ -107,6 +112,9 @@ def main():
     parser.add_argument("--hero", action="append", help="Build only these hero symbols")
     parser.add_argument("--signature-fits", type=Path, help="Root of the separately sculpted hat GLBs")
     parser.add_argument("--rem-model", type=Path, help="Include Rem's compiled folded nightcap")
+    parser.add_argument("--meshopt-decoder", type=Path, help="Path to meshoptimizer's meshopt_decoder.mjs")
+    parser.add_argument("--cap", type=Path, default=MODULE / ".local/prototype/foil_single.glb",
+                        help="Shared source cap for the companion fits")
     args = parser.parse_args()
     if args.output.resolve() == args.stock.resolve():
         parser.error("output must be separate from the stock model directory")
@@ -154,10 +162,19 @@ def main():
                     fit = args.fits / hero / "foil.glb"
                     bone = fit.with_name("bone.txt").read_text(encoding="utf-8").strip()
                 routes = choose_draw(stock, bone)
+                if hero == "hero_chessmaster":
+                    picker = choose_draw(stock, bone, "head_@1_#&heropicker_head")
+                    routes.update(picker)
                 masks = {mesh: mask for mesh, (mask, _) in routes.items()}
                 draws = {mesh: draw for mesh, (_, draw) in routes.items()}
                 model = patch_hats(stock, {bone: read_hat(fit)}, masks, draws)
                 report[hero] = {"stock_sha256": hashlib.sha256(stock).hexdigest(), "bones": [bone], "meshes": routes}
+            model, removal_report = suppress(hero, model, args.meshopt_decoder)
+            model, companion_report = patch_companions(hero, model, args.stock, args.output, args.cap)
+            if removal_report:
+                report[hero]["removed"] = removal_report
+            if companion_report:
+                report[hero]["companions"] = companion_report
             output = args.output / entry["model"]
             output.parent.mkdir(parents=True, exist_ok=True)
             output.write_bytes(model)
