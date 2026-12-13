@@ -2,6 +2,7 @@
 
 import argparse
 from copy import deepcopy
+import hashlib
 import math
 from pathlib import Path, PurePosixPath
 import struct
@@ -15,6 +16,7 @@ from distribution.screen_material import add_material_reference
 from modeldoc_tools.stage_vyper import VMAT, read_hat
 
 
+STOCK_SHA256 = "eaca817320c8b2dc665177c2c9e6415ad1e3539b26ee2bb6c2eb1158093e012d"
 BODY_MATERIAL = "models/heroes_staging/viper/materials/viper_body.vmat"
 BODY_LODS = {"viper": 1, "viper_lod1": 2, "viper_lod2": 4, "viper_lod3": 8}
 JOINTS = {30: (4, "B"), 14: (4, "H"), 12: (8, "B"), 4: (8, "H")}
@@ -172,6 +174,8 @@ def add_buffer(buffers, block, count, template=None):
 
 
 def patch_model(stock, hat, material=VMAT):
+    if hashlib.sha256(stock).hexdigest() != STOCK_SHA256:
+        raise ValueError("expected the installed Vyper model from Steam build 27334807")
     return patch_hats(stock, {"head": hat}, BODY_LODS, BODY_MATERIAL, material)
 
 
@@ -317,7 +321,10 @@ def main():
     if args.output.suffix != ".vmdl_c" or args.output.exists():
         parser.error("output must be a new .vmdl_c path")
     hat = read_hat(args.fit_glb)
-    payload = patch_model(args.stock_model.read_bytes(), hat, material.as_posix())
+    try:
+        payload = patch_model(args.stock_model.read_bytes(), hat, material.as_posix())
+    except ValueError as exc:
+        parser.error(str(exc))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("xb") as output:
         output.write(payload)

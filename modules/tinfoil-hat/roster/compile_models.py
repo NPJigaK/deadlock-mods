@@ -13,7 +13,8 @@ import sys
 MODULE = Path(__file__).resolve().parents[1]
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(MODULE / "vyper"))
-from compiled_model import field, foil_vertex_format, items, optional_value, patch_hats, read_hat, resource, value
+from compiled_model import BODY_LODS as VYPER_LODS, STOCK_SHA256 as VYPER_STOCK_SHA256
+from compiled_model import field, foil_vertex_format, items, optional_value, patch_hats, patch_model, read_hat, resource, value
 from sculpted_caps import HEAD_SCULPTS, cap_path
 
 
@@ -27,8 +28,6 @@ SIGNATURE_MODELS = {
                     "rider_head": "mo-krill/steam-build-27334807/foil_single_krill.glb"}),
     "hero_punkgoat": ("punkgoat_model", "models/heroes_wip/punkgoat/materials/rebuild/punkgoat_head.vmat",
                       {"head": "billy/foil_single_billy.glb"}),
-    "hero_viper": ("viper", "models/heroes_staging/viper/materials/viper_body.vmat",
-                   {"head": "vyper/foil_single_vyper.glb"}),
 }
 ACCESSORY = re.compile(r"(?:^arms(?:_|$)|(?:^|_)hand(?:_|$)|gun|weapon|cage|watch|eyes|hair|backface|stubble|flask|plate|jacket|horse|effect|fx|"
                        r"armglow|glow|wand|ammo|book_model|cards|briefcase|minion|collar|bell|sparkles|shawl)", re.I)
@@ -112,7 +111,7 @@ def main():
     if args.output.resolve() == args.stock.resolve():
         parser.error("output must be separate from the stock model directory")
     heroes = json.loads(args.inventory.read_text(encoding="utf-8"))
-    sculpted_heroes = SIGNATURE_MODELS.keys() | HEAD_SCULPTS.keys()
+    sculpted_heroes = SIGNATURE_MODELS.keys() | HEAD_SCULPTS.keys() | {"hero_viper"}
     default_heroes = {hero["hero"] for hero in heroes} - sculpted_heroes - {"hero_familiar"}
     if args.signature_fits:
         default_heroes.update(sculpted_heroes)
@@ -131,6 +130,12 @@ def main():
                     raise ValueError("Rem needs --rem-model")
                 model = args.rem_model.read_bytes()
                 report[hero] = {"stock_sha256": hashlib.sha256(stock).hexdigest(), "existing_cap": True}
+            elif hero == "hero_viper":
+                if not args.signature_fits:
+                    raise ValueError("Custom hats need --signature-fits")
+                hat = read_hat(args.signature_fits / "vyper/foil_single_vyper.glb")
+                model = patch_model(stock, hat)
+                report[hero] = {"stock_sha256": VYPER_STOCK_SHA256, "bones": ["head"], "meshes": VYPER_LODS}
             elif hero in SIGNATURE_MODELS:
                 if not args.signature_fits:
                     raise ValueError("Custom hats need --signature-fits")

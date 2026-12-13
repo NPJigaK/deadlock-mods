@@ -104,6 +104,7 @@ def load_inventory(path):
 
 
 def check_inputs(heroes, stock, models, cards, viewer, vyper_vpk):
+    check_model_report(models / "models.json", heroes)
     files = [viewer, vyper_vpk]
     for overrides in heroes.values():
         files.extend((stock / overrides.model, models / overrides.model))
@@ -115,6 +116,20 @@ def check_inputs(heroes, stock, models, cards, viewer, vyper_vpk):
         if len(missing) > 12:
             details += f"\n  ({len(missing) - 12} more)"
         raise ValueError(f"Missing or empty input files ({len(missing)})\n{details}")
+
+
+def check_model_report(path, heroes):
+    if not path.exists() and not path.is_symlink():
+        return
+    report = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(report, dict):
+        raise ValueError(f"Expected a report keyed by hero in {path}")
+    for hero in heroes:
+        result = report.get(hero)
+        if not isinstance(result, dict) or not result:
+            raise ValueError(f"No build result for {hero} in {path}")
+        if "error" in result:
+            raise ValueError(f"Model compilation failed for {hero} in {path}: {result['error']}")
 
 
 def run_viewer(viewer, *options):

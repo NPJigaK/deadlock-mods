@@ -34,12 +34,13 @@ hat, sculpt folds into the mesh and give the silhouette a visible pinch.
 
 ## Current status
 
-The full roster build targets Steam build `27334807`. It includes the 44
-enabled release heroes in the installed roster, their 132 top-bar cards, 44
-individual VPKs named for the heroes, and one combined VPK. Source 2 Viewer
-verified every archive and processed all 44 models through its glTF export
-test. The 132 cards decoded from the combined archive match the authoring
-PNGs.
+The full roster build targets Steam build `27334807`. Of 68 hero definitions
+in the installed `scripts/heroes.vdata_c`, the inventory selects the 44 that
+are enabled and marked Release. The 44 individual VPKs and the combined VPK were
+checked against that set. They cover one model and three top-bar cards per
+hero. Source 2 Viewer verified every archive and processed all 44 models
+through its glTF export test. The 132 cards decoded from the combined archive
+match the authoring PNGs.
 
 Rem's three cards now use the same illustrated cap in the individual and
 full roster builds. The bent point, jagged folds, and brighter creases were
@@ -192,12 +193,22 @@ Check that the top-bar portrait follows the same enabled hero selection.
 
 ## Development
 
-Run these commands from this module. Generating the original caps is the basic
-check and works independently of a Deadlock installation.
+Run these PowerShell blocks from this module, in order in the same session.
+Run each block together so a failed command stops that build before the next
+step. Generating the original caps is the basic check and works independently
+of a Deadlock installation.
 
 ```powershell
-uv run --python 3.12 prototype/build.py
-uv run --python 3.12 vyper/build_material.py
+function Invoke-BuildStep($Command) {
+    $ErrorActionPreference = 'Stop'
+    & $Command @args
+    if ($LASTEXITCODE -ne 0) { throw "$Command exited with code $LASTEXITCODE" }
+}
+
+. {
+    Invoke-BuildStep uv run --python 3.12 prototype/build.py
+    Invoke-BuildStep uv run --python 3.12 vyper/build_material.py
+}
 ```
 
 ### Vyper test VPK
@@ -210,24 +221,26 @@ model's SHA-256 before patching. A game update requires a fresh fit and a review
 of the model and material layouts before changing the target.
 
 ```powershell
-$buildRoot = Join-Path $PWD '.local/vyper/steam-build-27334807'
-$scratch = Join-Path $buildRoot ('pack-' + [guid]::NewGuid().ToString('N'))
-$stock = Join-Path $scratch 'stock'
-$overlay = Join-Path $scratch 'overlay'
-$materialContent = Join-Path $scratch 'material-content'
-$package = Join-Path $scratch 'tinfoil-hat-vyper-foil-finish.vpk'
-$model = 'models/heroes_staging/viper/viper.vmdl_c'
-$armor = 'models/heroes_staging/viper/materials/viper_armor.vmat_c'
-New-Item -ItemType Directory -Path $stock, $overlay -Force | Out-Null
+. {
+    $buildRoot = Join-Path $PWD '.local/vyper/steam-build-27334807'
+    $scratch = Join-Path $buildRoot ('pack-' + [guid]::NewGuid().ToString('N'))
+    $stock = Join-Path $scratch 'stock'
+    $overlay = Join-Path $scratch 'overlay'
+    $materialContent = Join-Path $scratch 'material-content'
+    $package = Join-Path $scratch 'tinfoil-hat-vyper-foil-finish.vpk'
+    $model = 'models/heroes_staging/viper/viper.vmdl_c'
+    $armor = 'models/heroes_staging/viper/materials/viper_armor.vmat_c'
+    New-Item -ItemType Directory -Path $stock, $overlay -Force -ErrorAction Stop | Out-Null
 
-& $viewer -i $stockVpk -f "$model,$armor" -o $stock --quiet
-& $viewer -i $stockVpk -f $model -o (Join-Path $stock 'vyper-stock.glb') --gltf_export_format glb --gltf_textures_adapt
-uv run --python 3.12 vyper/fit.py (Join-Path $stock 'vyper-stock.glb') --no-preview
-uv run --python 3.12 vyper/build_material.py --output-root $materialContent
-uv run --python 3.14 vyper/compiled_model.py --stock-model (Join-Path $stock $model) --fit-glb .local/vyper/foil_single_vyper.glb --output (Join-Path $overlay $model)
-uv run --python 3.14 vyper/compiled_material.py --template (Join-Path $stock $armor) --source-material (Join-Path $materialContent 'materials/devkey_tinfoil_hat/foil.vmat') --output-root $overlay
-& $viewer -i $overlay --vpk_create $package
-& $viewer -i $package --vpk_verify
+    Invoke-BuildStep $viewer -i $stockVpk -f "$model,$armor" -o $stock --quiet
+    Invoke-BuildStep $viewer -i $stockVpk -f $model -o (Join-Path $stock 'vyper-stock.glb') --gltf_export_format glb --gltf_textures_adapt
+    Invoke-BuildStep uv run --python 3.12 vyper/fit.py (Join-Path $stock 'vyper-stock.glb') --no-preview
+    Invoke-BuildStep uv run --python 3.12 vyper/build_material.py --output-root $materialContent
+    Invoke-BuildStep uv run --python 3.14 vyper/compiled_model.py --stock-model (Join-Path $stock $model) --fit-glb .local/vyper/foil_single_vyper.glb --output (Join-Path $overlay $model)
+    Invoke-BuildStep uv run --python 3.14 vyper/compiled_material.py --template (Join-Path $stock $armor) --source-material (Join-Path $materialContent 'materials/devkey_tinfoil_hat/foil.vmat') --output-root $overlay
+    Invoke-BuildStep $viewer -i $overlay --vpk_create $package
+    Invoke-BuildStep $viewer -i $package --vpk_verify
+}
 ```
 
 With Deadlock closed, use **Mods Library → Add mods → Add Local Mod** in DMM,
@@ -243,31 +256,34 @@ local package available for another test.
 ### Vyper and Mo & Krill comparison
 
 Use the same `$viewer` and `$stockVpk` from the Vyper example. `$package` is
-the model-only Vyper foil finish VPK generated above. Use fresh destinations for
-the portrait renders and the final package directory.
+the model-only Vyper foil finish VPK generated above. Each run creates a fresh
+directory for the stock exports, compiled model, cards, and VPKs.
 
 ```powershell
-$moRoot = Join-Path $PWD '.local/mo-krill/steam-build-27334807'
-$portraitRoot = Join-Path $PWD '.local/portraits/steam-build-27334807'
-$portraitStock = Join-Path $portraitRoot 'stock'
-$cards = Join-Path $portraitRoot ('cards-' + [guid]::NewGuid().ToString('N'))
-$digger = 'models/heroes_staging/digger/digger.vmdl_c'
-$diggerGlb = Join-Path $moRoot 'digger-stock.glb'
-$diggerOverlay = Join-Path $moRoot "compiled-overlay/$digger"
-$filters = 'panorama/images/heroes/kali_card*_psd.vtex_c,panorama/images/heroes/digger_card*_psd.vtex_c,panorama/images/hero_badges/hero_image_mask_psd.vtex_c'
-$heroPackages = Join-Path $PWD ('.local/packages/steam-build-27334807/vyper-mo-krill-' + [guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Path $moRoot, $portraitStock -Force | Out-Null
+. {
+    $moRoot = Join-Path $PWD '.local/mo-krill/steam-build-27334807'
+    $moRun = Join-Path $moRoot ('run-' + [guid]::NewGuid().ToString('N'))
+    $moStock = Join-Path $moRun 'stock'
+    $portraitStock = Join-Path $moRun 'portrait-stock'
+    $moCards = Join-Path $moRun 'cards'
+    $digger = 'models/heroes_staging/digger/digger.vmdl_c'
+    $diggerGlb = Join-Path $moRun 'digger-stock.glb'
+    $diggerOverlay = Join-Path $moRun "compiled-overlay/$digger"
+    $filters = 'panorama/images/heroes/kali_card*_psd.vtex_c,panorama/images/heroes/digger_card*_psd.vtex_c,panorama/images/hero_badges/hero_image_mask_psd.vtex_c'
+    $heroPackages = Join-Path $moRun 'packages'
+    New-Item -ItemType Directory -Path $moStock, $portraitStock -Force -ErrorAction Stop | Out-Null
 
-& $viewer -i $stockVpk -f $digger -o (Join-Path $moRoot 'stock') --quiet
-& $viewer -i $stockVpk -f $digger -o $diggerGlb --gltf_export_format glb --gltf_textures_adapt
-uv run --python 3.12 mo_krill/fit.py $diggerGlb
-uv run --python 3.14 mo_krill/compiled_model.py --stock-model (Join-Path $moRoot "stock/$digger") --mo-fit (Join-Path $moRoot 'foil_single_mo.glb') --krill-fit (Join-Path $moRoot 'foil_single_krill.glb') --output $diggerOverlay
+    Invoke-BuildStep $viewer -i $stockVpk -f $digger -o $moStock --quiet
+    Invoke-BuildStep $viewer -i $stockVpk -f $digger -o $diggerGlb --gltf_export_format glb --gltf_textures_adapt
+    Invoke-BuildStep uv run --python 3.12 mo_krill/fit.py $diggerGlb
+    Invoke-BuildStep uv run --python 3.14 mo_krill/compiled_model.py --stock-model (Join-Path $moStock $digger) --mo-fit (Join-Path $moRoot 'foil_single_mo.glb') --krill-fit (Join-Path $moRoot 'foil_single_krill.glb') --output $diggerOverlay
 
-& $viewer -i $stockVpk -f $filters -o $portraitStock --quiet
-& $viewer -i $stockVpk -f $filters -o $portraitStock --vpk_decompile --quiet
-uv run --python 3.12 portraits/build_cards.py --hero vyper --stock-root $portraitStock --output (Join-Path $cards 'vyper')
-uv run --python 3.12 portraits/build_cards.py --hero mo-krill --stock-root $portraitStock --output (Join-Path $cards 'mo-krill')
-uv run --python 3.12 package_canary.py --viewer $viewer --vyper-vpk $package --mo-krill-model $diggerOverlay --stock-portraits $portraitStock --cards $cards --output $heroPackages
+    Invoke-BuildStep $viewer -i $stockVpk -f $filters -o $portraitStock --quiet
+    Invoke-BuildStep $viewer -i $stockVpk -f $filters -o $portraitStock --vpk_decompile --quiet
+    Invoke-BuildStep uv run --python 3.12 portraits/build_cards.py --hero vyper --stock-root $portraitStock --output (Join-Path $moCards 'vyper')
+    Invoke-BuildStep uv run --python 3.12 portraits/build_cards.py --hero mo-krill --stock-root $portraitStock --output (Join-Path $moCards 'mo-krill')
+    Invoke-BuildStep uv run --python 3.12 package_canary.py --viewer $viewer --vyper-vpk $package --mo-krill-model $diggerOverlay --stock-portraits $portraitStock --cards $moCards --output $heroPackages
+}
 ```
 
 In the local Sandbox, `selecthero hero_krill` selects Mo & Krill. The other
@@ -278,31 +294,38 @@ steps for testing and disabling a VPK are the same as for the Vyper test.
 Use the variables from both examples above. The decoder comes from
 `meshoptimizer` 1.3.0 for Node.js. The patcher checks the stock model's SHA-256
 and decodes the compressed geometry it needs to split the cap from the shirt.
-Use a new output model path to repeat the build.
+Each run creates a fresh directory and reuses the successful Vyper and Mo &
+Krill comparison inputs.
 
 ```powershell
-$remRoot = Join-Path $PWD '.local/rem/steam-build-27334807'
-$remModel = 'models/heroes_wip/familiar/familiar_wip.vmdl_c'
-$remStock = Join-Path $remRoot 'stock'
-$remGlb = Join-Path $remRoot 'rem-stock.glb'
-$remOverlay = Join-Path $remRoot "compiled-overlay/$remModel"
-$remTools = Join-Path $remRoot 'tooling'
-$remCards = 'panorama/images/heroes/familiar_card*_psd.vtex_c'
-$remPackages = Join-Path $PWD ('.local/packages/steam-build-27334807/vyper-mo-krill-rem-' + [guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Path $remRoot, $remTools -Force | Out-Null
-npm install --prefix $remTools --ignore-scripts --no-audit --no-fund meshoptimizer@1.3.0
-$decoder = Join-Path $remTools 'node_modules/meshoptimizer/meshopt_decoder.mjs'
+. {
+    $remRoot = Join-Path $PWD '.local/rem/steam-build-27334807'
+    $remRun = Join-Path $remRoot ('run-' + [guid]::NewGuid().ToString('N'))
+    $remModel = 'models/heroes_wip/familiar/familiar_wip.vmdl_c'
+    $remStock = Join-Path $remRun 'stock'
+    $remGlb = Join-Path $remRun 'rem-stock.glb'
+    $remOverlay = Join-Path $remRun "compiled-overlay/$remModel"
+    $remTools = Join-Path $remRoot 'tooling'
+    $remPortraitStock = Join-Path $remRun 'portrait-stock'
+    $remCards = Join-Path $remRun 'cards'
+    $remFilters = "$filters,panorama/images/heroes/familiar_card*_psd.vtex_c"
+    $remPackages = Join-Path $remRun 'packages'
+    New-Item -ItemType Directory -Path $remStock, $remTools, $remPortraitStock, $remCards -Force -ErrorAction Stop | Out-Null
+    Invoke-BuildStep npm.cmd install --prefix $remTools --ignore-scripts --no-audit --no-fund meshoptimizer@1.3.0
+    $decoder = Join-Path $remTools 'node_modules/meshoptimizer/meshopt_decoder.mjs'
 
-& $viewer -i $stockVpk -f $remModel -o $remStock --quiet
-& $viewer -i $stockVpk -f $remModel -o $remGlb --gltf_export_format glb --gltf_textures_adapt --gltf_export_animations
-uv run --python 3.12 rem/fit.py $remGlb
-uv run --python 3.12 rem/fit.py $remGlb --motion
-uv run --python 3.14 rem/compiled_model.py --stock-model (Join-Path $remStock $remModel) --decoder $decoder --output $remOverlay
+    Invoke-BuildStep $viewer -i $stockVpk -f $remModel -o $remStock --quiet
+    Invoke-BuildStep $viewer -i $stockVpk -f $remModel -o $remGlb --gltf_export_format glb --gltf_textures_adapt --gltf_export_animations
+    Invoke-BuildStep uv run --python 3.12 rem/fit.py $remGlb
+    Invoke-BuildStep uv run --python 3.12 rem/fit.py $remGlb --motion
+    Invoke-BuildStep uv run --python 3.14 rem/compiled_model.py --stock-model (Join-Path $remStock $remModel) --decoder $decoder --output $remOverlay
 
-& $viewer -i $stockVpk -f $remCards -o $portraitStock --quiet
-& $viewer -i $stockVpk -f $remCards -o $portraitStock --vpk_decompile --quiet
-uv run --python 3.12 portraits/build_cards.py --hero rem --stock-root $portraitStock --output (Join-Path $cards 'rem')
-uv run --python 3.12 package_canary.py --viewer $viewer --vyper-vpk $package --mo-krill-model $diggerOverlay --rem-model $remOverlay --stock-portraits $portraitStock --cards $cards --output $remPackages
+    Invoke-BuildStep $viewer -i $stockVpk -f $remFilters -o $remPortraitStock --quiet
+    Invoke-BuildStep $viewer -i $stockVpk -f $remFilters -o $remPortraitStock --vpk_decompile --quiet
+    Copy-Item -LiteralPath (Join-Path $moCards 'vyper'), (Join-Path $moCards 'mo-krill') -Destination $remCards -Recurse -ErrorAction Stop
+    Invoke-BuildStep uv run --python 3.12 portraits/build_cards.py --hero rem --stock-root $remPortraitStock --output (Join-Path $remCards 'rem')
+    Invoke-BuildStep uv run --python 3.12 package_canary.py --viewer $viewer --vyper-vpk $package --mo-krill-model $diggerOverlay --rem-model $remOverlay --stock-portraits $remPortraitStock --cards $remCards --output $remPackages
+}
 ```
 
 In the local Sandbox, `selecthero hero_familiar` selects Rem. For a front view,
@@ -318,29 +341,35 @@ the steps above. This uses the installed roster from build `27334807` and the
 same viewer, stock VPK, and Vyper foil finish `$package`.
 The roster export includes material names for The Doorman, Abrams, and Billy
 so their fitting scripts can identify the stock cap and horns.
+Each run puts the stock exports, fits, overlays, cards, and packages under a
+new roster directory. If a step fails, fix the cause and rerun the block.
+Packaging checks `models.json` when present and requires a successful build
+result for every selected hero.
 
 ```powershell
-$roster = Join-Path $PWD '.local/roster/steam-build-27334807'
-$inventory = Join-Path $roster 'inventory.json'
-$geometry = Join-Path $roster 'geometry'
-$fits = Join-Path $roster 'fits'
-$models = Join-Path $roster 'compiled'
-$cards = Join-Path $roster 'cards'
-$archives = Join-Path $roster ('packages-' + [guid]::NewGuid().ToString('N'))
+. {
+    $roster = Join-Path $PWD ('.local/roster/steam-build-27334807/run-' + [guid]::NewGuid().ToString('N'))
+    $inventory = Join-Path $roster 'inventory.json'
+    $geometry = Join-Path $roster 'geometry'
+    $fits = Join-Path $roster 'fits'
+    $models = Join-Path $roster 'compiled'
+    $cards = Join-Path $roster 'cards'
+    $archives = Join-Path $roster 'packages'
 
-uv run --python 3.14 roster/stock.py --viewer $viewer --stock-vpk $stockVpk --output $roster
-uv run --python 3.14 roster/export_fit_inputs.py --viewer $viewer --stock-vpk $stockVpk --inventory $inventory --output $geometry
-uv run --python 3.12 roster/fit_caps.py --inventory $inventory --geometry $geometry --placements roster/cap_placements.json --output $fits
-uv run --python 3.12 doorman/fit.py (Join-Path $geometry 'hero_doorman.glb') --no-preview
-uv run --python 3.12 abrams/fit.py (Join-Path $geometry 'hero_atlas.glb') --no-preview
-uv run --python 3.12 billy/fit.py (Join-Path $geometry 'hero_punkgoat.glb') --no-preview
-uv run --python 3.12 rat_king/fit.py (Join-Path $geometry 'hero_ratking.glb') --no-preview
-uv run --python 3.12 haze/fit.py (Join-Path $geometry 'hero_haze.glb') --no-preview
-uv run --python 3.12 paige/fit.py (Join-Path $geometry 'hero_bookworm.glb') --no-preview
-uv run --python 3.14 roster/compile_models.py --inventory $inventory --stock (Join-Path $roster 'stock') --fits $fits --output $models --signature-fits .local --rem-model $remOverlay
-uv run --python 3.12 roster/portraits.py --inventory-root $roster --output $cards
-uv run --python 3.12 roster/package.py --viewer $viewer --inventory-root $roster --models $models --vyper-vpk $package --output $archives
-& $viewer -i $models --recursive -e vmdl_c --test --test_gltf --threads 4
+    Invoke-BuildStep uv run --python 3.14 roster/stock.py --viewer $viewer --stock-vpk $stockVpk --output $roster
+    Invoke-BuildStep uv run --python 3.14 roster/export_fit_inputs.py --viewer $viewer --stock-vpk $stockVpk --inventory $inventory --output $geometry
+    Invoke-BuildStep uv run --python 3.12 roster/fit_caps.py --inventory $inventory --geometry $geometry --placements roster/cap_placements.json --output $fits
+    Invoke-BuildStep uv run --python 3.12 doorman/fit.py (Join-Path $geometry 'hero_doorman.glb') --no-preview
+    Invoke-BuildStep uv run --python 3.12 abrams/fit.py (Join-Path $geometry 'hero_atlas.glb') --no-preview
+    Invoke-BuildStep uv run --python 3.12 billy/fit.py (Join-Path $geometry 'hero_punkgoat.glb') --no-preview
+    Invoke-BuildStep uv run --python 3.12 rat_king/fit.py (Join-Path $geometry 'hero_ratking.glb') --no-preview
+    Invoke-BuildStep uv run --python 3.12 haze/fit.py (Join-Path $geometry 'hero_haze.glb') --no-preview
+    Invoke-BuildStep uv run --python 3.12 paige/fit.py (Join-Path $geometry 'hero_bookworm.glb') --no-preview
+    Invoke-BuildStep uv run --python 3.14 roster/compile_models.py --inventory $inventory --stock (Join-Path $roster 'stock') --fits $fits --output $models --signature-fits .local --rem-model $remOverlay
+    Invoke-BuildStep $viewer -i $models --recursive -e vmdl_c --test --test_gltf --threads 4
+    Invoke-BuildStep uv run --python 3.12 roster/portraits.py --inventory-root $roster --output $cards
+    Invoke-BuildStep uv run --python 3.12 roster/package.py --viewer $viewer --inventory-root $roster --models $models --vyper-vpk $package --output $archives
+}
 ```
 
 ### Optional ModelDoc source stage
@@ -350,15 +379,18 @@ the same installed build. The stage command also uses the fit and material
 generated above.
 
 ```powershell
-$modelDoc = Join-Path $buildRoot 'modeldoc'
-New-Item -ItemType Directory -Force -Path $modelDoc | Out-Null
-& $viewer -i $stockVpk -f $model -o $modelDoc --vpk_decompile
-& $viewer -i $stockVpk -f 'models/heroes_staging/viper/viper.vnmskel_c' -o $modelDoc --vpk_decompile
-python -B vyper/modeldoc_tools/stage_vyper.py hat-modeldoc-stage --build-root $buildRoot --fit-glb .local/vyper/foil_single_vyper.glb --material-content $materialContent --include-stock
+. {
+    $modelDocRun = Join-Path $buildRoot ('modeldoc-' + [guid]::NewGuid().ToString('N'))
+    $modelDoc = Join-Path $modelDocRun 'modeldoc'
+    New-Item -ItemType Directory -Force -Path $modelDoc -ErrorAction Stop | Out-Null
+    Invoke-BuildStep $viewer -i $stockVpk -f $model -o $modelDoc --vpk_decompile
+    Invoke-BuildStep $viewer -i $stockVpk -f 'models/heroes_staging/viper/viper.vnmskel_c' -o $modelDoc --vpk_decompile
+    Invoke-BuildStep python -B vyper/modeldoc_tools/stage_vyper.py hat-modeldoc-stage --build-root $modelDocRun --fit-glb .local/vyper/foil_single_vyper.glb --material-content $materialContent --include-stock
+}
 ```
 
-Use a new stage name for each generation. The VMDL keeps the stock
-`viper.vnmskel` and AnimGraph 2 paths. Resolve them from the matching local
+The VMDL keeps the stock `viper.vnmskel` and AnimGraph 2 paths.
+Resolve them from the matching local
 build when configuring the compiler. See the [Source 2 Viewer CLI guide](https://s2v.app/ValveResourceFormat/guides/command-line.html)
 and [hero model compile guide](https://wiki.divineskins.gg/en/docs/deadlock/models/hero-swap-compile).
 
