@@ -189,12 +189,12 @@ strings in the result, longest first). These counters do not log text.
 They cannot detect omitted hints, wrong references or glossary echoes.
 List the names in the source separately before scoring a note.
 
-The [Japanese UI run](../../../README.md#installed-ui-names) used a
-three-label limit and covered new translations, a plain request and
-cache hits across sessions. Repeat with the four-label limit in the
-Japanese and English UI before general use. Include a note with
-both items and abilities, check for omissions and compare frame
-intervals around the label update with the default package.
+The [first Japanese UI run](../../../README.md#installed-ui-names)
+used three labels. The [four-label follow-up](../../../README.md#hideout-frame-and-exit-checks)
+covered a mixed item and ability note on a miss and on a cache hit
+after restart. Repeat with the English UI and independent examples
+before general use. Check for omissions and compare frame intervals
+around the label update with the default package.
 
 ### Compare frame intervals and shutdown
 

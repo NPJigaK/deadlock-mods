@@ -40,8 +40,8 @@
             a.title === b.title && a.text === b.text;
     }
     function endProgress(entry,reason) {
-        if (entry.progressAt === undefined) return;
         if (entry.progress.IsValid()) entry.progress.visible = false;
+        if (entry.progressAt === undefined) return;
         var at = Date.now();
         $.Msg("[BT-Note-Progress] " + JSON.stringify({event:"hidden", id:entry.id, at:at,
             visible_ms:at-entry.progressAt, reason:reason}));
@@ -154,6 +154,8 @@
             if (next) {
                 hover = next;
                 hover.start = Date.now();
+                // A fresh panel can appear before the first delayed show.
+                hover.progress.visible = false;
                 if (!client) {
                     client = ctx.FindChildTraverse("BuildTranslatorBrowser");
                     $.RegisterEventHandler("HTMLStartRequest",client,function () { return false; });

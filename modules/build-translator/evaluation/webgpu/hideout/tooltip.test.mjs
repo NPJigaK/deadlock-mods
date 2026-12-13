@@ -13,6 +13,7 @@ function shop(options={}) {
     const root={BHasClass:k=>k==='TooltipVisible' && tooltipVisible};
     const source={...panel(),visible:true,GetParent:()=>({BHasClass:k=>k==='HasAnnotation'})};
     const label=panel(),status=panel(),progress=panel();
+    progress.visible=!!options.visibleAtLoad;
     const panels={
         PrimaryTooltipContainer:{GetParent:()=>root},BuildTranslatorAnnotation:source,
         BuildTranslatorTranslation:label,BTNoteState:status,BTNoteProgress:progress,ModName:panel(),
@@ -47,7 +48,8 @@ function shop(options={}) {
 }
 
 test('a control boots the browser but never sends notes, translates or starts the spinner',()=>{
-    const s=shop({control:true});
+    const s=shop({control:true,visibleAtLoad:true});
+    assert.equal(s.progress.visible,false);
     s.hover('Keep the original text visible.');
     s.advance();
     assert.deepEqual(s.urls,['https://example.invalid/']);
@@ -115,7 +117,8 @@ test('slow stale results cannot replace a newly cached note',()=>{
 
 test('cache replies skip the ring if fast and dismiss it if the lookup ran long',()=>{
     for (const slow of [false,true]) {
-        const s=shop();
+        const s=shop({visibleAtLoad:true});
+        assert.equal(s.progress.visible,false);
         if (slow) s.advance(true);
         assert.equal(s.progress.visible,slow);
         assert.ok(s.source.visible && !s.label.visible);
@@ -124,6 +127,15 @@ test('cache replies skip the ring if fast and dismiss it if the lookup ran long'
         assert.ok(s.label.visible && !s.source.visible && !s.progress.visible);
         assert.deepEqual(s.progressEvents().map(e=>e.event),slow?['shown','hidden']:[]);
     }
+});
+
+test('a panel made visible before a fast reply is hidden without inventing progress events',()=>{
+    const s=shop();
+    s.progress.visible=true;
+    s.answer({id:s.id(),stage:'complete',route:'cache',text:'先に買う'});
+    assert.ok(s.label.visible && !s.progress.visible);
+    s.advance(true);
+    assert.deepEqual(s.progressEvents(),[]);
 });
 
 test('a paused note keeps its original and retries on menu return only while visible',()=>{
