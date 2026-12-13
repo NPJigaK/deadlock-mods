@@ -53,6 +53,13 @@ glTF. The 132 cards decoded from the combined VPK match the authoring PNGs
 pixel for pixel. The companion check verified 28 foil draws across the
 relevant visibility groups and levels of detail (LODs).
 
+The optional painted portrait build changes all 132 top-bar cards. In the
+local build, all 334 protected regions on the decoded cards match the stock
+RGBA pixels. These include eyes, mouths, face markings and foreground details
+such as Mo's chain. The 47 models and six shared material resources match the
+full roster build in size and SHA-256. This pass was checked offline. The
+painted cards still need an in-game check.
+
 The latest fit pass reduced the cap width by 28% on Holliday, 14% on Nurse
 Harrow and 34% on Lady Geist relative to the preceding roster build. The
 three caps follow the head in 99 offline pose samples (11 samples per
@@ -232,6 +239,10 @@ Check that the top-bar portrait follows the same enabled hero selection.
   using [`roster/card_cutouts.py`](roster/card_cutouts.py) for the outlines of
   the hair and headwear. [`roster/package.py`](roster/package.py) builds the
   complete archive set.
+- [`roster/painted_portraits.mjs`](roster/painted_portraits.mjs) fits separately
+  supplied artwork with [per-card placements](roster/portrait_fits.json).
+  [`roster/portrait_layers.mjs`](roster/portrait_layers.mjs) blends the foil
+  and checks that protected features keep their stock pixels.
 - [`rat_king/fit.py`](rat_king/fit.py) sculpts the crown wrap.
   [`haze/fit.py`](haze/fit.py) and [`paige/fit.py`](paige/fit.py) reproduce
   the earlier hair-preserving fits.
@@ -426,6 +437,59 @@ result for every selected hero.
     Invoke-BuildStep uv run --python 3.12 roster/package.py --viewer $viewer --inventory-root $roster --models $models --vyper-vpk $package --output $archives
 }
 ```
+
+### Optional painted top-bar portraits
+
+The full roster command above uses rendered caps by default. To use painted
+foil, keep the stock export and compiled models from the same run. Supply
+your own artwork in `.local/portrait-art/`. The paintings used for the local
+review stay outside Git. Reproducing that exact appearance requires those
+inputs.
+
+Use one straight-alpha RGBA PNG per card, in a single directory. Match the
+filenames under `$roster/stock/panorama/images/heroes/` and the pose and
+framing of each stock portrait. For example, Mo & Krill use
+`digger_card_psd.png`, `digger_card_critical_psd.png` and
+`digger_card_gloat_psd.png`. Each painting includes both caps. The two
+layers position them independently. The output keeps each original canvas
+at 280 × 380 or 240 × 320 pixels.
+
+Run the [placement tests](roster/painted_portraits.test.mjs) with Node.js
+24.15.0. They use synthetic pixels and need no game files or FFmpeg.
+
+```powershell
+node --test roster/painted_portraits.test.mjs
+```
+
+For the build, put FFmpeg on `PATH` (tested with 8.1.1). Use new output
+directories for each run. To build just Mo & Krill with three paintings,
+append `--hero hero_krill` to both commands below.
+
+```powershell
+. {
+    $paintedRun = Join-Path $roster ('painted-' + [guid]::NewGuid().ToString('N'))
+    $paintedCards = Join-Path $paintedRun 'cards'
+    $paintedPackages = Join-Path $paintedRun 'packages'
+    Invoke-BuildStep node roster/painted_portraits.mjs --inventory-root $roster --art .local/portrait-art --output $paintedCards
+    Invoke-BuildStep uv run --python 3.12 roster/package.py --viewer $viewer --inventory-root $roster --models $models --vyper-vpk $package --cards $paintedCards --output $paintedPackages
+}
+```
+
+Edit the matching hero and state in `portrait_fits.json` when a painting
+needs adjustment. Coordinates are in native pixels from the top left.
+Layers run in order. Each `fit` gives width, height and the x and y offsets
+of the scaled painting. The optional `x` range ends before its right edge.
+`top` and `cut` follow the crown and brim, `shiftY` moves the artwork
+vertically, and `transition` sets the feather radius. Each can be a number
+or a line through increasing `[x, value]` points. `edge` fades the sides.
+
+Use `replace` to remove an existing hat, `over` to keep the background,
+`clear` to erase a patch, `stock` to restore the original foreground and
+`matte` to clear faint pixels up to `alphaMin`. The `locks` rectangles
+exclude protected features from every layer. The right and bottom edges
+are exclusive. A card that only erases the original hat fails the build.
+Check the result under the HUD mask as well as at native size. The feature
+check covers only the marked regions.
 
 ### Optional ModelDoc source stage
 
