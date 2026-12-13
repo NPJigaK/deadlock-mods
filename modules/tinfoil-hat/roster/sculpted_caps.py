@@ -1,9 +1,9 @@
 """Hand-fitted caps that use the automatic head draw selection."""
 
 HEAD_SCULPTS = {
-    "hero_haze": "haze",
-    "hero_bookworm": "paige",
     "hero_ratking": "rat-king",
+    "hero_gigawatt": "seven",
+    "hero_unicorn": "celeste",
 }
 
 

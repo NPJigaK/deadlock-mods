@@ -24,6 +24,7 @@ from PIL import Image
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "portraits"))
 from compile_texture import compile_texture
+from companions import EXTRA_MODELS
 
 
 ROSTER_SIZE = 44
@@ -40,6 +41,7 @@ LIST_ENTRY = re.compile(r"(\S+) CRC:([0-9a-fA-F]+) size:(\d+)")
 @dataclass(frozen=True)
 class HeroOverrides:
     model: str
+    companion_models: tuple[str, ...]
     cards: tuple[str, ...]
     filename_slug: str
 
@@ -76,17 +78,19 @@ def load_inventory(path):
             raise ValueError(f"Inventory repeats hero or ID {hero}, {hero_id}")
 
         model, cards = row.get("model"), row.get("cards")
-        validate_resource(model, "models/", ".vmdl_c")
+        companions = EXTRA_MODELS.get(hero, ())
+        for resource in (model, *companions):
+            validate_resource(resource, "models/", ".vmdl_c")
         if not isinstance(cards, dict) or cards.keys() != set(CARD_STATES):
             raise ValueError(f"Expected normal, critical, and gloat cards for {hero}")
         card_paths = tuple(cards[state] for state in CARD_STATES)
         for card in card_paths:
             validate_resource(card, "panorama/images/", ".vtex_c")
-        for resource in (model, *card_paths):
+        for resource in (model, *companions, *card_paths):
             if resource in resource_owners:
                 raise ValueError(f"Repeated override {resource} for {resource_owners[resource]} and {hero}")
             resource_owners[resource] = hero
-        heroes[hero] = (model, card_paths)
+        heroes[hero] = (model, companions, card_paths)
         ids.add(hero_id)
         labels[hero] = label_slug(row.get("label"))
 
@@ -95,11 +99,11 @@ def load_inventory(path):
     counts = Counter(labels.values())
     overrides = {}
     for fallback, hero in fallback_owners.items():
-        model, cards = heroes[hero]
+        model, companions, cards = heroes[hero]
         slug = labels[hero]
         if not slug or counts[slug] > 1 or fallback_owners.get(slug, hero) != hero:
             slug = fallback
-        overrides[hero] = HeroOverrides(model, cards, slug)
+        overrides[hero] = HeroOverrides(model, companions, cards, slug)
     return overrides
 
 
@@ -107,7 +111,8 @@ def check_inputs(heroes, stock, models, cards, viewer, vyper_vpk):
     check_model_report(models / "models.json", heroes)
     files = [viewer, vyper_vpk]
     for overrides in heroes.values():
-        files.extend((stock / overrides.model, models / overrides.model))
+        for model in (overrides.model, *overrides.companion_models):
+            files.extend((stock / model, models / model))
         for card in overrides.cards:
             files.extend((stock / card, (cards / card).with_suffix(".png")))
     missing = [path for path in files if not path.is_file() or not path.stat().st_size]
@@ -196,14 +201,16 @@ def extract_material(viewer, source, overlay):
 
 
 def stage_hero(overrides, stock, models, cards, overlay):
-    model = models / overrides.model
-    stock_model = stock / overrides.model
-    if model.stat().st_size == stock_model.stat().st_size and digest(model) == digest(stock_model):
-        raise ValueError(f"Staged model is byte-identical to stock: {overrides.model}")
-    target = overlay / overrides.model
-    target.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(model, target)
-    entries = {overrides.model: file_entry(target)}
+    entries = {}
+    for resource in (overrides.model, *overrides.companion_models):
+        model = models / resource
+        stock_model = stock / resource
+        if model.stat().st_size == stock_model.stat().st_size and digest(model) == digest(stock_model):
+            raise ValueError(f"Staged model is byte-identical to stock: {resource}")
+        target = overlay / resource
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(model, target)
+        entries[resource] = file_entry(target)
 
     for card in overrides.cards:
         png = (cards / card).with_suffix(".png")

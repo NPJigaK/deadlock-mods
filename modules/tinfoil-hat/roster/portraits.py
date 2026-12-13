@@ -21,14 +21,19 @@ sys.path.insert(0, str(MODULE / "portraits"))
 from build_cards import CARDS, place, read, render
 from rem_nightcap import paint, relief_tile
 from card_details import FOREGROUND, preserve_foreground
+from card_placements import PLACEMENTS
+from card_cutouts import SECONDARY, prepare_card
 from sculpted_caps import HEAD_SCULPTS, cap_path
 
 
 FRAME = (280, 380)
 MASK = Path("panorama/images/hero_badges/hero_image_mask_psd.png")
 STATES = {"normal": "", "critical": "_critical", "gloat": "_gloat"}
-EXISTING = {"hero_viper": "vyper", "hero_krill": "mo-krill"}
-CUSTOM = {"hero_doorman": "doorman", "hero_atlas": "abrams", "hero_punkgoat": "billy", **HEAD_SCULPTS}
+EXISTING = {"hero_viper": "vyper"}
+CUSTOM = {
+    "hero_doorman": "doorman", "hero_atlas": "abrams", "hero_punkgoat": "billy",
+    **{hero: name for hero, name in HEAD_SCULPTS.items() if hero != "hero_unicorn"},
+}
 
 
 def load_art(root, resource):
@@ -102,8 +107,6 @@ def build(root, output, cap, custom_caps, stock_only):
     if stock_only:
         return
 
-    from card_placements import PLACEMENTS
-
     expected = {hero["hero"] for hero in heroes} - {*EXISTING, "hero_familiar"}
     if PLACEMENTS.keys() != expected:
         raise ValueError(f"Card placement roster mismatch: {sorted(PLACEMENTS.keys() ^ expected)}")
@@ -114,6 +117,7 @@ def build(root, output, cap, custom_caps, stock_only):
             if key in CUSTOM:
                 continue
             angles.update(pose[0] for pose in poses)
+        angles.update(angle for poses in SECONDARY.values() for angle, _ in poses)
         caps = {angle: render(context, cap, *angle) for angle in sorted(angles)}
         shells = {}
         with TemporaryDirectory(dir=output) as temp:
@@ -130,7 +134,7 @@ def build(root, output, cap, custom_caps, stock_only):
         key = hero["hero"]
         for index, (state, suffix) in enumerate(STATES.items()):
             original = originals[key, state]
-            card = original.copy()
+            card = prepare_card(original, key, index, FRAME)
             if key in EXISTING:
                 _, normal, gloat = CARDS[EXISTING[key]]
                 for placement in gloat if state == "gloat" else normal:
@@ -140,6 +144,9 @@ def build(root, output, cap, custom_caps, stock_only):
             else:
                 angle, placement = PLACEMENTS[key][index]
                 cap_layer = Image.new("RGBA", FRAME)
+                if key in SECONDARY:
+                    secondary_angle, secondary_placement = SECONDARY[key][index]
+                    place(cap_layer, caps[secondary_angle], secondary_placement)
                 place(cap_layer, shells.get(key, caps)[angle], placement)
                 if cap_layer.size != card.size:
                     cap_layer = cap_layer.resize(card.size, Image.Resampling.LANCZOS)

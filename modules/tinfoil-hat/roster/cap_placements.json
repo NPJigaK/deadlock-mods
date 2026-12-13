@@ -1,22 +1,147 @@
 {
-  "hero_gigawatt": {
-    "origin": [0.0, 2.425, 0.034],
-    "scale": [3.00, 2.06, 2.20]
-  },
   "hero_hornet": {
     "origin": [0.0, 2.265, -0.012],
-    "scale": [0.80, 0.73, 0.76]
+    "scale": [0.8, 0.73, 0.76]
   },
   "hero_bebop": {
-    "origin": [0.023, 2.622, 0.093],
-    "scale": [0.85, 0.90, 1.08]
-  },
-  "hero_unicorn": {
-    "origin": [0.003, 2.213, -0.069],
-    "scale": [0.78, 0.82, 0.84]
+    "origin": [0.0, 2.59, 0.149],
+    "scale": [1.16, 1.0, 1.38]
   },
   "hero_baba": {
-    "origin": [0.006, 2.542, -0.060],
-    "scale": [1.18, 0.81, 0.72]
+    "origin": [0.0, 2.521, -0.086],
+    "scale": [1.5, 1.17, 1.68],
+    "pitch_degrees": 3
+  },
+  "hero_werewolf": {
+    "origin": [0.01, 2.482, 0.012],
+    "scale": [1.57, 1.29, 1.76]
+  },
+  "hero_vampirebat": {
+    "origin": [0.0, 2.316, -0.03],
+    "scale": [1.23, 1.08, 1.35]
+  },
+  "hero_deadpack": {
+    "origin": [-0.002, 2.435, 0.096],
+    "scale": [1.21, 1.04, 1.28]
+  },
+  "hero_chrono": {
+    "origin": [-0.002, 2.343, 0.035],
+    "scale": [1.55, 1.2, 1.43]
+  },
+  "hero_frank": {
+    "origin": [-0.003, 2.716, -0.016],
+    "scale": [1.16, 1.06, 1.46]
+  },
+  "hero_synth": {
+    "origin": [0.006, 2.307, 0.067],
+    "scale": [1.4, 1.12, 1.27]
+  },
+  "hero_yamato": {
+    "origin": [-0.004, 2.671, -0.003],
+    "scale": [0.98, 1.11, 1.12]
+  },
+  "hero_lash": {
+    "origin": [-0.004, 2.493, 0.048],
+    "scale": [0.98, 1.16, 1.22],
+    "pitch_degrees": -5
+  },
+  "hero_ghost": {
+    "origin": [0.0, 2.415, 0.018],
+    "scale": [1.32, 1.1, 1.3],
+    "pitch_degrees": 2
+  },
+  "hero_priest": {
+    "origin": [-0.006, 2.5, -0.004],
+    "scale": [1.19, 1.09, 1.38],
+    "pitch_degrees": -5
+  },
+  "hero_dynamo": {
+    "origin": [0.0, 2.369, 0.145],
+    "scale": [1.01, 0.93, 1.0],
+    "pitch_degrees": 5
+  },
+  "hero_warden": {
+    "origin": [0.0, 2.665, 0.037],
+    "scale": [1.04, 1.09, 1.07],
+    "pitch_degrees": -3
+  },
+  "hero_kelvin": {
+    "origin": [0.0, 2.304, -0.029],
+    "scale": [1.28, 1.08, 1.28],
+    "pitch_degrees": 3
+  },
+  "hero_haze": {
+    "origin": [0.0, 2.213, 0.026],
+    "scale": [0.97, 0.92, 1.0]
+  },
+  "hero_viscous": {
+    "origin": [0.0, 2.352, 0.019],
+    "scale": [1.81, 1.59, 1.59]
+  },
+  "hero_bookworm": {
+    "origin": [-0.005, 2.032, 0.013],
+    "scale": [1.53, 1.34, 1.47],
+    "pitch_degrees": -17
+  },
+  "hero_tengu": {
+    "origin": [0.004, 2.104, 0.217],
+    "scale": [1.53, 1.28, 1.96],
+    "pitch_degrees": 8
+  },
+  "hero_inferno": {
+    "origin": [0.0, 2.397, 0.04],
+    "scale": [1.0, 0.94, 1.06],
+    "pitch_degrees": 8
+  },
+  "hero_magician": {
+    "origin": [0.0, 2.351, -0.074],
+    "scale": [1.0, 0.88, 1.05]
+  },
+  "hero_drifter": {
+    "origin": [-0.002, 2.647, -0.032],
+    "scale": [1.18, 1.05, 1.33]
+  },
+  "hero_artist": {
+    "origin": [0.012, 2.267, -0.02],
+    "scale": [1.57, 1.3, 1.5]
+  },
+  "hero_astro": {
+    "origin": [0.0, 2.138, -0.007],
+    "scale": [1.44, 1.15, 1.39],
+    "pitch_degrees": -15
+  },
+  "hero_wraith": {
+    "origin": [-0.009, 2.3, -0.051],
+    "scale": [1.15, 0.99, 1.26]
+  },
+  "hero_nano": {
+    "origin": [0.0, 2.228, -0.009],
+    "scale": [1.1, 0.94, 1.15]
+  },
+  "hero_necro": {
+    "origin": [0.0, 2.173, -0.101],
+    "scale": [1.33, 1.14, 1.46]
+  },
+  "hero_shiv": {
+    "origin": [0.0, 2.424, 0.043],
+    "scale": [0.94, 0.84, 1.08]
+  },
+  "hero_chessmaster": {
+    "origin": [0.0, 2.479, 0.013],
+    "scale": [1.09, 0.95, 1.23]
+  },
+  "hero_nurse": {
+    "origin": [0.0, 2.46, -0.014],
+    "scale": [1.18, 0.97, 1.21],
+    "pitch_degrees": 2
+  },
+  "hero_forge": {
+    "origin": [0.0, 2.179, 0.018],
+    "scale": [0.99, 0.94, 1.08],
+    "pitch_degrees": -4
+  },
+  "hero_mirage": {
+    "origin": [0.0, 2.366, -0.061],
+    "scale": [1.04, 0.9, 1.04]
   }
 }

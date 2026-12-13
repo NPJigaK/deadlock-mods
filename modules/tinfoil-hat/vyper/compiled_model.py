@@ -179,7 +179,7 @@ def patch_model(stock, hat, material=VMAT):
     return patch_hats(stock, {"head": hat}, BODY_LODS, BODY_MATERIAL, material)
 
 
-def patch_hats(stock, hats, body_lods, body_material, material=VMAT):
+def patch_hats(stock, hats, body_lods, body_material, material=VMAT, *, replace_template=False):
     version, blocks = resource._resource_blocks(stock)
 
     def decode(index):
@@ -286,7 +286,10 @@ def patch_hats(stock, hats, body_lods, body_material, material=VMAT):
         set_scalar(draw, "m_nVertexCount", len(positions), "int32")
         set_scalar(draw, "m_nIndexCount", len(index_bytes) // 2, "int32")
         resource._set_object_value(draw, "m_material", resource._string(material, field(draw, "m_material")))
-        draws.append(draw)
+        if replace_template:
+            draws[draws.index(template)] = draw
+        else:
+            draws.append(draw)
         set_vec3(scene, "m_vMinBounds", [min(a, b) for a, b in zip(vec3(scene, "m_vMinBounds"), minimum)])
         set_vec3(scene, "m_vMaxBounds", [max(a, b) for a, b in zip(vec3(scene, "m_vMaxBounds"), maximum)])
         for joint, (points, *_) in zip(palette, prepared.values()):
