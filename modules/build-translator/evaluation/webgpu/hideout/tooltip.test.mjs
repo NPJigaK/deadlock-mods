@@ -13,6 +13,7 @@ function shop(options={}) {
     const root={BHasClass:k=>k==='TooltipVisible' && tooltipVisible};
     const source={...panel(),visible:true,GetParent:()=>({BHasClass:k=>k==='HasAnnotation'})};
     const label=panel(),status=panel(),progress=panel();
+    progress.visible=!!options.visibleAtLoad;
     const panels={
         PrimaryTooltipContainer:{GetParent:()=>root},BuildTranslatorAnnotation:source,
         BuildTranslatorTranslation:label,BTNoteState:status,BTNoteProgress:progress,ModName:panel(),
@@ -22,7 +23,9 @@ function shop(options={}) {
     const $={GetContextPanel:()=>ctx,Localize:t=>options.labels?.[t]??t,Msg:line=>logs.push(line),
         RegisterEventHandler:(name,_,callback)=>{handlers[name]=callback;},
         Schedule:(delay,fn)=>jobs.push({delay,fn})};
-    runInNewContext(readFileSync(new URL('./tooltip.js',import.meta.url),'utf8'),
+    let script=readFileSync(new URL('./tooltip.js',import.meta.url),'utf8');
+    if (options.control) script=script.replace('var observeOnly = false;', 'var observeOnly = true;');
+    runInNewContext(script,
         {$,Date:{now:()=>now},URL_HERE:'https://example.invalid/',LOCK_HERE:'example',
             ...(options.index && {nameFragment,officialIndex:options.index})});
     function advance(spinner=false) {
@@ -40,9 +43,32 @@ function shop(options={}) {
     const progressEvents=()=>logs.filter(line=>line.startsWith('[BT-Note-Progress] '))
         .map(line=>JSON.parse(line.slice('[BT-Note-Progress] '.length)));
     hover('Buy this first.');
-    answer({id:'boot',lock:'example'});
+    if (!options.delayBoot) answer({id:'boot',lock:'example'});
     return {source,label,status,progress,hover,leave,destroy,answer,advance,id,urls,progressEvents,logs};
 }
+
+test('a control boots the browser but never sends notes, translates or starts the spinner',()=>{
+    const s=shop({control:true,visibleAtLoad:true});
+    assert.equal(s.progress.visible,false);
+    s.hover('Keep the original text visible.');
+    s.advance();
+    assert.deepEqual(s.urls,['https://example.invalid/']);
+    assert.equal(s.source.visible,true);
+    assert.equal(s.label.visible,false);
+    assert.equal(s.progress.visible,false);
+    assert.equal(s.logs.filter(l=>l.startsWith('[BT-Control] ')).length,2);
+    assert.doesNotMatch(s.logs.join(' '),/original|Buy this|BT-Note/);
+});
+
+test('a control records a visit that ended before the browser booted',()=>{
+    const s=shop({control:true,delayBoot:true});
+    s.leave();
+    s.answer({id:'boot',lock:'example'});
+    assert.deepEqual(s.urls,['https://example.invalid/']);
+    assert.equal(s.logs.length,1);
+    const data=JSON.parse(s.logs[0].split('] ')[1]);
+    assert.deepEqual(data,{at:1000,start:1000,chars:'Buy this first.'.length});
+});
 
 test('the tooltip keeps source and translated UI labels inside the fragment only',()=>{
     const text='Do not sell Quiet Bell.';
@@ -101,7 +127,8 @@ test('slow stale results cannot replace a newly cached note',()=>{
 
 test('cache replies skip the ring if fast and dismiss it if the lookup ran long',()=>{
     for (const slow of [false,true]) {
-        const s=shop();
+        const s=shop({visibleAtLoad:true});
+        assert.equal(s.progress.visible,false);
         if (slow) s.advance(true);
         assert.equal(s.progress.visible,slow);
         assert.ok(s.source.visible && !s.label.visible);
@@ -110,6 +137,15 @@ test('cache replies skip the ring if fast and dismiss it if the lookup ran long'
         assert.ok(s.label.visible && !s.source.visible && !s.progress.visible);
         assert.deepEqual(s.progressEvents().map(e=>e.event),slow?['shown','hidden']:[]);
     }
+});
+
+test('a panel made visible before a fast reply is hidden without inventing progress events',()=>{
+    const s=shop();
+    s.progress.visible=true;
+    s.answer({id:s.id(),stage:'complete',route:'cache',text:'先に買う'});
+    assert.ok(s.label.visible && !s.progress.visible);
+    s.advance(true);
+    assert.deepEqual(s.progressEvents(),[]);
 });
 
 test('a paused note keeps its original and retries on menu return only while visible',()=>{
@@ -200,18 +236,26 @@ test('simulation counts only fresh, stored translations that reached the visible
 });
 
 function dashboard(url,companion) {
-    const jobs=[],handlers={},urls=[];
+    const jobs=[],handlers={},urls=[],logs=[];
     const panel={SetURL:value=>urls.push(value),IsValid:()=>true};
     const ctx={IsValid:()=>true,FindChildTraverse:()=>panel};
-    const $={GetContextPanel:()=>ctx,Msg:()=>{},
+    const $={GetContextPanel:()=>ctx,Msg:line=>logs.push(line),
         RegisterEventHandler:(name,_,callback)=>{handlers[name]=callback;},
         Schedule:(delay,fn)=>jobs.push({delay,fn})};
     runInNewContext(readFileSync(new URL('./menu.js',import.meta.url),'utf8'),
         {$,URL_HERE:url,NEXT_HERE:companion});
     jobs.find(j=>j.delay===0.5).fn();
-    const send=(stage,seq)=>handlers.HTMLTitle('build-translator:v1:'+JSON.stringify({id:'status',stage,seq}));
-    return {send,jobs,urls};
+    const send=(stage,seq,detail)=>handlers.HTMLTitle('build-translator:v1:'+JSON.stringify({id:'status',stage,seq,...detail}));
+    return {send,jobs,urls,logs};
 }
+
+test('the dashboard records inference boundaries without a displayed event or note text',()=>{
+    const {send,logs}=dashboard('https://example.invalid/#prepare-test');
+    send('served',1,{ms:2300,inferenceAt:1100,finishedAt:3400,text:'Secret',token:'Private'});
+    const row=JSON.parse(logs.at(-1).split('] ')[1]);
+    assert.deepEqual([row.stage,row.inferenceAt,row.finishedAt],['served',1100,3400]);
+    assert.doesNotMatch(logs.join(' '),/Secret|Private/);
+});
 
 test('a paired dashboard advances once on success and stays on a failed site',()=>{
     for (const [action,complete,failed] of [['seed','seeded','seed-failed'],['retire','retired','retirement-failed']]) {

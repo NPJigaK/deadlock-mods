@@ -38,10 +38,9 @@ remain on hold. The default menu still translates whole notes with the
 original request. A local [official name experiment](evaluation/webgpu/README.md#check-official-ui-names)
 can supply matching item and ability labels to Hy-MT3. The installed
 game supplies these labels separately from the reviewed stat glossary.
-In the [Japanese Hideout](#installed-ui-names), the tooltip used the
-supplied item labels but missed an ability when a note named four things.
-The opt-in test now allows four labels. The fix passed a desktop replay
-and still needs an in-game check.
+In the [Japanese Hideout](#installed-ui-names), raising the limit to
+four labels corrected an ability name on a known note. An error about
+maintaining an effect remains. Keep the feature opt-in.
 Follow the [evaluation plan](evaluation/README.md#candidate-screen).
 Production model, runtime and hosting choices remain open.
 
@@ -162,7 +161,31 @@ exact label matches from 17 of 20 to 20 of 20. Median warm generation
 took 1.117 and 1.130 seconds respectively across two passes. Three
 controls with fewer names kept identical translations, including an
 incorrect wait condition. Check meaning separately from label spelling.
-The four-label version has not run in the game yet.
+
+### Hideout frame and exit checks
+
+In a [five-condition comparison](evaluation/webgpu/hideout/README.md#compare-frame-intervals-and-shutdown)
+on December 13, 2026, the same Japanese shop showed all four official
+names in the mixed note, including the previously missed ability.
+With the application host down, the two known notes took 2.160 and
+3.687 seconds from pointer movement to label update on a cache miss.
+Both were visible by 3.755 seconds. On restart the same VPK served
+both from cache in 207 and 136 ms. Preparation finished before entry.
+The one-name control still mistranslated how to maintain an effect.
+
+All five runs exited normally in 2.607–2.811 seconds. The separate
+download also exited normally. The earlier hang remains unexplained.
+A roughly 350 ms startup interval also occurred without the trial.
+Neither new label update had a display interval over 12 ms within
+100 ms on either side. One 83 ms interval during generation also
+showed up in UI timing. The earlier 113 ms interval did not have a
+matching UI pause. Repeat with independent capture before attributing
+stalls to translation. These are single-PC observations in the Hideout.
+
+The comparison exposed a ring that could remain visible without an
+active timer. A follow-up with the reset in place showed no lingering
+ring on either cache hit. A third, uncached note showed the ring over
+the original and cleared it when the full translation appeared.
 
 ### Early menu loading
 

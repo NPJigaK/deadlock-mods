@@ -6,6 +6,7 @@
     var ctx = $.GetContextPanel();
     var url = URL_HERE;
     var lock = LOCK_HERE;
+    var observeOnly = false;
     // OPTIONAL_OFFICIAL_NAMES
     var prefix = "build-translator:v1:";
     var token = "#Citadel_Item_Build_Annotation";
@@ -39,8 +40,8 @@
             a.title === b.title && a.text === b.text;
     }
     function endProgress(entry,reason) {
-        if (entry.progressAt === undefined) return;
         if (entry.progress.IsValid()) entry.progress.visible = false;
+        if (entry.progressAt === undefined) return;
         var at = Date.now();
         $.Msg("[BT-Note-Progress] " + JSON.stringify({event:"hidden", id:entry.id, at:at,
             visible_ms:at-entry.progressAt, reason:reason}));
@@ -55,7 +56,7 @@
         hover = null;
     }
     function issue() {
-        if (!ready || !hover || hover.sent || !same(hover,note())) return;
+        if (observeOnly || !ready || !hover || hover.sent || !same(hover,note())) return;
         var entry = hover;
         entry.sent = true;
         entry.id = Date.now() + "-" + (++serial);
@@ -132,7 +133,7 @@
             info.found = m.found;
         }
         if (typeof m.sample === "string" && /^[0-9a-f]{20}$/.test(m.sample)) info.sample = m.sample;
-        ["ms","downloaded","dispatch","submit"].forEach(function (key) {
+        ["ms","downloaded","dispatch","submit","inferenceAt","finishedAt"].forEach(function (key) {
             if (typeof m[key] === "number") info[key] = m[key];
         });
         $.Msg("[BT-Note] " + JSON.stringify(info));
@@ -149,6 +150,12 @@
             if (next) {
                 hover = next;
                 hover.start = Date.now();
+                // A fresh panel can appear before the first delayed show.
+                hover.progress.visible = false;
+                if (observeOnly) {
+                    // A short visit can end before the browser reports boot.
+                    $.Msg("[BT-Control] " + JSON.stringify({at:Date.now(),start:hover.start,chars:hover.text.length}));
+                }
                 if (!client) {
                     client = ctx.FindChildTraverse("BuildTranslatorBrowser");
                     $.RegisterEventHandler("HTMLStartRequest",client,function () { return false; });
