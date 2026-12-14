@@ -21,6 +21,10 @@ To change your selection later, open **Manage files** in **Mods Library**
 and click **Apply** after making your changes. If another skin replaces a
 hero's model or top-bar portrait, leave that hero unchecked to keep the skin.
 
+![DMM's Manage Files window with only Baba and Calico selected out of 44 heroes](docs/manage-files.png)
+
+*Only worried about Baba and Calico? We've got you covered. This is the Manage Files screen after installation.*
+
 ## Current status
 
 The release targets Steam build `27334807` and covers 44 playable heroes.
