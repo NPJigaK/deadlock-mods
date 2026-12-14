@@ -2,122 +2,303 @@
 
 **Scope** `modules/chat-translator/`
 
-**Status** Draft
+**Status** Draft. The chat integration, model and match performance are
+unverified. The checks below define evidence to collect.
 
 ## Context
 
-A player wants to type a call in their own language and have other
-players receive it in English. Sending the original and following up with a
-translation would post twice. A late translation can also change the
-meaning of a time-sensitive call.
+A player typing a call in their own language wants other players to
+receive it in English. Posting a correction would leave both messages
+visible. Waiting for confirmation would keep the player out of the
+action. Sending translations in completion order could reverse a call.
 
 ## Decision
 
-The first release covers the player's own typed messages in team chat
-and all-chat during a match. Leave incoming messages, spectator chat,
-pings and voice alone. Running Kind Chat alongside this mod is unsupported
-because both would need control of the same submission.
+Translate the player's own typed team and all-chat messages during a
+match. Leave incoming text, spectator chat, pings and voice alone. The
+first release does not support running Kind Chat alongside this mod.
+Both would need control of the same submission.
 
-**Submit once and return to play immediately.** On the normal send action,
-capture the message and its destination, close the composer and release
-input focus without waiting for translation. Committing a word with an
-input method editor (IME) must never count as submitting a message.
+**Submit once and return to play immediately.** Only the normal send action
+commits a message. Capture its destination and text, close the composer
+and release input focus without waiting for language detection or
+translation. Typing, committing a word with an input method editor (IME)
+and cancelling a draft must never send anything.
 
-**Keep one first-in, first-out queue for both channels.** Enqueue every
-submission before deciding whether it needs translation.
-Each entry carries its own text, destination and submission ID. A result
-can become ready out of order. Only the head of the queue can be handed
-to the game. As soon as it is ready, submit it once and advance the queue.
-
-**Detect the source language automatically.** Mark English and ambiguous
-text such as `gg`, `Ivy` or `mid?` ready without changing it. This may
-leave some short foreign phrases untranslated. When the non-English
-meaning is clear, use a multilingual model to translate the full message
-into English, including mixed-language calls. A complete translation
-makes the entry ready to send.
-
-**Fall back to the original on error or timeout.** Start the timer when
-translation begins. Exclude time spent waiting in the queue. Set the
-limit by input character count, using measured times for short and long
-messages. On failure or expiry, mark the entry ready with the original
-text. Only the first outcome counts. Ignore a late translation even if
-the entry is still waiting to be sent.
-
-**Let the chat UI own the send.** The translator returns text for a
-specific submission. It cannot choose an audience or send a message.
-Recheck the original session and destination at handoff. Remove invalid
-entries and ignore their replies. If the game rejects a send or its
-outcome is unknown, do not retry it with the original text.
-
-### First experiment
-
-Try a small multilingual model in the game's embedded browser.
-Follow [Build Translator's separation of responsibilities](0003-separate-translation-work-from-game-state-and-display.md)
-by keeping model preparation and inference separate from the chat UI.
-Prepare the model before play and start with one inference at a time.
-Run inference locally on submitted text. No model or package has been
-selected.
-
-Build Translator [stops inference during matches](../modules/build-translator/RUNTIME.md#game-states).
-Its [Hideout measurements](../modules/build-translator/README.md#paired-menu-comparison)
-cover English shop notes translated into Japanese. They do not establish
-how fast a chat message can be translated into English during a match.
-
-## Consequences
-
-The player can resume play without a second confirmation. A slow first
-message delays even an English follow-up. Sending whichever finishes
-first could reverse a call. For example, if the player submits
-`今は入らないで` and then `go now`, the game should receive the following
-messages in order.
+**Keep one first-in, first-out queue for both channels.** Preserve input
+order across languages. If the player submits `今は入らないで` followed by
+`go now`, the game must receive the following handoffs in order.
 
 | First translation | First handoff | Second handoff |
 | --- | --- | --- |
 | Succeeds | `Don't go in yet.` | `go now` |
 | Fails or times out | `今は入らないで` | `go now` |
 
-Fallback preserves the call but exposes the player's original wording.
-The timer must keep running if the translator stops responding. Test a
-stalled first request followed by a second request and a late success
-for the first. The queue must advance without a third message.
+**Keep the chat UI in control of sending.** Only the UI can submit to the
+game. The translator returns text for one request. It cannot choose a
+destination or trigger a send. Preserve the game's own chat permissions,
+limits and rejection behavior. The ordering guarantee ends at handoff.
 
-### Checking the chat integration
+### What the player installs
 
-The first integration check is whether the game UI can hold the original
-submission, release focus and submit a replacement once to the original
-audience without reopening chat or disturbing a new draft. This
-capability is unverified. Use authored messages and a simulated recipient
-to check these cases before considering any live send.
+Deliver **one mod through Deadlock Mod Manager (DMM)**. No companion app,
+local server, API key, manual model placement or developer tools. Bundle a
+verified model or obtain it automatically during first setup. Either route
+must translate a new message locally after a full restart with the model
+host unavailable. Deadlock's normal game connection is separate.
 
-- Open all-chat while a team message is being translated. The first
-  message must still go only to the team.
-- Submit the same text twice. Each submission should produce one message
-  even if a translation callback fires twice.
-- End the session with a translation pending. Neither a late result nor
-  a timeout may send text into another session.
+Choose a route after verifying redistribution or download terms, supported
+devices, storage requirements and restart behavior. Prefer the smaller
+initial transfer when both pass the same checks. Pin the model, tokenizer
+and runtime versions. Verify expected sizes and hashes before activation.
+Retain a tested rollback path until the replacement passes an uncached
+translation. Do not fetch or replace assets during play.
 
-### Evaluating a model
+Show setup progress, failure and recovery outside a match. Tell the player
+before use that failures can send their original wording. If setup is
+incomplete, a device is unsupported or the model cannot load, keep chat
+usable and indicate locally that originals will be sent.
 
-Start with Japanese-to-English quality and latency. Check negation,
-timing and mixed-language calls. For example, `Ivy、あと5秒待って`
-should become something like `Ivy, wait 5 more seconds.` Preserve the
-name and the five-second wait. Check that `wait 5s` stays unchanged.
-Japanese results alone cannot establish quality for other languages.
+### Data boundaries
 
-Measure the time from submission to regaining control separately from
-the time to hand the message to the game, including queue wait.
-Aim for less than a second for a typical short call. Report first use
-and steady use separately. This target has yet to be measured. It does
-not set a send deadline.
+Keep the submitted body on the player's PC until the normal game handoff.
+Send no text to a translation service, download host or analytics endpoint.
+Give the model only this submission's text and fixed translation context.
+Do not retain chat history, write bodies to logs or reuse conversation
+state. Release message data on handoff or discard. Keep model assets
+separate from message data. Use authored fixtures and follow the
+[evaluation data policy](0002-separate-private-evaluation-data.md).
 
-Compare frame times with translation off, with the model idle and during
-bursts of short messages. Check memory use and slow frames as well as
-translation speed. Reject a fast candidate that reverses a call such as
-`入らないで` into `Go in.`
+## Implementation order
 
-## Open questions
+### 1. Prove the chat path before selecting a model
 
-- Can the game UI defer a send while preserving its destination and
-  returning control to the player?
-- Which local model meets the quality and performance goals, and what
-  time limits do its measurements support for each input length?
+Start with a delayed, fixed translation and a simulated recipient. Trace
+the native submit event, text and destination, the point at which the
+original can be withheld, focus release and a later handoff independent
+of the current composer. Find a reliable session boundary and distinguish
+player submissions from the mod's own handoffs. Record the client version,
+UI entry points, observed behavior and unsupported assumptions.
+
+For example, submit a team message, return to movement and open a new
+all-chat draft before the delayed reply. The team must get one replacement
+and the draft must remain intact. If the only available send action consumes
+the currently open draft, this test fails. That would be an integration
+constraint, separate from a network failure after a valid handoff.
+
+A simulated recipient can prove ordering but cannot prove what the game
+accepts. Verify the same path in an authorized controlled session before
+declaring it viable. Never send test messages to unsuspecting players.
+If a required capability is missing, document the smallest failing case,
+what was tried and which player guarantee would change. Explore alternatives
+within the installation and interaction constraints. Return for a design
+decision if none works. Do not substitute a demo for the missing capability.
+
+### 2. Implement ordered delivery and recovery
+
+#### Message lifecycle
+
+1. **Accept.** Before detection, assign a monotonically increasing ID
+   within a session and bind it to the submitted body and channel. A new
+   draft cannot change that binding. Two identical submissions get two IDs.
+2. **Classify.** Pass English and ambiguous shorthand through unchanged.
+   Automatically translate clear non-English meaning, including mixed text.
+   Latin letters alone do not establish English. Bound detection as part
+   of the translation attempt so it cannot stall the head indefinitely.
+3. **Resolve once.** Complete the entry with either validated English or
+   the original. A failure or expired deadline selects the original.
+   Ignore every later completion for that entry, even while it waits.
+4. **Drain in order.** Only a ready head can be handed off. Recheck its
+   session, destination and permission immediately before sending. Discard
+   invalid entries. Mark the attempt consumed before invoking the game so
+   a synchronous callback cannot duplicate it. Keep the mod's own handoff
+   out of the player submit path. Advance without waiting for another key.
+5. **Dispose.** Never retry a rejected or uncertain send with either body.
+   Preserve native feedback. If it is missing, distinguish a rejected send
+   from unknown delivery locally. On disconnect, session loss, disable or
+   teardown, invalidate pending work and timers. Ignore earlier callbacks
+   even if a new session reuses an ID.
+
+#### Translation failures and recovery
+
+Use one inference at a time initially. Start a deadline when the translation
+worker takes an entry, before detection. Exclude time waiting for a worker.
+Keep the timer independent of inference. Treat a result at or after its
+deadline as late even if the timer callback has not run.
+
+When a request fails or expires, resolve it with the original. Continue
+translating queued entries if the worker is confirmed ready. If the worker
+crashes, loses its device or cannot confirm readiness, retire it. Ignore
+its replies and use originals for all unresolved entries. Preserve ready
+results. Drain in order without waiting for cancellation. While
+unavailable, pass new entries through the same queue unchanged and show
+a local status once. Do not start a second model alongside a stuck one.
+Resume after a safe reset and successful self-check outside play.
+
+Set a finite queue capacity before testing. If a new submission would
+overflow it, resolve pending work with originals, preserve ready results
+and drain in order. Accept the new entry only if there is room. Otherwise
+notify the player locally and retain the unsent draft for recovery without
+stealing focus. Never silently evict earlier entries. Test at capacity
+and one entry beyond it.
+
+#### Required checks without a game or model
+
+Use a fake clock, a translator that can hang or reply out of order, and
+a recording recipient. Assert the exact sequence of attempted handoffs
+including destination and body. Check that no later callback adds another.
+
+| Scenario | Required result |
+| --- | --- |
+| IME commit, Escape, then a real submit | Only the submitted message enters the queue. |
+| Hold a team call, open all-chat and start typing | The first result goes only to team. The second draft and focus survive. |
+| Team A, all B, team C finish C, B, A | A, B, C once each to their original channels. |
+| Two identical submissions and duplicate callbacks | Two handoffs in order. Re-entering the submit handler during handoff creates no third entry. |
+| A hangs, B needs translation, C is English | At A's deadline send A, B and C in order as originals without further input, even if A never releases its worker. Ignore late A. |
+| Result just before, exactly at and after expiry | Only the first case uses the result. Test with the timeout callback deliberately delayed. |
+| Session lost, old callback and timeout after reconnect | No old handoff. A new submission with the same ID still works. |
+| Destination invalid, game rejects or outcome unknown | Skip invalid destinations. Never retry an attempted send. The next valid entry progresses. |
+| Invalid output, including empty, truncated and over-limit text | One original handoff followed by a successful translation on the same healthy worker. |
+| Worker dies, then restarts outside play | Pending originals drain. A new worker can translate. A late old reply cannot affect it. |
+| Missing, interrupted or corrupt model setup | No inference on unverified assets. Preserve a working installation or pass through originals. |
+
+### 3. Select and verify the translation engine
+
+#### Validating translations
+
+Accept one complete, nonempty, plain-text message within the game's
+verified send limit. Check the actual unit on the target client. Test the
+boundary with both Latin and multibyte text. Reject incomplete generation,
+explanations, multiple alternatives, added lines, abnormal loops, control
+characters and output that would be interpreted as a command. On invalid
+output use the original once, subject to the game's own checks. Never
+truncate or split a translation to fit. Rejecting a bad result must not
+disable a healthy worker.
+
+Freeze authored development, regression and unseen sets separately.
+Include slang, misspellings, short replies and long text. Keep paraphrases
+together. Review the final text sent for meaning, allowing natural variants.
+
+| Input | Required behavior |
+| --- | --- |
+| `gg`, `Ivy`, `mid?`, `wait 5s` | Preserve each exactly. |
+| `今は入らないで` | Keep the negative instruction and timing. |
+| `俺が行く` | The speaker will go. Do not instruct someone else to go. |
+| `右じゃなくて左` | Choose left and reject right. |
+| `Ivy、あと5秒待って` | Ask Ivy to wait five more seconds. |
+| `necesito ayuda` | Recognize a request for help despite all-Latin input. |
+
+Prioritize Japanese to English. Verify at least one other source language
+and list tested pairs separately from model claims. Keep a record of
+missed translations, English rewrites, fallbacks and changed meaning.
+A fallback on a clear supported call does not count as translation success.
+
+Require all fixed examples to pass. On unseen inputs reject changes to
+speaker, target, action, negation, direction, timing, quantity or conditions.
+Fail an English rewrite or an invented instruction. Mark disputed meanings
+unverified. After tuning, keep the failure as a regression and use fresh
+unseen examples. Never claim that a runtime format check proves fidelity.
+
+#### Model and performance checks
+
+Try a small multilingual model in the game's embedded browser first.
+Follow [Build Translator's separation of responsibilities](0003-separate-translation-work-from-game-state-and-display.md)
+for the model and UI. Its [runtime](../modules/build-translator/RUNTIME.md#game-states)
+stops inference during matches. Its [Hideout measurements](../modules/build-translator/README.md#paired-menu-comparison)
+do not qualify a model for this workload. Prepare the model before play.
+
+Compare candidates on identical inputs and a fixed reference configuration.
+Record first use, steady use and bursts separately. Include cold start,
+long messages, model loss and recovery. Measure submit to focus release,
+worker time, queue wait and submit to game handoff separately. Include
+failures and timeouts in the report. Never count a fast fallback as a fast
+translation.
+
+Calibrate deadlines by Unicode code point count on successful translations
+before the final run. Record the ranges, sample counts, observed tail
+latencies and chosen finite limits. Use a monotonic clock. Repeat at each
+boundary with the final model. A typical short call should reach the game
+in under one second including queue wait. This target is separate from
+worker deadlines.
+
+Alternate matched runs without the mod, with the model unloaded, with it
+idle, translating single messages, translating bursts and recovering.
+Compare frame times, slow frames, RAM, VRAM and input response. Repeat
+suspected regressions with the same settings. Check for growth over
+repeated match transitions and recovery after shutdown.
+
+#### Proposed acceptance thresholds for the first comparison
+
+These draft thresholds are proposals. No results have been measured.
+Freeze hardware, game build, settings, test inputs and limits before ranking
+candidates. Use a recording sink for bulk tests to avoid posting to chat.
+Record any revision of the criteria and repeat the comparison.
+
+- **Meaning.** Reserve at least 50 previously unseen clear Japanese calls,
+  20 in another supported language and 20 English or ambiguous controls.
+  Inspect all outputs against the source. Require at least 95% faithful
+  English translations per non-English set, all controls unchanged and
+  zero critical meaning changes. Count failures in the denominator.
+- **Latency.** Use at least 100 fresh, clearly translatable Japanese calls
+  of 1–30 code points during steady play. Require at least 95% to reach handoff
+  with a valid translation in under one second. Report median, p95, p99,
+  worst case and fallback count. Separately report a cold request and a
+  burst of three submissions within one second using a simulated recipient.
+- **Game impact.** Repeat each comparison in three matched pairs. Use
+  equal observation windows covering the same activity. Reject a candidate
+  if p99 frame time worsens by over 5% against stock in at least two
+  pairs for any workload. Reject a reproducible input stall, crash,
+  memory exhaustion or sustained growth across repeated sessions. Require
+  focus release by the next UI frame regardless of inference.
+- **Selection.** Disqualify any candidate that fails a mandatory check.
+  Among passing candidates prefer fewer meaning errors, then smaller
+  frame-time impact, then lower p95 latency. If none passes, report the
+  failed cases and continue testing alternatives within scope. Do not
+  relax requirements silently.
+
+### 4. Verify the installed mod and report completion
+
+Record the tested commit, game and DMM versions, OS, hardware, settings,
+model identifiers and checksums. For each check record expected and
+observed results and mark it passed, failed or unverified. Keep synthetic
+checks, game observations and estimates separate.
+
+- **Clean build.** Follow [Development](../DEVELOPMENT.md). Create the
+  module README with public prerequisites, exact build, check and package
+  commands, supported configurations, limitations and a link here. Update
+  the catalog with the implementation. Rebuild from a clean checkout and
+  run the offline checks without private data, game, model or GPU.
+- **Integration.** Demonstrate both channels on the target client with
+  controlled recipients in an authorized session. Verify the original is
+  withheld, focus returns, the replacement arrives once, a new draft is
+  untouched and session changes cancel pending work.
+- **Package.** Inspect the DMM archive, endpoints, dependencies, required
+  notices and redistribution terms. Install from the archive on a clean
+  system. Demonstrate first use, offline translation after restart, a
+  failed update and recovery. Check disable, re-enable and removal. Stock
+  chat must work after removal. Account for residual assets and verify a
+  documented cleanup path that preserves unrelated data.
+- **Report.** Provide the package checksum, commands, acceptance results,
+  model comparison and unresolved limitations. Require all steps above
+  to pass, including the offline suite, output checks and agreed performance
+  limits. A failed or unverified check blocks a completion claim. Record
+  the smallest missing observation and how to obtain it. A demo or a
+  successful build alone is insufficient.
+
+This record grants no permission to run the game, send real messages,
+publish a test endpoint or distribute a release. Keep working on independent
+offline checks when a live step needs authorization.
+
+## Consequences
+
+One action returns control immediately. A slow message can delay a later
+English reply, even on the other channel. Original-text fallback keeps chat
+available but exposes the player's wording. Passing ambiguous text through
+can leave short foreign phrases untranslated. Local inference avoids a
+remote translation dependency but competes with the game for resources.
+
+The implementer may choose the internal layout, language detector, model,
+runtime, quantization, packaging route and measured timeout values within
+these requirements. Record the evidence for those choices. Revisit this
+decision before changing the send interaction, ordering, audience, privacy
+boundary, fallback or installation requirements.
