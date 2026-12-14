@@ -140,6 +140,12 @@ bands overlap, their weighted changes from 1 add together. Check the
 eyebrows, glasses and hair from the front, then inspect the back of the
 head from the player's usual angle.
 
+When the brim rests on bulky hair, adjust `HAIR_FITS` in
+[removals.py](roster/removals.py). Each fit lowers and narrows the hair
+above a chosen height. Check the affected vertex count at each level of
+detail. Inspect the compiled model for the final fit, since the placement
+preview uses the original hair.
+
 Painted layers use native pixels from the top left. `fit` sets the scaled
 width, height and x/y offsets. `top` and `cut` trace the crown and brim.
 `shiftY` moves the painting vertically. `transition` sets the feather radius.
