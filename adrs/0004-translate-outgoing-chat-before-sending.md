@@ -2,8 +2,8 @@
 
 **Scope** `modules/chat-translator/`
 
-**Status** Draft. The chat integration, model and match performance are
-unverified. The checks below define evidence to collect.
+**Status** Accepted on 2026-12-14. The chat integration, model and match
+performance are unverified. The checks below define evidence to collect.
 
 ## Context
 
