@@ -238,12 +238,22 @@ automatically recover from verified local files and check a fresh authored
 translation before resuming. Bound recovery attempts and explain failure
 with a manual retry in the menu. Rebuild demand from visible entries.
 
-### Experiment with queueing and reading time
+### One queue for live chat and history
 
-Queue translation work only. Show the original on arrival. Start with
-the oldest eligible visible request and skip queued work once no visible
-entry needs it. A ready result can update its own entry immediately,
-even if earlier requests are pending.
+Show the original immediately. Put all new inference jobs in one
+first-in, first-out queue. Use enqueue order across live chat and
+history. When several history entries become visible together, enqueue
+them in display order, top to bottom. New arrivals join the tail.
+Never promote, interrupt or reorder jobs based on message age or source.
+
+Cache hits bypass the queue. Joining an identical pending job preserves
+its position. Recheck eligibility before dispatch and skip jobs with no
+remaining visible requests. When the queue is full, keep existing jobs
+in order and show only the original for a new request that cannot join
+one. A result can update its own entry as soon as it is ready. The queue
+controls inference order, never the order of chat entries.
+
+### Experiment with reading time
 
 Compare the game's normal fade timing with a small extension for a
 translation that appears just before its entry fades. Add only the
@@ -349,9 +359,10 @@ exists. Memory hits avoid later calls during the same game run. A saved
 translation helps after restart only if it survives eviction and matches
 a new request. Loading unused entries can displace more useful ones.
 
-An unread message can leave the screen untranslated. Opening history
-may require a short wait for its first translation. Updating the original
-entry keeps the conversation in order even when results arrive out of order.
+Opening history can delay the next live translation. A single queue
+makes dispatch predictable and prevents later arrivals from continually
+overtaking earlier requests. A live message may fade untranslated.
+Reopening it in history can request translation again.
 
 Reserving space keeps short calls stable at the cost of showing fewer
 messages. A translation that wraps or a failed request that collapses
@@ -372,8 +383,7 @@ result has been verified in the game.
 1. **Prove chat access first.** Start with authored events. Confirm that
    the actual UI can distinguish local, remote and preset messages,
    respect mutes, bind visible entries to sessions and detect row reuse.
-   A mock alone
-   cannot establish this. Leave uncertain entries untouched.
+   A mock alone cannot establish this. Leave uncertain entries untouched.
 2. **Try simulated translations in the UI.** Exercise live chat and
    history with delayed replies before choosing a model. Check that the
    original remains readable and the mod never sends or redirects chat.
@@ -408,6 +418,18 @@ immediately show only their originals, with no new inference. Deliver
 the old reply and check that neither row changes. Repeat with a different
 supported target, a rapid switch back and a game language change in both
 automatic and explicit modes. An explicit target must stay selected.
+
+### Queue order checks
+
+Queue five distinct visible history requests, then a live `back now`.
+With room in the queue and all six still eligible, dispatch the live
+request sixth. A cache hit during the wait should display immediately.
+
+Repeat with dispatch paused. Add a live message matching the third job.
+It must share that job without moving it. Close history while both live
+entries remain visible. Resume and dispatch only the third job followed
+by `back now`. In a separate run with a full queue, check that no older
+job is displaced by a new one.
 
 ### Failure and recovery checks
 
