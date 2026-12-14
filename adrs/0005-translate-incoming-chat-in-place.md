@@ -65,8 +65,8 @@ Pause transfers, verification, retries and model changes on match
 acceptance, loading, play, reconnect or loss of game state, even if the
 acceptance event was missed. Keep a ready, compatible model available
 for chat inference under load control. If none is ready, serve cache
-hits and originals for that
-match. Resume setup automatically on confirmed menu return, reusing
+hits and originals for that match. Resume setup automatically on
+confirmed menu return, reusing
 verified files and restarting any incomplete file from the beginning.
 
 Apply [model replacements](../modules/build-translator/RUNTIME.md#replacing-a-model)
@@ -109,6 +109,14 @@ incoming messages in Japanese.
 The proposed default setting is **Use game language**. In this mode the
 target follows changes to the game language. An explicit choice takes
 precedence until the player selects **Use game language** again.
+
+When the effective target changes, immediately remove old translations,
+spinners and pending display requests from live chat and open history.
+Recheck visible messages only. Restore the normal original for messages
+that no longer need translation, display valid hits and queue the remaining
+eligible messages. Preserve the original order and fade times. An older
+request cannot change the new display, even if the player switches back.
+Use this same transition when following a game language change.
 
 ### Messages that need no translation
 
@@ -355,6 +363,13 @@ hit and a request already running in view. Expect one new job. Scroll
 and close history while it runs. Verify that no hidden row starts new
 work and no late reply overwrites a different message.
 
+With Japanese selected, show one translated English message and another
+awaiting translation. Switch to English without scrolling. Both must
+immediately show only their originals, with no new inference. Deliver
+the old reply and check that neither row changes. Repeat with a different
+supported target, a rapid switch back and a game language change in both
+automatic and explicit modes. An explicit target must stay selected.
+
 ### Failure and recovery checks
 
 Simulate a stalled job, a second entry waiting on it, a distinct queued
@@ -420,6 +435,33 @@ locally with a healthy engine. Check for attempted requests even when
 blocked. Record the outcomes without retaining message contents.
 
 ### Performance and reading time
+
+The provisional first-release targets for short, uncached live calls
+under normal match load are **at least 90% visible within two seconds**
+and **median latency at most one second**. Both must pass for each
+supported language pair under test. These are evaluation targets, not
+per-message timeouts or measured results.
+
+Before the acceptance run, fix the authored short-call set, devices,
+normal-load scenarios, sample sizes and tolerances for frame times and
+input delay against a translation-off baseline. Define normal load from
+the scenario and baseline, independently of the mod's scheduling choices.
+Start with a working installation and an empty translation cache. Use
+distinct messages that require translation, including the first after idle.
+
+Measure from receipt to the first complete, faithful translation visible
+on the correct entry, including queue and display time. Count every test
+call, including false skips, failures, load pauses and calls that fade
+untranslated. Treat missing or incorrect results as infinite latency
+for both targets. A later history translation cannot rescue a live miss.
+Report counts as well as percentages. For example, among 100 calls,
+89 correct results within two seconds fail even if all 89 took under
+one second.
+
+Require both the translation targets and the agreed gameplay tolerances.
+Report overload bursts separately and verify that new uncached calls
+translate again after load recovers with a healthy engine. A cache-only
+run cannot pass. Record and justify any target revision before retesting.
 
 Compare translation off, an idle model, fixed scheduling and adaptive
 scheduling with the same bursts. Include a long request, a cache hit
