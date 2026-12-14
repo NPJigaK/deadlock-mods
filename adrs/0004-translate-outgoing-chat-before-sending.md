@@ -70,6 +70,26 @@ before use that failures can send their original wording. If setup is
 incomplete, a device is unsupported or the model cannot load, keep chat
 usable and indicate locally that originals will be sent.
 
+### Model residency
+
+Keep **one small multilingual model ready for the whole match**. Retain
+the worker and weights across quiet periods. Run inference only for
+submitted text during play. No idle expiry, periodic warm-up, speculative
+translation or per-frame polling to keep the worker alive.
+
+| Transition | Required behavior |
+| --- | --- |
+| Main menu or matchmaking | For a new worker, verify local assets, load one model and warm it up with an authored short call through the real translation path. Validate and discard the result without posting it. A loader notification alone does not establish readiness. |
+| Match accepted | Give the game priority. Keep a ready worker. If preparation is incomplete, cancel it where safe, invalidate late completions and indicate that originals will be sent for this match. Never delay entry. |
+| Loading, play or reconnect | No model loads, downloads, replacements or backend switches. Reuse only a confirmed healthy resident worker. If it is lost, keep chat usable with originals until safe recovery outside play. |
+| Match ends | Invalidate the old session and discard queued messages and request state. Reassess resources in the menu. Reuse a healthy worker for the next match when possible. |
+| Mod disabled or game exits | Stop work and release the worker and runtime allocations. Keep verified files for offline reuse when disabled. |
+
+Separate worker readiness from permission to translate. A reconnect,
+successful preparation or reuse across matches cannot override a pause
+that requires **Resume translation**. Never reuse a previous session's
+message bindings.
+
 ### Data boundaries
 
 Keep the submitted body on the player's PC until the normal game handoff.
@@ -217,6 +237,9 @@ including destination and body. Check that no later callback adds another.
 | Double-click Resume, then fail the readiness check | One check runs. Chat stays usable in original mode with a reason shown. |
 | Resume successfully during play | Only new messages translate. A stale incident cannot immediately pause translation again. |
 | Worker dies, then resets outside play | Pending originals drain. Resume requires a healthy worker and player action. Old replies are ignored. |
+| Match accepted before warm-up completes | Entry proceeds. A late success cannot enable translation or post the warm-up text. New messages use originals. |
+| Ready worker, then 30 simulated minutes without chat | No inference, unload or reload. The next submitted call uses the same worker. |
+| Reconnect with the worker present or lost | Discard pending messages. Reuse only a healthy worker when permitted. Never load a replacement during play. |
 | Missing, interrupted or corrupt model setup | No inference on unverified assets. Preserve a working installation or pass through originals. |
 
 ### 3. Select and verify the translation engine
@@ -262,7 +285,11 @@ Try a small multilingual model in the game's embedded browser first.
 Follow [Build Translator's separation of responsibilities](0003-separate-translation-work-from-game-state-and-display.md)
 for the model and UI. Its [runtime](../modules/build-translator/RUNTIME.md#game-states)
 stops inference during matches. Its [Hideout measurements](../modules/build-translator/README.md#paired-menu-comparison)
-do not qualify a model for this workload. Prepare the model before play.
+do not qualify a model for this workload. Compare CPU (including
+WebAssembly SIMD), GPU and feasible mixed configurations. Select the
+backend before the match.
+Include small translation-specific models and quantized variants. Judge
+them by measured quality and game impact. Residency does not require GPU use.
 
 Compare candidates on identical inputs and a fixed reference configuration.
 Record first use, steady use and bursts separately. Include cold start,
@@ -277,6 +304,28 @@ latencies and chosen finite limits. Use a monotonic clock. Repeat at each
 boundary with the final model. A typical short call should reach the game
 in under one second including queue wait. This target is separate from
 worker deadlines.
+
+#### Verifying residency
+
+- Verify that the same worker survives the menu-to-match transition.
+  Record loads, warm-ups and translation requests separately. Exercise
+  incomplete setup as a separate fault test.
+- Time an unseen short call at match start, after 15 and 30 minutes
+  without chat in separate runs, and after reconnect with a ready worker.
+  Report each condition separately from steady play. Require a valid
+  English handoff in under one second without reloading in each of these
+  checks. Count unexpected unavailability and original fallbacks as misses.
+- Compare 30 minutes of no chat against stock play and the unloaded mod,
+  including busy scenes and limited memory. Require zero idle inference
+  and apply the same game-impact checks as for active translation.
+- Across three consecutive matches, check for duplicate workers, stale
+  replies and retained allocations. Verify actual resource release after
+  disable and exit. A closed panel alone does not prove release.
+
+If idle residency alone harms play, try a smaller model, lower precision
+or a different CPU/GPU allocation and repeat the quality and performance
+checks. Pausing inference leaves resident memory occupied. If only active
+translation causes hitches, reduce inference cost and retest.
 
 #### Measuring game impact
 
@@ -316,6 +365,20 @@ Freeze hardware, game build, settings, test inputs and limits before ranking
 candidates. Use a recording sink for bulk tests to avoid posting to chat.
 Record any revision of the criteria and repeat the comparison.
 
+Use these figures to prioritize candidates. Exceeding a comparison
+reference alone does not disqualify a model. Measure transfer size
+separately from additional idle and peak memory relative to stock.
+
+| Metric | Aim | Comparison reference |
+| --- | ---: | ---: |
+| Model download, including bundled weights | 100 MB or less | 500 MB |
+| Additional VRAM | 256 MiB or less | 512 MiB |
+| Additional RAM | 512 MiB or less | 1 GiB |
+| Median short-call latency | 200 ms or less | 500 ms |
+| Short-call p95 latency | 500 ms or less | Under 1 s |
+
+Apply the following acceptance checks independently of those preferences.
+
 - **Meaning.** Reserve at least 50 previously unseen clear Japanese calls,
   20 in another supported language and 20 English or ambiguous controls.
   Inspect all outputs against the source. Require at least 95% faithful
@@ -324,7 +387,8 @@ Record any revision of the criteria and repeat the comparison.
 - **Latency.** Use at least 100 fresh, clearly translatable Japanese calls
   of 1–30 code points during steady play. Require at least 95% to reach handoff
   with a valid translation in under one second. Report median, p95, p99,
-  worst case and fallback count. Separately report a cold request and a
+  worst case and fallback count. Check first use and post-idle calls
+  separately as described above. Report cold setup outside play and a
   burst of three submissions within one second using a simulated recipient.
 - **Sustained impact.** Use three matched pairs per workload and scene,
   with equal windows of at least 1,000 presented intervals per run. Use
@@ -373,10 +437,10 @@ checks, game observations and estimates separate.
   documented cleanup path that preserves unrelated data.
 - **Report.** Provide the package checksum, commands, acceptance results,
   model comparison and unresolved limitations. Require all steps above
-  to pass, including the offline suite, output checks and agreed performance
-  limits. A failed or unverified check blocks a completion claim. Record
-  the smallest missing observation and how to obtain it. A demo or a
-  successful build alone is insufficient.
+  to pass, including the offline suite, residency and release checks,
+  output checks and agreed performance limits. A failed or unverified
+  check blocks a completion claim. Record the smallest missing observation
+  and how to obtain it. A demo or successful build alone is insufficient.
 
 This record grants no permission to run the game, send real messages,
 publish a test endpoint or distribute a release. Keep working on independent
@@ -389,9 +453,12 @@ English reply, even on the other channel. Original-text fallback keeps chat
 available but exposes the player's wording. Passing ambiguous text through
 can leave short foreign phrases untranslated. Local inference avoids a
 remote translation dependency but competes with the game for resources.
+Keeping weights resident costs memory even in a silent match. Loading
+on first send or unloading after inactivity would move setup work onto
+the next call, potentially during a busy fight.
 
 The implementer may choose the internal layout, language detector, model,
 runtime, quantization, packaging route and measured timeout values within
 these requirements. Record the evidence for those choices. Revisit this
 decision before changing the send interaction, ordering, audience, privacy
-boundary, fallback or installation requirements.
+boundary, fallback, residency or installation requirements.
