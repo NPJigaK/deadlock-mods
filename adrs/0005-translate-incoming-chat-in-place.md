@@ -132,9 +132,15 @@ When the effective target changes, immediately remove old translations,
 spinners and pending display requests from live chat and open history.
 Recheck visible messages only. Restore the normal original for messages
 that no longer need translation, display valid hits and queue the remaining
-eligible messages. Preserve the original order and fade times. An older
-request cannot change the new display, even if the player switches back.
-Use this same transition when following a game language change.
+eligible messages. Preserve the original order and fade times. Apply
+this transition to automatic language changes as well.
+
+Separate a display request from the inference job it waits for. An old
+display request can never update a row again. If the player switches
+back, have the fresh request join a still-running job with the exact same
+translation settings. Require the same session and a healthy worker,
+and exclude cancelled, expired or invalidated jobs. Deliver only to
+current requests after rechecking the entry and target.
 
 ### Messages that need no translation
 
@@ -188,6 +194,14 @@ valid translations. A failed job must leave the next request free to retry.
 Cap both entries and bytes, evicting the least recently used results.
 Keep the cache independent of model residency. Discard pending bindings
 at session end. A late callback cannot satisfy a new job for the same text.
+
+Keep visibility checks, simple skip rules and cache lookup available
+without the inference worker. Use the exact input and locally available
+settings to find a candidate. Retain the detection decision and applied
+hints with the result if the worker produced them. Reuse only when the
+detector, glossary and other relevant versions still match. Run any
+worker-dependent language check only on a miss. If the worker is down
+and no compatible hit exists, show the original immediately.
 
 Test a small persistent set of recurring translations in addition to
 the memory cache. Load it into the same memory budget at the idle menu
@@ -247,8 +261,13 @@ them in display order, top to bottom. New arrivals join the tail.
 Never promote, interrupt or reorder jobs based on message age or source.
 
 Cache hits bypass the queue. Joining an identical pending job preserves
-its position. Recheck eligibility before dispatch and skip jobs with no
-remaining visible requests. When the queue is full, keep existing jobs
+its position. When the last visible request leaves a queued job, remove
+the job immediately from both the queue and the lookup for pending work.
+Free its slot even while dispatch is paused. A later request for that
+text joins the tail as a new job. Keep jobs with other visible requests.
+An already running job that cannot stop safely may finish.
+
+Recheck eligibility before dispatch. When the queue is full, keep existing jobs
 in order and show only the original for a new request that cannot join
 one. A result can update its own entry as soon as it is ready. The queue
 controls inference order, never the order of chat entries.
@@ -416,8 +435,13 @@ With Japanese selected, show one translated English message and another
 awaiting translation. Switch to English without scrolling. Both must
 immediately show only their originals, with no new inference. Deliver
 the old reply and check that neither row changes. Repeat with a different
-supported target, a rapid switch back and a game language change in both
-automatic and explicit modes. An explicit target must stay selected.
+supported target and a game language change in both automatic and explicit
+modes. An explicit target must stay selected.
+
+In a separate run, switch from Japanese to English and back while the
+original Japanese job is still running. Expect one inference and exactly
+one update through the fresh Japanese request. Repeat with a worker
+failure between switches. The old reply must never update a row or cache.
 
 ### Queue order checks
 
@@ -431,13 +455,20 @@ entries remain visible. Resume and dispatch only the third job followed
 by `back now`. In a separate run with a full queue, check that no older
 job is displaced by a new one.
 
+Pause a two-slot queue holding history A then live B. Close history and
+enqueue live C before resuming. Expect B then C. Repeat with C identical
+to A. It must still follow B because the original A lost its last request.
+
 ### Failure and recovery checks
 
 Simulate a stalled job, a second entry waiting on it, a distinct queued
 call and a cache hit. Keep history open. With no new messages, the
-watchdog must clear all spinners and keep the hit readable. Verify zero
-restarts in play or on reconnect. Return to the menu, recover and retry
-the same text. Deliver the old reply last. It must affect neither the
+watchdog must clear all spinners and keep the hit readable. While the
+worker is down, receive the cached text again from another visible sender.
+Require an immediate translation on the new row without worker access.
+A cache miss must show the original alone. Verify zero restarts in play
+or on reconnect. Return to the menu, recover and retry the stalled job's
+text. Deliver the old reply last. It must affect neither the
 screen nor the cache. Repeat with recovery failing and check retries end.
 Separately, expire a queued entry under load and verify that fresh work
 resumes in the same match without restarting a healthy engine.
