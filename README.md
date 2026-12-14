@@ -15,13 +15,20 @@ when the title appears on the projector.
 [See the projector in the Hideout](modules/doom-projector/distribution/screenshots/01-screening-room.png)
 or [check the controls](modules/doom-projector/README.md#controls).
 
+## Tinfoil Hats for Everyone
+
+[Download Tinfoil Hats for Everyone on GameBanana](https://gamebanana.com/mods/756828)
+and [choose your heroes in Deadlock Mod Manager](modules/tinfoil-hat/README.md#choose-your-heroes).
+One ZIP covers all 44 heroes, with matching top-bar portraits and tiny hats
+for companions, including Baba's pigeon.
+
 ## Modules
 
 | Mod | What it does | Development | Availability |
 | --- | --- | --- | --- |
 | [Doom Projector](modules/doom-projector/README.md) | Play Freedoom Phase 1 in the Hideout, with sound and music. | [Build from source](modules/doom-projector/README.md#build-from-source) | [Released on GameBanana](https://gamebanana.com/mods/745004) |
 | [Build Translator](modules/build-translator/README.md) | Translate English item notes from public builds into Japanese on your PC. | [Try the WebGPU experiment](modules/build-translator/evaluation/webgpu/README.md#run) | Prototype · no download |
-| [Tinfoil Hat](modules/tinfoil-hat/README.md) | Give Deadlock heroes handmade foil hats and matching top-bar portraits. | [Build from source](modules/tinfoil-hat/README.md#development) | Prototype · no download |
+| [Tinfoil Hats for Everyone](modules/tinfoil-hat/README.md) | Give your favorite heroes fitted foil hats and matching top-bar portraits. | [Build from source](modules/tinfoil-hat/README.md#development) | [Released on GameBanana](https://gamebanana.com/mods/756828) |
 
 ## Develop a mod
 
