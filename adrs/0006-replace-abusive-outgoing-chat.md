@@ -180,10 +180,18 @@ weaken the gate or add a model to v1 to claim completion.
 
 ### Match evidence
 
-Use permitted match chat to find failure patterns and test rule changes
-privately. This is independent of the public acceptance suite. It adds no
-runtime dependency or player telemetry. If a private route or permission
-is missing, report the field check as unverified. It does not block v1.
+**Implementation handoff.** The implementer owns the field study.
+Before freezing v1 rules, investigate two questions.
+Which recurring attacks does the first rule table miss? Which ordinary
+calls, praise or self-criticism would it erase? Use permitted match chat
+offline. Never collect player telemetry through the mod.
+
+Start with a small development sample. Apply the labeling procedure
+below before using errors to change rules or write regression pairs.
+Reserve independent matches for scoring. Size that sample from the
+expected counts of labeled attacks and protected lines per channel
+and the desired interval widths. Set a collection limit and stopping
+rule before scoring. A replay count alone cannot guarantee enough cases.
 
 **Check the source first.** The [Deadlock API demo schema](https://api.deadlock-api.com/v1/matches/demo/schema)
 lists `ChatMsgEvent` separately from wheel events. A local replay check
@@ -218,11 +226,13 @@ input passed explicitly to the offline evaluator.
 3. Have two reviewers independently label the line alone without seeing
    predictions. Label clear attacks, protected text and ambiguous cases.
    Resolve disagreements before scoring. Count unresolved cases as
-   ambiguous and score them as protected. Report their number. Compare
-   frozen old and new rules on the same unseen lines. Report counts
+   ambiguous and score them as protected. Report their number. Score
+   the first frozen rules against those labels. When testing a change,
+   score both versions on the same fresh, unseen lines. Report counts
    of messages, matches and known distinct speakers, misses, false
    replacements, precision, recall and false-positive rate per channel.
-   Report paired changes with 95% intervals resampling whole matches.
+   For comparisons, report paired changes with 95% intervals obtained
+   by resampling whole matches.
    Check sensitivity to repeated speakers. Report undefined rates and
    intervals with insufficient independent matches as unavailable.
    Keep targeted and random results separate.
@@ -245,6 +255,15 @@ Follow [ADR 0002](0002-separate-private-evaluation-data.md). Keep raw
 text and identifiers out of Git, logs, public fixtures and the VPK.
 Retain only reviewed, permitted summaries. Do not publish quotes,
 per-player breakdowns or examples copied from matches.
+
+**Return a decision with the implementation PR.** For each finding,
+state which rules changed or stayed, why, and which authored tests
+cover it. Refer to rules by ID.
+Identify the tested revision, channel coverage and limitations. If access
+or permission is missing, mark the field check **unverified** and explain
+what would unblock it. If labels or independent matches are insufficient,
+mark the affected conclusions **inconclusive**. In either case, keep the
+public acceptance gate unchanged and make no claim about live accuracy.
 
 ### Response time
 
@@ -292,10 +311,13 @@ A release candidate is complete only when all of the following hold.
 - A fresh checkout with documented public prerequisites can build the
   single VPK and run the offline suite without launching the game, using
   a service or accessing private data. Document exact commands and results.
-- The chosen detector passes the required cases, quality checks, timing
-  checks and failure tests. Record the revision, fixtures, settings,
+- The detector passes the required cases, public acceptance suite,
+  timing checks and failure tests. Record the revision, fixtures, settings,
   measurements and any skipped checks. A skipped required check blocks
-  completion. No model comparison is required for v1.
+  completion.
+- Include the [match evidence](#match-evidence) decision and limitations.
+  An unverified or inconclusive field result does not block v1. No model
+  comparison is required for v1.
 - Repeat the integration checks on the final artifact. Record its SHA-256,
   game build, DMM version, hardware and observed results. Verify a clean
   install, restart, removal and restoration of normal chat. Confirm
