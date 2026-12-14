@@ -442,15 +442,42 @@ screen nor the cache. Repeat with recovery failing and check retries end.
 Separately, expire a queued entry under load and verify that fresh work
 resumes in the same match without restarting a healthy engine.
 
+### Offline evaluation with match chat
+
+Use authored cases for routine checks. For an optional offline study,
+first verify permitted use and coverage in a small sample of completed
+matches. The Deadlock API demo schema at `GET /v1/matches/demo/schema`
+lists `ChatMsgEvent` with `tick`,
+`player_slot`, `text` and `all_chat`. Check actual rows for missing fields,
+timing units and channel coverage. Keep chat-wheel events separate.
+An absent channel is unknown. A false global flag alone cannot distinguish
+team from party chat. Follow the [evaluation data policy](0002-separate-private-evaluation-data.md).
+Keep collected text out of the repository and package.
+
+Fix the period, game and parser versions, modes and sampling rules.
+Reserve later matches before tuning. Count both occurrences and distinct
+matches. Report missing demos separately from verified matches with no
+messages. Limit conclusions to observed channels and languages.
+
+**Performance.** Where visibility can be reconstructed, simulate one
+recipient at a time and exclude their own messages. Use gaps between
+recorded events to drive the same FIFO for each candidate. Preserve repeated
+messages and treat equal ticks as simultaneous. Test ordering sensitivity
+where ties matter. Compare queue wait, peak depth, expiry and the share
+of correct translations projected to appear within two seconds. Separate work saved
+by skip rules, pending joins and cache hits. Label assumptions about
+client delivery, history use and restarts. Demo ticks alone cannot measure
+rendering latency or frame impact. Keep the uncached in-game test below.
+
 ### Language checks
 
-Use authored cases for every routine check. If the Deadlock API provides
-suitable match chat, verify permitted use, channel coverage and missing
-data before a separate offline analysis. Follow the
-[evaluation data policy](0002-separate-private-evaluation-data.md).
-Count occurrences and distinct matches by language and channel. Reserve
-separate matches for evaluation. Keep collected chat out of the package
-and repository.
+**Accuracy.** Compare candidates on the same held-out messages, one
+message at a time. Review outputs without identifying the candidate.
+Report both usage-weighted results and results on distinct phrases
+absent from tuning. Check mixed languages, typos, slang and short calls
+by language pair. Report missed translations, incorrect instructions
+and ambiguous inputs separately. Frequent greetings must not mask
+errors in rare calls.
 
 Measure missed calls and work saved by the skip rules after cache hits
 and duplicate jobs. Compare the same model with and without glossary
