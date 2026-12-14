@@ -2,7 +2,7 @@
 
 **Scope** `modules/kind-chat/`
 
-**Status** Draft. Game integration, detection quality and performance are unverified.
+**Status** Accepted on 2026-12-14. Game integration, detection quality and performance are unverified.
 
 ## Context
 
@@ -187,7 +187,7 @@ scoring. Keep spelling variants, near duplicates and whole phrase
 families together. Move any set used for tuning into regression tests
 and use fresh families at the next acceptance run.
 
-The proposed v1 gate for this draft is **at least 160 of 200** clear
+The v1 acceptance gate requires **at least 160 of 200** clear
 attacks replaced and **at most 3 of 3,000** non-attacks changed, with
 zero failures on the mandatory cases above. Use these counts unless a
 revision changes them before evaluation. Report true positives, misses,
