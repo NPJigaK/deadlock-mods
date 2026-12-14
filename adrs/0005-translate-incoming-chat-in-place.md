@@ -2,7 +2,8 @@
 
 **Scope** `modules/incoming-chat-translator/`
 
-**Status** Draft
+**Status** Accepted on 2026-12-14. Chat integration, model suitability
+and in-match performance remain unverified.
 
 ## Context
 
@@ -394,8 +395,8 @@ capabilities are unverified.
 
 ## Verification plan
 
-These are proposed checks. No chat integration, model or performance
-result has been verified in the game.
+Use these checks to evaluate the installed mod. Record observed results
+separately from design targets and optional experiments.
 
 ### Implementation order
 
