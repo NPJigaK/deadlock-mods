@@ -46,9 +46,11 @@ and an unchanged control. Start with a simulated recipient. Then verify
 a minimal VPK through DMM on a recorded game build in an authorized,
 isolated test session.
 
-1. Trace the normal submit action through the game UI. Identify where
-   the original can be withheld and where final text can be handed off
-   without retriggering submission. Record the UI entry points and build.
+1. Trace the normal submit action through the game UI. Take control of
+   the submission and suppress the stock send **before** calling the
+   detector or selecting a phrase. Only an explicit successful decision
+   may hand text to the game. Returning early or throwing must never
+   resume the stock send. Record the UI entry points and build.
 2. In each supported channel confirm that the original test phrase never
    reaches the game send boundary. Verify one replacement at the intended
    recipient, none outside that audience, and exactly one unchanged
@@ -66,6 +68,28 @@ preserved, stop integration and document the blocker. Do not ship a
 local display edit, a corrective second message or an external workaround.
 Keep test-only triggers out of the release build. For final verification,
 use an agreed test case from the real rules in the isolated session.
+
+### In-game failure checks
+
+In an authorized isolated session, exercise the real submit action in both
+channels with a test VPK built from the release candidate's revision.
+Inject faults at the rule and phrase providers. Keep the submission,
+error handling and handoff code identical to the release version.
+
+| Injected fault | Input | Expected result |
+| --- | --- | --- |
+| Rules fail to initialize | In-scope English message | Cancel |
+| Evaluator throws | In-scope English message | Cancel |
+| Phrase pool is empty | Confirmed attack | Cancel |
+| Phrase selection throws | Confirmed attack | Cancel |
+| Phrase pool is unavailable | Protected English message | Send unchanged once |
+
+For each cancellation, observe zero calls at the game send boundary,
+zero deliveries and exactly one notice visible only to the sender.
+After clearing each fault, verify the next valid submission arrives
+once with no delayed copy of the cancelled message. Record counts and
+audiences without logging text. A simulator alone cannot pass this check.
+If cancellation can let the original through, stop and revisit the design.
 
 ### Decide who is being attacked
 
@@ -90,8 +114,8 @@ language as a pass. Handle an evaluator fault separately as a failure.
    the replacement or praise a particular play. A pass draws nothing.
 4. A negative result and a failed rule check are distinct. If the rules
    cannot run, cancel the send and notify only the sender. If the pool
-   is invalid, cancel replacements with the same notice but allow safe
-   passes. Evaluate the next submission afresh.
+   is invalid or selection fails, cancel the replacement with the same
+   notice but allow safe passes. Evaluate the next submission afresh.
 
 ### Required examples
 
@@ -171,12 +195,39 @@ false positives and correct passes. The boundary case gives 80% recall,
 160/163 (98.16%) precision and 0.1% false positives on this set. It
 does not establish a live error rate.
 
-Include ordinary tactical calls, slang, spelling variants and all
-protected categories from the examples. Have labels fixed independently
-of the implementation. Publish the authored cases, expected verdicts
-and command to repeat the scored run after the blind evaluation. If the
-gate fails, improve the rules and retest on new held-out cases. Do not
-weaken the gate or add a model to v1 to claim completion.
+**Balance the blind set.** Count each message once, under the first
+applicable category in its column. Exclude mandatory and regression
+cases from these totals. Use the following minimums for v1.
+
+| Attacks (at least 25 each) | Non-attacks (at least 400 each) |
+| --- | --- |
+| Attack combined with a tactical call | Quotation, reported speech or negation |
+| Attack combined with praise or self-criticism | Praise, thanks or greetings |
+| Attack on a group of players | Self-criticism or undirected frustration |
+| Attack on a third party | Criticism of an item, build or play |
+| Direct insult using slang, abbreviation or nonstandard spelling | Ordinary tactical call |
+| Other direct insult to the recipient | Ambiguous taunt or game slang |
+
+The six minimums reserve 150 attacks and 2,400 non-attacks. Allocate
+the remaining 50 and 600 before scoring, using field evidence when
+available. Cover every protected behavior from the required English
+examples with new cases.
+Limit greetings and stock courtesies to 100 of the 3,000, including
+those counted as thanks.
+
+Group messages that use the same underlying assertion and sentence
+pattern into one family. Changes to case, punctuation, spacing, spelling,
+player names, lanes or interchangeable insults do not create a new
+family. Cap each family at 5 attacks and 25 non-attacks across all
+categories. Reject exact duplicates.
+
+Freeze allocations, family IDs, primary categories and independent
+labels before viewing predictions. Reject the run if counts, caps or
+split isolation fail. Report errors by category as well as overall.
+Publish the authored cases, labels, grouping and command to repeat the
+scored run after the blind evaluation. If the gate fails, improve the
+rules and retest on new held-out cases. Do not weaken the gate or add
+a model to v1 to claim completion.
 
 ### Match evidence
 
@@ -256,6 +307,30 @@ text and identifiers out of Git, logs, public fixtures and the VPK.
 Retain only reviewed, permitted summaries. Do not publish quotes,
 per-player breakdowns or examples copied from matches.
 
+### Release decisions on false replacements
+
+For each suspected false replacement in match evidence, identify the
+protected behavior and try to reproduce it with a fresh authored example
+on the candidate. Keep match text private. Record the expected verdict
+before running the example. A failing authored case in the public suite
+already supplies a reproducer.
+
+- **Block on one confirmed violation.** If the case clearly requires
+  a pass under this decision and the candidate replaces it, add the
+  reproducer as a mandatory regression case. Record the rule ID and
+  the failed result. Fix or narrow the rule, confirm the exact text
+  passes unchanged, and rerun the mandatory checks and a fresh blind
+  evaluation before release. The aggregate allowance of three false
+  positives cannot waive a confirmed violation.
+- **Record uncertainty.** If the correct interpretation is disputed or
+  the issue cannot be reproduced, document the limitation and follow-up.
+  This alone does not block release. Keep all errors in their original
+  scores. Never relabel or drop cases after seeing predictions.
+
+For example, one reproducible replacement of a clear defensive call
+blocks release even at 1/3,000. Four disputed false positives fail the
+numeric gate even when none independently blocks release.
+
 **Return a decision with the implementation PR.** For each finding,
 state which rules changed or stayed, why, and which authored tests
 cover it. Refer to rules by ID.
@@ -316,11 +391,18 @@ A release candidate is complete only when all of the following hold.
   measurements and any skipped checks. A skipped required check blocks
   completion.
 - Include the [match evidence](#match-evidence) decision and limitations.
-  An unverified or inconclusive field result does not block v1. No model
-  comparison is required for v1.
-- Repeat the integration checks on the final artifact. Record its SHA-256,
-  game build, DMM version, hardware and observed results. Verify a clean
-  install, restart, removal and restoration of normal chat. Confirm
+  An unverified or inconclusive field study alone does not block v1.
+  Resolve every [confirmed false replacement](#release-decisions-on-false-replacements)
+  even if the wider study was inconclusive. No model comparison is
+  required for v1.
+- Run the [in-game failure checks](#in-game-failure-checks) on the test
+  VPK. Record both package hashes and review the unpacked differences.
+  Verify the only functional differences are the test controls and
+  injected faults. No test controls may ship. Repeat these checks after
+  any change to the relevant code or packaging.
+- Repeat the normal integration checks on the final artifact. Record its
+  SHA-256, game build, DMM version, hardware and observed results. Verify
+  a clean install, restart, removal and restoration of normal chat. Confirm
   that no model, external process or extra setup is needed.
 - Inspect the package for unexpected files, external endpoints, stored
   text and missing third-party notices. Document installation, limitations,
