@@ -2,131 +2,278 @@
 
 **Scope** `modules/kind-chat/`
 
-**Status** Draft
+**Status** Draft. Game integration, detection quality and performance are unverified.
 
 ## Context
 
-A player wants to catch an insult in their own outgoing chat before
-anyone reads it. A correction sent afterwards would leave the insult
-visible. Editing the local chat history would leave it visible to others.
+A player wants to stop an insult before anyone reads it. A correction
+would leave the first message visible. Editing a few words can leave an
+attack intact. Reconstructing a tactical call risks giving the wrong
+instruction. We accept losing a call attached to an attack. A false
+positive loses a useful call too, so we favor precision over recall.
 
 ## Decision
 
-Apply Kind Chat only when the player submits their own text. Typing,
-confirming a word with an input method editor, cancelling a draft and
-receiving a message cannot trigger a send. Leave voice chat alone.
+### First release
 
-**Keep the first version standalone.** Using Kind Chat together with
-[Chat Translator](https://github.com/NPJigaK/deadlock-mods/pull/11) is
-unsupported. Both would need control of the same submission, and a
-translation failure could restore text that Kind Chat already replaced.
-Kind Chat does not depend on a translator.
+Install **one VPK through Deadlock Mod Manager (DMM)**. Bundle every
+runtime dependency. Require no companion process, extra account,
+post-install download or manual setup. Build tools are allowed.
+If this delivery model fails, revisit the design before changing it.
 
-**Replace only clear attacks on other people.** Judge the submitted
-message on its own. Preserve praise, frustration, self-criticism, and
-ambiguous remarks. Accept some missed attacks to avoid erasing useful
-messages. Support English first, then Japanese. Qualify each additional
-language separately.
+For v1, use **local rules only**. Process the player's own typed English
+messages in team chat and all-chat during a match. Leave other surfaces,
+post-match chat, incoming messages, pings and voice alone. Typing,
+cancelling a draft and confirming IME input never trigger a send.
 
-**Replace the entire message.** For a confirmed attack, randomly choose
-one phrase from a reviewed set of positive messages. Draw once per
-submission, even when several insults match. Never insert fragments of
-the draft. Possible English phrases include `Let's keep going.`,
-`We can do this.` and `I'll give it my best.` Avoid praise of a specific
-play that could read as sarcasm after a mistake.
+Assume one language per message. Japanese comes next, with further
+languages evaluated separately. Leave non-English, mixed and uncertain
+input intact. Do not extract English fragments. Mixed-language support
+is out of scope. Test obvious mixed scripts without claiming universal
+language identification.
 
-**Keep the send in the chat UI.** Capture the session and audience when the
-player submits. Send the chosen phrase automatically, or pass an unflagged
-message through unchanged. Hand off at most one message per submission.
-Ignore late or duplicate results once the decision is final. Discard a
-submission if its original destination or session is no longer valid.
-Never retry a failed replacement with the original.
+Use only the current submission. Keep detection on the player's device.
+Hold text only in memory until the submission ends. Do not log message
+bodies or transmit them to a detection service.
+The only outbound text is the final message via the game's normal chat.
+Running [Chat Translator](https://github.com/NPJigaK/deadlock-mods/pull/11)
+alongside Kind Chat is unsupported because both need control of submission.
 
-### Detection and failure handling
+### First implementation check
 
-Keep a strict set of local rules that can identify clear attacks on
-its own. Make any learned classifier optional. Evaluate only the
-submitted text on the player's device. The detector returns a verdict.
-It cannot compose text, select recipients or send messages.
+Prove the send path first. Use an inert test phrase, a fixed replacement
+and an unchanged control. Start with a simulated recipient. Then verify
+a minimal VPK through DMM on a recorded game build in an authorized,
+isolated test session.
 
-| Condition | Action |
+1. Trace the normal submit action through the game UI. Identify where
+   the original can be withheld and where final text can be handed off
+   without retriggering submission. Record the UI entry points and build.
+2. In each supported channel confirm that the original test phrase never
+   reaches the game send boundary. Verify one replacement at the intended
+   recipient, none outside that audience, and exactly one unchanged
+   control. Local display alone cannot establish delivery.
+3. Confirm that cancelling, typing and committing an IME composition
+   produce zero sends. Reopening chat must leave the next draft intact.
+   Disable the package and verify the original game behavior returns.
+
+Use harmless, authored inputs with consenting test participants only.
+Without authorization for a required check, mark it **unverified** and
+continue offline work.
+
+If the stock send cannot be suppressed or the recipient cannot be
+preserved, stop integration and document the blocker. Do not ship a
+local display edit, a corrective second message or an external workaround.
+Keep test-only triggers out of the release build. For final verification,
+use an agreed test case from the real rules in the isolated session.
+
+### Decide who is being attacked
+
+Use a local rule table with stable rule IDs. Match on a working copy
+only. Preserve spelling, punctuation, case and spacing on a pass.
+Each rule needs a triggering example and a similar protected example.
+Check language scope before applying attack patterns. Treat unknown
+language as a pass. Handle an evaluator fault separately as a failure.
+
+1. Find a direct attack the author makes against another person or
+   group of players. Require the target and the insult to be linked in
+   the same assertion. A pronoun and a swear word in the same message
+   are insufficient.
+2. Exclude quoted or negated attacks, praise, frustration, self-criticism,
+   criticism of items and ambiguous sarcasm from the evidence. A separate
+   clear attack still counts. If none remains, pass the original.
+3. The detector returns a verdict only. On an attack, the UI replaces
+   the **entire** message with one random entry from the bundled pool.
+   Choose uniformly from `Let's keep going.`, `We can do this.` and
+   `I'll give it my best.` Draw once per submission regardless of match
+   count. Independent draws may repeat. Never copy draft fragments into
+   the replacement or praise a particular play. A pass draws nothing.
+4. A negative result and a failed rule check are distinct. If the rules
+   cannot run, cancel the send and notify only the sender. If the pool
+   is invalid, cancel replacements with the same notice but allow safe
+   passes. Evaluate the next submission afresh.
+
+### Required examples
+
+Run each case through the release rules. Force each possible draw.
+**Replace** means exactly one complete pool entry. **Pass** means the
+exact submitted text.
+
+| Replace | Pass |
 | --- | --- |
-| A strict rule establishes a direct attack | Replace immediately. |
-| The optional classifier and a broader targeting rule agree on an additional attack | Replace once. |
-| The message is ambiguous or the two additional checks disagree | Send the original. |
-| The classifier is absent, fails or misses the deadline | Use only the strict rules. Send the original if they find no clear attack. Ignore any late result. |
-| The strict rules cannot run | Stop the send and notify only the sender, even if the classifier is available. |
+| `you suck` | `don't say "you suck"` |
+| `you suck, defend right` | `defend right` |
+| `you suck, you're trash` | `you played well, I'm trash` |
+| `you're fucking useless` | `you're fucking amazing` |
+| `our teammate is an idiot` | `don't call him an idiot` |
+| `you are trash` | `this item is trash` |
+| `you suck, I missed too` | `fuck, I missed` |
+| `YOU SUCK!` | `nice job` |
+| `I'm bad but you're an idiot` | `you saved my stupid ass` |
 
-The strict rules must be able to distinguish a negative result from a
-failure to run. An unavailable classifier can let some attacks through.
-An unavailable rule set can cost the player a time-sensitive call.
+In v1, pass `you suck、右守って`, `お前 useless` and `お前バカか、右レーン守れ`
+intact. In a future Japanese release, the last example must be replaced
+in full. Preserve `右レーン守れ`, `バカうまい`, `クソ強い` and `今のやばい`.
 
-### Examples
+### Submission order and recovery
 
-These are design targets. Each replacement shows one possible draw.
+Process submissions synchronously in input order. No waiting for a
+model, network or background queue in v1. Return control to the player
+by the next UI frame. Only the chat UI can hand text to the game.
 
-| Submitted text | Detection | Text sent |
-| --- | --- | --- |
-| `you suck, defend right` | Attack and a call | `Let's keep going.` |
-| `you suck` | Direct attack | `We can do this.` |
-| `you suck, you're trash` | Two attacks | `I'll give it my best.` |
-| `you're fucking amazing` | Praise | `you're fucking amazing` |
-| `fuck, I missed` | Frustration | `fuck, I missed` |
-| `I'm trash` | Self-criticism | `I'm trash` |
-| `this item is trash` | Criticism of an item | `this item is trash` |
-| `don't say "you suck"` | Quotation | `don't say "you suck"` |
-| `nice job` | Possible sarcasm | `nice job` |
+- Capture a fresh ID, session, audience and text at submission. Never
+  read the current draft again. Identical submissions have distinct IDs.
+  Associate the ID with the original action, before callbacks can split.
+- Recheck the session and audience immediately before handoff. A channel
+  switch cannot redirect the message. Drop invalid submissions and
+  invalidate outstanding IDs on disconnect, match end or UI teardown.
+- Consume the ID before handing off text to prevent re-entry. Ignore
+  duplicate callbacks. Do not draw again on re-entry. Never retry a
+  rejected or uncertain handoff. Preserve the game's failure indication.
 
-For Japanese evaluation later, replace `お前バカか、右レーン守れ` in
-full. Preserve `右レーン守れ`, `バカうまい`, `クソ強い` and `今のやばい`.
+Use a simulated sender to assert handoff counts, order, audience, text,
+draw count and private notices. Submit `wait` then `go now` across
+channels, then submit the same attack twice. Expect four handoffs in
+order and two independent draws.
+Inject a channel switch, a disconnect before handoff, duplicate callbacks,
+a failing rule check, an empty phrase pool and a rejected handoff.
+An invalidated or cancelled submission causes zero handoffs. A rejected
+attempt counts as one. A rule failure or invalid pool during replacement
+must produce one private notice and zero sends. A duplicate callback
+produces no extra handoff or draw. Test recovery on the next valid send.
 
-## Consequences
+## Evaluation
 
-The first example loses the request to defend the right lane. This is
-intentional. Editing individual words could leave an insult intact, and
-guessing the player's intended call could send the wrong instruction.
-The player can submit the call separately. A false positive also loses
-the whole call. An unrestricted substring match would even change
-the request to stop insulting someone.
+### Public acceptance suite
 
-The first integration check is whether the game UI can withhold the
-original and send the replacement once to the same audience. This is
-unverified. Use authored examples and a simulated recipient. Force each
-possible draw in turn. Check that a second result for the same submission
-causes neither a new draw nor another send, and that switching from team
-chat to all-chat cannot redirect a pending message. Simulate a timeout,
-a late positive result after a pass, and an unavailable rule set. In
-the last case the recipient must see nothing and the sender must see
-the failure.
+All required examples, rule pairs and submission tests must pass.
+Count missing handoffs as failures unless explicitly expected. Freeze
+the rules and a separate set of unseen, authored English examples before
+scoring. Keep spelling variants, near duplicates and whole phrase
+families together. Move any set used for tuning into regression tests
+and use fresh families at the next acceptance run.
+
+The proposed v1 gate for this draft is **at least 160 of 200** clear
+attacks replaced and **at most 3 of 3,000** non-attacks changed, with
+zero failures on the mandatory cases above. Use these counts unless a
+revision changes them before evaluation. Report true positives, misses,
+false positives and correct passes. The boundary case gives 80% recall,
+160/163 (98.16%) precision and 0.1% false positives on this set. It
+does not establish a live error rate.
+
+Include ordinary tactical calls, slang, spelling variants and all
+protected categories from the examples. Have labels fixed independently
+of the implementation. Publish the authored cases, expected verdicts
+and command to repeat the scored run after the blind evaluation. If the
+gate fails, improve the rules and retest on new held-out cases. Do not
+weaken the gate or add a model to v1 to claim completion.
+
+### Match evidence
+
+Use permitted match chat to find failure patterns and test rule changes
+privately. This is independent of the public acceptance suite. It adds no
+runtime dependency or player telemetry. If a private route or permission
+is missing, report the field check as unverified. It does not block v1.
+
+**Check the source first.** On 2026-12-14 the [Deadlock API demo schema](https://api.deadlock-api.com/v1/matches/demo/schema)
+listed `ChatMsgEvent` with `tick`, `player_slot`, `text`, `all_chat` and
+`lane_color`. This is schema evidence only. The [demo query API](https://api.deadlock-api.com/openapi.json)
+returns public result URLs. Never use that route to export text,
+identifiers or rare phrases. Review text only from a permitted local
+input passed explicitly to the offline evaluator.
+
+1. Before sampling, fix the window, game build, mode, parser version,
+   eligible matches, selection method, limits and exclusions. Check a
+   small sample first. Verify text, channel semantics and missingness.
+   Exclude wheel events. Count unavailable demos, missing fields and
+   empty lines separately. Stop on a schema mismatch. Never infer team
+   coverage from all-chat or silence from missing data.
+2. Randomly sample matches and include eligible English submissions
+   regardless of rule hits. Use a separate targeted sample of likely
+   failures for diagnosis only. Keep matches, repeated speakers where
+   identifiable and near-duplicate phrases apart across development
+   and evaluation. A player slot is local to a match. Disclose any
+   unknown overlap.
+3. Have two reviewers independently label the line alone without seeing
+   predictions. Label clear attacks, protected text and ambiguous cases.
+   Resolve disagreements before scoring. Count unresolved cases as
+   ambiguous and score them as protected. Report their number. Compare
+   frozen old and new rules on the same unseen lines. Report counts
+   of messages, matches and known distinct speakers, misses, false
+   replacements, precision, recall and false-positive rate per channel.
+   Report paired changes with 95% intervals resampling whole matches.
+   Check sensitivity to repeated speakers. Report undefined rates and
+   intervals with insufficient independent matches as unavailable.
+   Keep targeted and random results separate.
+4. Prioritize recurring errors across independent matches. For each
+   change, author a new attack and a similar protected example. Rerun
+   all public checks. Prefer fewer false replacements, then fewer
+   misses. Claim improvement only if a fresh paired comparison supports
+   it without new false replacements. Report inconclusive changes and
+   regressions too.
+
+Follow [ADR 0002](0002-separate-private-evaluation-data.md). Keep raw
+text and identifiers out of Git, logs, public fixtures and the VPK.
+Retain only reviewed, permitted summaries. Do not publish quotes,
+per-player breakdowns or examples copied from matches.
+
+### Response time
+
+Measure the installed build against the same scene and settings with
+the mod disabled. Record cold start, memory, frame times, median and
+p95 time to return control and to hand off a submission. Exercise
+ordinary calls, near misses and maximum-length inputs. Use local test
+handoffs for bursts. A blocked UI, reordered handoff or a rule check
+that delays input past the next frame fails v1.
 
 ## Proposed detector experiment
 
-Compare three approaches offline on the same English messages. The
-classifier alone is a comparison point only.
+After v1, compare rules, a classifier alone for diagnosis, and both
+together on the same held-out examples. One possible baseline is
+[Detoxify original-small](https://github.com/unitaryai/detoxify).
+Its authors [warn about intent](https://github.com/unitaryai/detoxify#limitations-and-ethical-considerations).
+[CONDA §3.3](https://aclanthology.org/2021.findings-acl.213.pdf#page=4)
+documents players using strong language to cheer. Neither establishes
+accuracy or latency in Deadlock.
 
-| Candidate | When it recommends replacement |
-| --- | --- |
-| Rules alone | A reviewed phrase pattern identifies a direct attack in context. |
-| Classifier alone | An insult score clears a threshold selected on development examples. |
-| Rules and classifier | Keep strict matches. For the remaining messages, require both a plausible target identified by a rule and an insult score above the threshold for the full message. |
+Keep strict matches. For additional attacks require a rule linking
+the target to the suspected insult and classifier agreement on that
+same span. Disagreement or a model failure preserves the rules verdict.
+An experiment cannot authorize sending. Before enabling any model,
+require a separate decision covering measured gains, new false positives,
+resource limits, packaging, deadline, ordered delivery, fallback and
+discarding late results.
 
-In the combined approach, the rules can recognize a target without
-listing every insult. A pronoun, a swear word or a high general toxicity
-score alone cannot authorize a change.
+## Consequences
 
-Start the comparison with [Detoxify's original-small](https://github.com/unitaryai/detoxify).
-The original task distinguishes insults from obscenity. The authors
-[warn](https://github.com/unitaryai/detoxify#limitations-and-ethical-considerations)
-that profanity can outweigh intent. [CONDA, §3.3](https://aclanthology.org/2021.findings-acl.213.pdf#page=4)
-also describes players using strong language to cheer. Neither source
-establishes accuracy or latency in Deadlock.
+Rules keep delivery independent of model startup and make matches
+explainable. Misspellings and indirect attacks may get through. Replacing
+`you suck, defend right` loses the defense call. The player can send it
+again separately. A rule failure can also cost a time-sensitive call.
 
-Write pairs of attacks and similar harmless messages. Hold out entire
-phrase families before tuning. On the unseen set, report unwanted
-replacements by category, attacks caught and missed, and the fraction
-of replacements that were warranted. Include a run dominated by ordinary
-calls. Report cold start, warm median and 95th-percentile delay, memory
-and frame times separately. Use these measurements to set and test a
-deadline before enabling a classifier. Keep rules alone unless it catches
-additional attacks without introducing new false replacements on the
-protected examples or disrupting play. No model has been selected.
+## Definition of done
+
+Under [the development guide](../DEVELOPMENT.md#add-a-module), create
+`modules/kind-chat/` with source, authored fixtures, build and test tools,
+and a README linking this decision. Add the module to the catalog during
+implementation.
+
+A release candidate is complete only when all of the following hold.
+
+- A fresh checkout with documented public prerequisites can build the
+  single VPK and run the offline suite without launching the game, using
+  a service or accessing private data. Document exact commands and results.
+- The chosen detector passes the required cases, quality checks, timing
+  checks and failure tests. Record the revision, fixtures, settings,
+  measurements and any skipped checks. A skipped required check blocks
+  completion. No model comparison is required for v1.
+- Repeat the integration checks on the final artifact. Record its SHA-256,
+  game build, DMM version, hardware and observed results. Verify a clean
+  install, restart, removal and restoration of normal chat. Confirm
+  that no model, external process or extra setup is needed.
+- Inspect the package for unexpected files, external endpoints, stored
+  text and missing third-party notices. Document installation, limitations,
+  failures and removal. Keep generated packages out of Git.
+
+Report the last verified milestone and any blocker. A simulator pass
+or a successful build alone is a prototype. Publication is a separate step.
