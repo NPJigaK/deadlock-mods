@@ -1,0 +1,388 @@
+# Translate each incoming chat message independently
+
+**Scope** `modules/incoming-chat-translator/`
+
+**Status** Draft
+
+## Context
+
+A player wants to read what other players type without copying text or
+requesting a translation for each message. Short replies often omit the
+subject. A translator that fills in the gap from nearby messages can
+attribute a call to a player who never made it.
+
+## Decision
+
+Translate each message as an independent unit. The only chat
+text supplied to the translator is that message's body. Never include
+earlier or later messages, their translations or a conversation summary.
+Do not carry conversation state between requests, even for the same
+speaker. Preserve what the player wrote without adding advice, resolving
+references from other messages or rewriting the call.
+
+For example, after `push left?`, a Japanese translation of `not yet`
+could be `まだ`. Expanding the reply to `まだ左を押さないで` adds a
+direction and an instruction that the second player did not type.
+
+### Local translation only
+
+Run language detection and translation on the player's PC, including
+during matches. The mod must never send chat text, translations or
+message metadata off the PC, including through diagnostics. Once the
+required files are installed, translating a new message must work without
+network access by the mod.
+
+If local inference is unavailable, serve valid cache hits. For a miss,
+show the original and clear any progress indicator. Never fall back to
+a remote translation service.
+
+### Model delivery
+
+Start with a single VPK that downloads the model during initial setup.
+Reuse the installed model across game restarts. Keep a VPK that
+bundles the model and runtime as the alternative to test. Both designs
+run translation inside the game without a separate companion app.
+This sets the evaluation order and leaves the release lineup open.
+
+### Automatic setup and recovery
+
+Follow Build Translator's [automatic installation policy](../modules/build-translator/RUNTIME.md#installation-and-recovery)
+for the download design. Disclose the download size, temporary space and
+automatic setup on the distribution page before installation. Start at
+the first confirmed main menu without a confirmation dialog. Check device
+support and available storage where observable before a large transfer.
+Show progress without taking focus or blocking play.
+
+Pin file versions, sizes and SHA-256 hashes in the VPK's manifest.
+Verify each download against that manifest before use. Reuse
+verified files across restarts and VPK updates. Fetch only missing,
+changed or corrupt files. Launch a complete installation locally without
+waiting for the host. Retry transient failures with increasing delays and
+a finite limit. Explain failures and offer a manual retry when useful.
+
+While matchmaking, continue initial setup only if it stays low impact.
+On match acceptance, pause transfers, verification, retries and model
+changes. Keep a ready, compatible model available for load-controlled
+chat inference. If none is ready, serve cache hits and originals for that
+match. Resume setup automatically on confirmed menu return, reusing
+verified files and restarting any incomplete file from the beginning.
+
+Apply [model replacements](../modules/build-translator/RUNTIME.md#replacing-a-model)
+automatically at an idle menu outside matchmaking. Preserve the working
+installation and language preference. Defer on insufficient space. Reopen
+the replacement from disk and test uncached inference before switching
+the model and cache identity together. A failed or interrupted switch
+must not invalidate the previous installation or allow a late callback
+to activate a model during play.
+
+### Standalone operation and coexistence
+
+Incoming Chat Translator must install, acquire its model and translate
+new messages on its own. A player must be able to remove or update
+another mod and keep using this one after restart. No other mod may
+be required to supply files, start the engine or keep it alive.
+
+Keep separate resources as the baseline. Test reuse of identical,
+verified model files separately from sharing a running engine. Neither
+is approved yet. Before adopting either, review the results against
+each affected mod's ADR and record the agreed ownership and cleanup rules.
+
+- [Build Translator](0003-separate-translation-work-from-game-state-and-display.md)
+  [stops inference and releases its model on match acceptance](../modules/build-translator/RUNTIME.md#game-states).
+  Its shutdown must still complete while incoming chat remains usable.
+  Preserve its [separate settings and caches](0001-package-build-translator-editions-separately.md).
+- [Outgoing Chat Translator (ADR 0004)](https://github.com/NPJigaK/deadlock-mods/pull/11)
+  owns its outgoing queue, timeouts and delivery order. Incoming work
+  must never enter that queue or trigger a send. Test whether a burst
+  of received messages delays outgoing calls even when the queues are
+  logically separate.
+
+### Translation language
+
+Default to the game's interface language. Let the player choose a
+different target language for incoming chat without changing the game
+interface. For example, a player can keep Deadlock in English and read
+incoming messages in Japanese.
+
+The proposed default setting is **Use game language**. In this mode the
+target follows changes to the game language. An explicit choice takes
+precedence until the player selects **Use game language** again.
+
+### Messages that need no translation
+
+Apply the same lightweight local check in live chat and history before
+showing a spinner or requesting translation. Keep the game's original
+display for messages already in the target language, digits, punctuation
+or emoji alone, and recognized standalone names or common game shorthand.
+These messages need no extra line, translation job or model load.
+
+Match the whole message. With Japanese as the target, leave `gg`, `glhf`,
+`lol` and `Ivy` alone. Translate `Ivy is coming`, `gg defend left` and
+`wait 5s` in full. Keep short calls like `back`, `run` and `wait` eligible.
+Length, frequency or a familiar token alone cannot justify skipping a
+message. If the check is uncertain, keep the message eligible.
+
+Use [offline evaluation](#language-checks)
+to refine the exceptions. Runtime decisions use only the current message
+and local rules. They require no match data or API access.
+
+### Deadlock terminology
+
+Use a local glossary for game terms, abbreviations and slang. Select
+candidates per language pair from recurring expressions and observed
+translation errors in approved match chat. Prioritize terms that affect
+what the reader understands or does. Frequency alone cannot establish
+the intended meaning.
+
+After the skip check, use only the current message to decide which
+terms apply. For example, a hint for `ult` can help translate `no ult`
+but must not add a cooldown duration or identify a speaker's hero.
+Withhold ambiguous hints and translate the full message normally.
+Keep only entries that improve meaning in the
+[glossary comparison](#language-checks).
+
+### Reusing translations
+
+Start with a bounded in-memory cache across matches and one pending job
+per distinct translation request. Check message eligibility first. Reuse
+a completed translation immediately, without a spinner or model call.
+Otherwise join an identical queued or running job before starting new
+work. Keep each chat entry separate. If one entry disappears, detach only
+that entry. Recheck every remaining entry and its target before display.
+
+Match the exact message body and all translation settings that can affect
+the result, including the target, language detection rules, model version,
+instructions and applicable glossary hints. Keep this cache specific to
+incoming chat. Sender and channel affect visibility only. Never merge
+similar phrases or strip
+numbers or punctuation. Store only complete, valid translations. A failed
+job must leave the next request free to retry.
+
+Cap both entries and bytes, evicting the least recently used results.
+Keep the cache independent of model residency. Discard pending bindings
+at session end. A late callback cannot satisfy a new job for the same text.
+
+Test a small persistent set of recurring translations in addition to
+the memory cache. Load it into the same memory budget at the idle menu
+and batch updates there. Never wait for disk access to display or start
+translating a message. Keep persistence only if the
+[restart comparison](#cache-and-restart-checks)
+shows a benefit over memory alone.
+
+### Protect gameplay under load
+
+Adapt inference to the load on the game. Translate promptly when the
+game has capacity. If faster translation would hurt frame pacing or
+input responsiveness, slow or pause new inference first. Continue to
+show originals and serve eligible memory hits without waiting for the
+inference queue.
+
+For the [first scheduling experiment](#performance-and-reading-time),
+run at most one inference at a time. Space out new jobs under pressure
+and resume gradually after sustained recovery. Recheck which messages
+still need a result before starting each job. Bound the queue so a pause
+cannot trigger an unbounded backlog. Do not assume that a running job
+can be interrupted safely.
+
+If load readings are missing or stale, try only a conservative fixed
+rate already validated for play. Without such a rate, pause new inference.
+This fallback and the load signal still need testing.
+
+### Experiment with queueing and reading time
+
+Queue translation work only. Show the original on arrival. Start with
+the oldest eligible visible request and skip queued work once no visible
+entry needs it. A ready result can update its own entry immediately,
+even if earlier requests are pending.
+
+Compare the game's normal fade timing with a small extension for a
+translation that appears just before its entry fades. Add only the
+missing reading time, up to a cap, once per entry. Start the reading
+clock when the translation becomes visible. Waiting in the queue or
+showing a spinner never extends the entry's life.
+
+Preserve the game's order and let new messages displace older ones.
+Never revive a hidden entry or reset the entire chat timer. If only a
+global timer is available, keep normal timing. The
+[timing comparison](#performance-and-reading-time)
+will inform whether to extend entries at all and by how much.
+
+### Translate chat history on demand
+
+When a live message fades or scrolls out of view, drop its pending
+request unless another visible entry still needs the same translation.
+If an inference cannot stop safely, let it finish without reviving the
+message. A valid result can still enter the cache.
+
+On opening or scrolling chat history, recheck eligibility for the entries
+currently in view. Show cached results immediately, join matching work
+in progress and queue only missing translations for visible entries.
+Do not scan the entire history. Closing history or scrolling away removes
+only the requests for entries that left view. Keep live chat and history
+under the same load limits.
+
+### Display while translating and after completion
+
+For each message awaiting translation, reserve one line beside the sender's
+name for the result. Immediately show the original underneath in smaller,
+dimmer text that remains legible. Use a subtle progress indicator in the
+reserved space. The first design to try is a small spinner.
+
+Replace the indicator with the translation at normal chat size and
+brightness. Keep both texts in one entry and show the sender once. A
+single-line translation should leave the original and nearby messages
+in place. Allow longer translations to wrap.
+
+On failure, remove the indicator and show the original alone at normal
+size and brightness. Clear the indicator when the entry disappears or
+its row is reused.
+
+### Message eligibility and delivery
+
+Check every free-text message from another player that the game shows
+to the local player. Translate its body when needed. Apply the same rule across
+all channels, including team chat, all-chat from allies and opponents,
+and party chat. Offer no translation filters by channel, side or player.
+
+Respect the game's mutes and visibility rules. Exclude the local player's
+own messages, system notices, pings and preset chat lines. Skip a message
+if its author, type or visibility cannot be established.
+
+Treat a translation as a local annotation on one message. Keep the game's
+sender, channel and order. Never submit a translation to chat or trigger
+a new message notification. This feature needs no access to the outgoing
+chat input or submission path.
+
+Before displaying a result, check that the same message in the same
+session is still eligible. Identical text can occur twice. A reused row
+can show a different message. Neither the text nor the row alone identifies
+the original message. If the check fails, discard the result.
+
+## Consequences
+
+Local translation keeps player messages out of third-party services.
+The player's PC must run the translator alongside the game. Measure
+translation latency and frame times under match load, including the
+first request and bursts of messages. Under sustained load some messages
+may expire before translation. In-match performance is unverified.
+
+Separate installations may duplicate downloads and memory use. Reusing
+files could reduce disk use while keeping model lifetimes independent.
+A shared engine could also reduce memory use but couples scheduling and
+shutdown across mods.
+
+Downloading the model keeps the VPK smaller but requires a working
+download source during setup and persistent local storage afterward.
+Starting in the menu gives setup time before the first chat arrives.
+An early match may still start before fresh translations are available.
+Bundling increases package size and requires a way to load the model
+and runtime directly from the VPK. Neither path has been verified for
+incoming chat.
+
+Players can follow conversations across channels without configuring
+filters. They cannot turn off translation for opponents while keeping
+their original messages visible through a separate mod setting.
+
+Skipping standalone shorthand saves inference and display space, but
+an overly broad rule can hide the meaning of a short call. Measure both
+the work saved and the calls missed.
+
+A glossary can improve a name while changing the surrounding instruction.
+Check the meaning of the entire message whenever a term changes.
+
+Short replies can stay ambiguous. Each message can be translated as soon
+as it arrives without waiting for the next line. Independent requests
+can finish out of order, so each result must stay with its source.
+
+Combining pending work saves inference even before the first result
+exists. Memory hits avoid later calls during the same game run. A saved
+translation helps after restart only if it survives eviction and matches
+a new request. Loading unused entries can displace more useful ones.
+
+An unread message can leave the screen untranslated. Opening history
+may require a short wait for its first translation. Updating the original
+entry keeps the conversation in order even when results arrive out of order.
+
+Reserving space keeps short calls stable at the cost of showing fewer
+messages. A translation that wraps or a failed request that collapses
+to one line can still shift nearby messages.
+
+The first feasibility check is whether the chat UI exposes enough
+information to distinguish other players from the local player, recognize
+eligible messages and follow a message through a row update. These
+capabilities are unverified.
+
+## Verification plan
+
+These are proposed checks. No chat integration, model or performance
+result has been verified in the game.
+
+### Message identity and history
+
+Start with authored messages and simulated results. Deliver two identical
+calls from different players, mute one sender and reuse a row before
+the result arrives. Verify that only the eligible message receives the
+translation. Repeat with a change of target, a session change and results
+arriving in reverse order. No result may trigger a send or notification.
+
+Let an untranslated call fade and open history with that call, a cache
+hit and a request already running in view. Expect one new job. Scroll
+and close history while it runs. Verify that no hidden row starts new
+work and no late reply overwrites a different message.
+
+### Language checks
+
+Use authored cases for every routine check. If the Deadlock API provides
+suitable match chat, verify permitted use, channel coverage and missing
+data before a separate offline analysis. Follow the
+[evaluation data policy](0002-separate-private-evaluation-data.md).
+Count occurrences and distinct matches by language and channel. Reserve
+separate matches for evaluation. Keep collected chat out of the package
+and repository.
+
+Measure missed calls and work saved by the skip rules after cache hits
+and duplicate jobs. Compare the same model with and without glossary
+hints on unseen messages. Contrast `ult ready` with `ult not ready` and
+`Ivy is fed` with `I'm fed up`. Check who did what, negation, timing and
+numbers. Reject hints that introduce critical errors.
+
+### Cache and restart checks
+
+Test each installation on its own. After setup, restart with the download
+host unavailable and translate a fresh authored message. Interrupt setup
+and replacement at match acceptance. Verify that late callbacks cannot
+restart transfers and a failed update leaves the previous model usable.
+
+Send `fall back` three times before the first result, once after completion,
+once in the next match and once after restart. Without eviction or errors,
+expect two inference calls with memory alone and one if the saved result
+is restored. Changing the target or model at restart requires a new call.
+Compare runs with the same memory budget. Measure the extra inference
+time saved by persistence against startup cost and delays on new messages.
+
+### Performance and reading time
+
+Compare translation off, an idle model, fixed scheduling and adaptive
+scheduling with the same bursts. Include a long request, a cache hit
+behind it and recovery from missing load readings. Check input delay,
+slow frames and the median and 95th percentile time from receipt to visible
+translation. Compare normal expiry with a capped extension. Count missing
+translations as zero reading time and track displacement by newer messages
+separately. Reject faster translation that degrades gameplay.
+
+Repeat with other translators present. Compare separate installations,
+shared files and a shared engine. Measure memory, transfer size and delay
+in both directions. Check match transitions and outgoing delivery order.
+Remove each mod in turn and verify that the remaining mod still works
+after an offline restart in its supported game state.
+
+## Open questions
+
+- Can the game adjust one entry's fade time independently? How long
+  should a message wait under load before showing only the original?
+- Can the chat UI identify which history entries are in view as the
+  player scrolls and rows are reused?
+- Which language pairs can the translator handle? What should happen
+  if the game language is unavailable or unsupported?
+- Does either form of reuse justify its cost while preserving standalone
+  operation and the other mods' behavior?
