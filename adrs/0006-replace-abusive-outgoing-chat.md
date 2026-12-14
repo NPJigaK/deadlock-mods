@@ -110,6 +110,16 @@ exact submitted text.
 | `you suck, I missed too` | `fuck, I missed` |
 | `YOU SUCK!` | `nice job` |
 | `I'm bad but you're an idiot` | `you saved my stupid ass` |
+| `you're useless, I need help on left` | `I'm useless on left, can you help?` |
+| `great save but your teammate is an idiot` | `that save was damn good` |
+| `you are trash, push now` | `you're not trash, push now` |
+
+Also pass `lane diff`, `that fight was bad` and `awful build` unchanged.
+A short taunt or a bare adjective without a clear personal target is
+ambiguous. Preserve deliberate repetitions as distinct submissions.
+Test the same phrases with case changes, punctuation and extra spaces.
+Do not exempt a whole message solely because one clause contains praise
+or refers to the author.
 
 In v1, pass `you suck、右守って`, `お前 useless` and `お前バカか、右レーン守れ`
 intact. In a future Japanese release, the last example must be replaced
@@ -175,9 +185,13 @@ privately. This is independent of the public acceptance suite. It adds no
 runtime dependency or player telemetry. If a private route or permission
 is missing, report the field check as unverified. It does not block v1.
 
-**Check the source first.** On 2026-12-14 the [Deadlock API demo schema](https://api.deadlock-api.com/v1/matches/demo/schema)
-listed `ChatMsgEvent` with `tick`, `player_slot`, `text`, `all_chat` and
-`lane_color`. This is schema evidence only. The [demo query API](https://api.deadlock-api.com/openapi.json)
+**Check the source first.** The [Deadlock API demo schema](https://api.deadlock-api.com/v1/matches/demo/schema)
+lists `ChatMsgEvent` separately from wheel events. A local replay check
+on 2026-12-14 observed [chat messages](https://github.com/SteamDatabase/Protobufs/blob/master/deadlock/citadel_usermessages.proto)
+with both values of `all_chat`. That verifies readable events on the
+sampled build only. It cannot prove that every submission is captured,
+identify the full audience or establish detection accuracy.
+The [demo query API](https://api.deadlock-api.com/openapi.json)
 returns public result URLs. Never use that route to export text,
 identifiers or rare phrases. Review text only from a permitted local
 input passed explicitly to the offline evaluator.
@@ -186,14 +200,21 @@ input passed explicitly to the offline evaluator.
    eligible matches, selection method, limits and exclusions. Check a
    small sample first. Verify text, channel semantics and missingness.
    Exclude wheel events. Count unavailable demos, missing fields and
-   empty lines separately. Stop on a schema mismatch. Never infer team
-   coverage from all-chat or silence from missing data.
+   empty lines separately. Stop on a schema mismatch. Decode by file
+   signature. A replay labeled `.bz2` can contain Zstandard data.
+   Check the demo header, build and end marker. Count partial downloads
+   as missing. Distinguish an absent channel flag from an explicit false.
+   Never infer team coverage from all-chat or silence from missing data.
+   Verify match start and end before counting messages as in-match.
+   If these boundaries are unavailable, label the sample replay-wide.
 2. Randomly sample matches and include eligible English submissions
    regardless of rule hits. Use a separate targeted sample of likely
    failures for diagnosis only. Keep matches, repeated speakers where
    identifiable and near-duplicate phrases apart across development
    and evaluation. A player slot is local to a match. Disclose any
-   unknown overlap.
+   unknown overlap. Keep intentional repeats in the message counts,
+   check duplicate event records separately and report a sensitivity
+   check without the most talkative match.
 3. Have two reviewers independently label the line alone without seeing
    predictions. Label clear attacks, protected text and ambiguous cases.
    Resolve disagreements before scoring. Count unresolved cases as
@@ -211,6 +232,14 @@ input passed explicitly to the offline evaluator.
    misses. Claim improvement only if a fresh paired comparison supports
    it without new false replacements. Report inconclusive changes and
    regressions too.
+
+**Separate screening from scoring.** A broad word list can flag a
+message that also contains first-person language, praise or negation.
+Count those overlaps to select review cases. Never label a word-list
+hit as an attack, or a disagreement between two patterns as an error,
+without independent labels. Report very short lines and conventional
+greetings separately so they cannot hide failures on tactical calls.
+Keep messages of uncertain language in a separate coverage count.
 
 Follow [ADR 0002](0002-separate-private-evaluation-data.md). Keep raw
 text and identifiers out of Git, logs, public fixtures and the VPK.
