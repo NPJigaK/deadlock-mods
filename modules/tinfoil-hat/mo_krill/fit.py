@@ -21,12 +21,15 @@ BUILD = '27334807'
 OUT = MODULE / '.local' / 'mo-krill' / f'steam-build-{BUILD}'
 PARTS = {'mo': ('digger.body', 'digger.hat'), 'krill': ('digger.rider',)}
 # glTF metres, +Y up, +Z forward. The comparison build wraps Mo's visor.
-# The roster replaces the visor. Krill's brim sits above the forelock.
+# The roster replaces the visor and tucks Krill's crown under his brim.
 HATS = {
     'mo': ('head', (0, 2.00032, .61507), fit.placement((-.005, 2.160, .790), (25, 0, 1), 2.29)),
     'krill': ('rider_head', (0, 1.05767, .64006), fit.placement((.003, 1.228, .600), (3, 0, 1), .72)),
 }
-MO_REPLACEMENT = fit.placement((0, 2.080, .717), (26, 0, 1), 2.51)
+ROSTER_HATS = {
+    'mo': fit.placement((0, 2.080, .717), (26, 0, 1), 2.51),
+    'krill': fit.placement((.003, 1.192, .625), (3, 0, 1), .882),
+}
 
 
 class Digger(fit.Reference):
@@ -127,9 +130,9 @@ def main(source, render_preview=True, replace_mo_hat=False):
     placed = {}
     for wearer, (bone, _, matrix) in HATS.items():
         filename_key = wearer
-        if wearer == 'mo' and replace_mo_hat:
-            matrix = MO_REPLACEMENT
-            filename_key = 'mo_roster'
+        if replace_mo_hat:
+            matrix = ROSTER_HATS[wearer]
+            filename_key = f'{wearer}_roster'
         node, joint = ref.heads[wearer]
         bind = ref.world[node]
         local = np.linalg.solve(bind, matrix)
@@ -148,6 +151,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('reference', type=Path, help='Stock digger GLB in bind pose')
     parser.add_argument('--no-preview', action='store_true', help='Only write JSON and the standalone hats')
-    parser.add_argument('--replace-mo-hat', action='store_true', help='Fit Mo directly for the roster model with its stock visor removed')
+    parser.add_argument('--replace-mo-hat', action='store_true', help="Fit both roster hats with Mo's visor removed and Krill's hair tucked")
     args = parser.parse_args()
     main(args.reference, not args.no_preview, args.replace_mo_hat)

@@ -41,12 +41,14 @@ From a fresh checkout, run the commands below in `modules/tinfoil-hat`.
 ### Quick checks without Deadlock
 
 The [portrait tests](roster/painted_portraits.test.mjs) exercise every
-placement using synthetic pixels. The second command builds the shared
-cap and material without a graphics context or external artwork.
+placement using synthetic pixels. Build the shared cap and material before
+running the [brim checks](roster/test_brim.py). These checks need neither
+a graphics context nor external artwork.
 
 ```powershell
 node --test roster/painted_portraits.test.mjs
 uv run --python 3.12 build.py
+uv run --python 3.12 roster/test_brim.py
 ```
 
 Look for `.local/prototype/foil_single.glb` and
@@ -127,6 +129,22 @@ uv run --python 3.12 roster/package.py --viewer $viewer --inventory-root $run --
 Keep the folded rim and bent tip recognizable. Follow each hero's silhouette.
 For example, Seven has three narrow rods, Celeste wears a miniature cap on
 her horn, and Rem's nightcap follows its original bones.
+
+For a shared cap, use the optional `brim` entry in
+[cap_placements.json](roster/cap_placements.json) to deepen the fit while
+keeping the tip in place. `front_mm` lowers the middle of the brow and
+`side_mm` lowers the temples and back, in millimetres after placement.
+`rim_scale` and `crown_scale` are optional width and depth multipliers
+at the folded edge and just above it. Both default to `[1, 1]`. Where the
+bands overlap, their weighted changes from 1 add together. Check the
+eyebrows, glasses and hair from the front, then inspect the back of the
+head from the player's usual angle.
+
+When the brim rests on bulky hair, adjust `HAIR_FITS` in
+[removals.py](roster/removals.py). Each fit lowers and narrows the hair
+above a chosen height. Check the affected vertex count at each level of
+detail. Inspect the compiled model for the final fit, since the placement
+preview uses the original hair.
 
 Painted layers use native pixels from the top left. `fit` sets the scaled
 width, height and x/y offsets. `top` and `cut` trace the crown and brim.

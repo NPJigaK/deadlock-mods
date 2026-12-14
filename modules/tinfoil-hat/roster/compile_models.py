@@ -27,7 +27,7 @@ SIGNATURE_MODELS = {
                      {"head": "doorman/foil_single_doorman.glb"}),
     "hero_krill": ("body", "models/heroes_staging/digger/materials/digger_shape.vmat",
                    {"head": "mo-krill/steam-build-27334807/foil_single_mo_roster.glb",
-                    "rider_head": "mo-krill/steam-build-27334807/foil_single_krill.glb"}),
+                    "rider_head": "mo-krill/steam-build-27334807/foil_single_krill_roster.glb"}),
     "hero_punkgoat": ("punkgoat_model", "models/heroes_wip/punkgoat/materials/rebuild/punkgoat_head.vmat",
                       {"head": "billy/foil_single_billy.glb"}),
 }

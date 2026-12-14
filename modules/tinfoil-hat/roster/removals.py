@@ -21,7 +21,7 @@ FRAME = struct.Struct("<I")
 INDEX_FORMATS = {2: "H", 4: "I"}
 # Bounds are in the stock bind pose, in Source 2 inches.
 # The first three entries are the x/y/z minima, then the x/y/z maxima.
-X_MIN, Y_MIN, Z_MIN, Z_MAX = 0, 1, 2, 5
+X_MIN, Y_MIN, Z_MIN, X_MAX, Z_MAX = 0, 1, 2, 3, 5
 
 
 @dataclass(frozen=True)
@@ -239,7 +239,7 @@ def triangulate_loop(loop, positions):
     return triangles
 
 
-def inspect_draw(draw, mesh, blocks, rule, decoder, buffer_cache):
+def draw_indices(draw, mesh, blocks, decoder, buffer_cache):
     index_handle = field(draw, "m_indexBuffer")
     index_number = value(index_handle, "m_hBuffer")
     index_descriptor = items(mesh, "m_indexBuffers")[index_number]
@@ -254,18 +254,25 @@ def inspect_draw(draw, mesh, blocks, rule, decoder, buffer_cache):
             or optional_value(index_descriptor, "m_bMeshoptIndexSequence", False)):
         raise ValueError("Unexpected stock triangle draw layout")
 
-    def buffer(descriptor, kind):
-        block_id = value(descriptor, "m_nBlockIndex")
-        if block_id not in buffer_cache:
-            try:
-                buffer_cache[block_id] = read_buffer(blocks, descriptor, decoder, kind)
-            except subprocess.CalledProcessError as exc:
-                raise ValueError(f"Could not decode stock {kind} block {block_id}") from exc
-        return buffer_cache[block_id]
-
-    index_bytes = buffer(index_descriptor, "index")
+    index_bytes = cached_buffer(blocks, index_descriptor, decoder, "index", buffer_cache)
     index_format = INDEX_FORMATS[width]
     indices = struct.unpack_from(f"<{count}{index_format}", index_bytes, start * width)
+    return index_handle, index_descriptor, index_bytes, start, index_format, indices
+
+
+def cached_buffer(blocks, descriptor, decoder, kind, cache):
+    block_id = value(descriptor, "m_nBlockIndex")
+    if block_id not in cache:
+        try:
+            cache[block_id] = read_buffer(blocks, descriptor, decoder, kind)
+        except subprocess.CalledProcessError as exc:
+            raise ValueError(f"Could not decode stock {kind} block {block_id}") from exc
+    return cache[block_id]
+
+
+def inspect_draw(draw, mesh, blocks, rule, decoder, buffer_cache):
+    data = draw_indices(draw, mesh, blocks, decoder, buffer_cache)
+    indices = data[-1]
     positions = {}
     if rule.above or rule.below:
         stream, = items(draw, "m_vertexBuffers")
@@ -273,7 +280,8 @@ def inspect_draw(draw, mesh, blocks, rule, decoder, buffer_cache):
             raise ValueError("Unexpected stock position stream offset")
         descriptor = items(mesh, "m_vertexBuffers")[value(stream, "m_hBuffer")]
         # The MIDX entries already contain the absolute vertex IDs.
-        positions = vertex_positions(buffer(descriptor, "vertex"), descriptor, indices)
+        vertices = cached_buffer(blocks, descriptor, decoder, "vertex", buffer_cache)
+        positions = vertex_positions(vertices, descriptor, indices)
     selected = selected_triangles(indices, positions, rule)
     seams = []
     if rule.closed_loops:
@@ -281,7 +289,99 @@ def inspect_draw(draw, mesh, blocks, rule, decoder, buffer_cache):
             seams.extend(triangulate_loop(loop, positions))
         if len(seams) > len(selected):
             raise ValueError("Stock seams need more entries than the removed triangles")
-    return index_handle, index_descriptor, index_bytes, start, index_format, indices, selected, seams
+    return *data, selected, seams
+
+
+# Three separate locks share Baba's head material with her face and glasses.
+# Select them by component bounds before the original hat is suppressed.
+BABA_FRINGE = Removal("base_model", "baba_head", (2066, 1198, 346, 180),
+                      above=((X_MIN, -2), (X_MAX, 3), (Z_MAX, 98)))
+
+
+@dataclass(frozen=True)
+class HairFit:
+    """Bind-pose metres in Source axes. Counts are affected vertices per LOD."""
+    mesh: str
+    material: str
+    counts: tuple[int, ...]
+    start: float
+    reach: float
+    center: tuple[float, float]
+    taper: float
+    drop: float
+    fringe: Removal | None = None
+
+    def __post_init__(self):
+        # Smoothstep's maximum slope is 1.5. Keep the vertical derivative
+        # and the horizontal scale positive throughout the fold.
+        if not (0 <= self.taper < 1 and 0 <= 1.5 * self.drop < self.reach):
+            raise ValueError(f"Invalid hair taper or drop for {self.material}")
+
+
+HAIR_FITS = {
+    "hero_baba": HairFit("base_model", "baba_head", (750, 498, 158, 93),
+                        2.39, .07, (-.025, 0), .25, .012, BABA_FRINGE),
+    "hero_bookworm": HairFit("head", "bookworm_hair", (3113, 2974, 2184, 1713),
+                            1.94, .165, (.01, -.005), .14, .054),
+    # Krill shares a draw with his hair. Start above his ears and brow.
+    "hero_krill": HairFit("rider", "digger_rider_shape", (2265, 1725, 824, 474),
+                         1.158, .058, (.59, 0), .118, .017),
+    "hero_priest": HairFit("head", "priest_hair", (5917, 5826, 5824, 5824),
+                          2.424, .126, (-.035, 0), .16, .03),
+}
+
+
+def tuck_hair(draw, mesh, blocks, decoder, cache, fit, removed, lod):
+    stream, = items(draw, "m_vertexBuffers")
+    buffers = items(mesh, "m_vertexBuffers")
+    descriptor = buffers[value(stream, "m_hBuffer")]
+    stride = value(descriptor, "m_nElementSizeInBytes")
+    layout = {value(attr, "m_pSemanticName"): (value(attr, "m_Format"), value(attr, "m_nOffset"))
+              for attr in items(descriptor, "m_inputLayoutFields")}
+    if (stride != 28 or layout.get("POSITION") != (6, 0) or layout.get("NORMAL") != (42, 16)
+            or value(stream, "m_nBindOffsetBytes")):
+        raise ValueError(f"Unexpected {fit.material} vertex stream")
+
+    # Other draws share this buffer. Give the head its own copy, retaining
+    # the original vertex IDs, UVs and weights for the animated tips.
+    indices = draw_indices(draw, mesh, blocks, decoder, cache)[-1]
+    vertices = bytearray(cached_buffer(blocks, descriptor, decoder, "vertex", cache))
+    positions = vertex_positions(vertices, descriptor, indices)
+    if fit.fringe:
+        fringe = selected_triangles(indices, positions, fit.fringe)
+        if len(fringe) != fit.fringe.counts[lod] or removed.intersection(fringe):
+            raise ValueError(f"Unexpected {fit.material} fringe at LOD {lod}")
+    else:
+        # Exclude suppressed triangles such as Paige's bun. Seam vertices
+        # also belong to the visible side of the cut.
+        fringe = (i for i in range(0, len(indices), 3) if i not in removed)
+    locks = {indices[i + corner] for i in fringe for corner in range(3)}
+    start, reach, cx, cy, drop = (m / .0254 for m in (fit.start, fit.reach, *fit.center, fit.drop))
+    changed = 0
+    for index in locks:
+        x, y, z = positions[index]
+        if z <= start:
+            continue
+        # Ease the roots in and down. Keep the curls below the brow intact.
+        u = min((z - start) / reach, 1)
+        blend = u * u * (3 - 2 * u)
+        slope = 6 * u * (1 - u) / reach
+        radius, dr, dz = 1 - fit.taper * blend, -fit.taper * slope, 1 - drop * slope
+        dx, dy = x - cx, y - cy
+        offset = index * stride
+        POSITION.pack_into(vertices, offset, cx + radius * dx, cy + radius * dy, z - drop * blend)
+        normal, tangent = read_tangent_frame(FRAME.unpack_from(vertices, offset + 16)[0])
+        nx, ny, nz = normal
+        tx, ty, tz, sign = tangent
+        n = (nx / radius, ny / radius, (nz - dr * (dx * nx + dy * ny) / radius) / dz)
+        t = (radius * tx + dr * dx * tz, radius * ty + dr * dy * tz, dz * tz, sign)
+        FRAME.pack_into(vertices, offset + 16, tangent_frame(n, t))
+        changed += 1
+    if changed != fit.counts[lod]:
+        raise ValueError(f"{fit.material} LOD {lod} tucked {changed} vertices, expected {fit.counts[lod]}")
+    number, _ = append_buffer(blocks, buffers, descriptor, b"MVTX", vertices)
+    set_scalar(stream, "m_hBuffer", number, "uint32")
+    return changed
 
 
 def tuck_geist_hair(draws, mesh, blocks, decoder):
@@ -333,7 +433,11 @@ def tuck_geist_hair(draws, mesh, blocks, decoder):
 
 def suppress(hero, model_bytes, decoder_path):
     """Return model bytes and the per-draw counts after adding the foil draws."""
-    if hero not in RULES:
+    rules = RULES.get(hero, ())
+    # Resolve removals first, then fit only the surviving hair.
+    if hero in HAIR_FITS:
+        rules += (HAIR_FITS[hero],)
+    if not rules:
         return model_bytes, {}
     if decoder_path is None or not Path(decoder_path).is_file():
         raise ValueError("Stock mesh suppression needs --meshopt-decoder")
@@ -352,10 +456,10 @@ def suppress(hero, model_bytes, decoder_path):
         blocks[index] = blocks[index][0], payload
 
     targets = defaultdict(list)
-    for rule in RULES[hero]:
-        for lod, count in enumerate(rule.counts):
+    for rule in rules:
+        for lod in range(len(rule.counts)):
             mesh_name = f"{rule.mesh}_lod{lod}" if lod else rule.mesh
-            targets[mesh_name].append((rule, count))
+            targets[mesh_name].append((rule, lod))
     report = {}
     for mesh_name, rules in targets.items():
         mesh = meshes[mesh_name]
@@ -370,12 +474,19 @@ def suppress(hero, model_bytes, decoder_path):
         buffers = items(mesh, "m_indexBuffers")
         cache = {}
         replacements = {}
+        removed = {}
         report[mesh_name] = {}
         if hero == "hero_ghost":
             report[mesh_name]["geist_hair"] = {"tucked_vertices": tuck_geist_hair(draws, mesh, blocks, decoder)}
-        for rule, expected in rules:
+        for rule, lod in rules:
             draw, = [draw for draw in draws
                      if value(draw, "m_material").rsplit("/", 1)[-1] == rule.material + ".vmat"]
+            if isinstance(rule, HairFit):
+                excluded = set(removed.get(rule.material, ()))
+                count = tuck_hair(draw, mesh, blocks, decoder, cache, rule, excluded, lod)
+                report[mesh_name].setdefault(rule.material, {})["tucked_vertices"] = count
+                continue
+            expected = rule.counts[lod]
             handle, descriptor, baseline, start, fmt, indices, selected, seams = inspect_draw(
                 draw, mesh, blocks, rule, decoder, cache,
             )
@@ -405,6 +516,7 @@ def suppress(hero, model_bytes, decoder_path):
             report[mesh_name][rule.material] = {
                 "removed_triangles": len(selected), "seam_triangles": len(seams),
             }
+            removed[rule.material] = selected
         for descriptor, content, draw_ranges in replacements.values():
             number, _ = append_buffer(blocks, buffers, descriptor, b"MIDX", content)
             for handle, _, _ in draw_ranges:
