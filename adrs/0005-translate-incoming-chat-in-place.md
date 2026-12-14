@@ -13,6 +13,24 @@ attribute a call to a player who never made it.
 
 ## Decision
 
+### First-release requirements
+
+The mod must work on its own and translate new messages locally during
+play. Preserve the game's audience, mute rules, sender and message
+order. Both the two-level display (translation above a readable original)
+and on-demand translation of visible history are required for the first
+release. Each must work in the installed mod. A desktop demonstration
+or cache-only match does not establish readiness.
+
+Implementers may choose the model, packaging route, scheduling mechanism
+and progress indicator within these requirements. Persistent translations,
+extended reading time and sharing resources with other mods are optional
+experiments. If a required capability proves unavailable, test alternative
+approaches, record the evidence and return for a design decision before
+dropping or weakening it. Continue independent checks where possible.
+
+### One message per translation
+
 Translate each message as an independent unit. The only chat
 text supplied to the translator is that message's body. Never include
 earlier or later messages, their translations or a conversation summary.
@@ -65,9 +83,9 @@ Pause transfers, verification, retries and model changes on match
 acceptance, loading, play, reconnect or loss of game state, even if the
 acceptance event was missed. Keep a ready, compatible model available
 for chat inference under load control. If none is ready, serve cache
-hits and originals for that match. Resume setup automatically on
-confirmed menu return, reusing
-verified files and restarting any incomplete file from the beginning.
+hits and originals for that match. Resume setup automatically on confirmed
+menu return. Reuse verified files and restart each incomplete file from
+the beginning.
 
 Apply [model replacements](../modules/build-translator/RUNTIME.md#replacing-a-model)
 automatically at an idle menu outside matchmaking. Preserve the working
@@ -164,9 +182,8 @@ Match the exact message body and all translation settings that can affect
 the result, including the target, language detection rules, model version,
 instructions and applicable glossary hints. Keep this cache specific to
 incoming chat. Sender and channel affect visibility only. Never merge
-similar phrases or strip
-numbers or punctuation. Store only complete, valid translations. A failed
-job must leave the next request free to retry.
+similar phrases or strip numbers or punctuation. Store only complete,
+valid translations. A failed job must leave the next request free to retry.
 
 Cap both entries and bytes, evicting the least recently used results.
 Keep the cache independent of model residency. Discard pending bindings
@@ -350,6 +367,28 @@ capabilities are unverified.
 These are proposed checks. No chat integration, model or performance
 result has been verified in the game.
 
+### Implementation order
+
+1. **Prove chat access first.** Start with authored events. Confirm that
+   the actual UI can distinguish local, remote and preset messages,
+   respect mutes, bind visible entries to sessions and detect row reuse.
+   A mock alone
+   cannot establish this. Leave uncertain entries untouched.
+2. **Try simulated translations in the UI.** Exercise live chat and
+   history with delayed replies before choosing a model. Check that the
+   original remains readable and the mod never sends or redirects chat.
+3. **Select and integrate local inference.** Compare language quality,
+   latency and memory offline. Then demonstrate a fresh translation in
+   the installed mod during play, including the first request after idle.
+4. **Exercise recovery and load.** Run the identity, scheduling, language,
+   cache and failure checks below. Freeze the performance criteria before
+   the acceptance run and report failures alongside successes.
+5. **Verify the candidate package.** Check setup, update, restart, removal
+   and network behavior with this mod alone. Verify distribution terms
+   for any included or downloaded assets. Evaluate coexistence separately.
+   Record the tested game build, package, device, model, language pairs
+   and observed results. Identify any unverified requirements.
+
 ### Message identity and history
 
 Start with authored messages and simulated results. Deliver two identical
@@ -481,8 +520,8 @@ after an offline restart in its supported game state.
 
 - Can the game adjust one entry's fade time independently? How long
   should a message wait under load before showing only the original?
-- Can the chat UI identify which history entries are in view as the
-  player scrolls and rows are reused?
+- Which UI signals identify visible history entries as the player
+  scrolls and rows are reused? Resolve this before declaring UI support.
 - Which language pairs can the translator handle? What should happen
   if the game language is unavailable or unsupported?
 - Does either form of reuse justify its cost while preserving standalone
