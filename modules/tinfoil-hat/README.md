@@ -185,3 +185,10 @@ under the HUD mask. The pixel tests check only the marked features.
 - Keep extracted game assets, paintings, local measurements, captures and
   generated packages under the ignored `.local/` directory. Submit source,
   authored tests and a short verification summary.
+
+## Credits and licenses
+
+KagiJPN designed the hats. Valve created the original Deadlock models,
+animations and hero portraits. See the [repository terms](../../LICENSE.md)
+for source contributions and the [GameBanana listing](https://gamebanana.com/mods/756828)
+for the release terms.
