@@ -61,9 +61,11 @@ waiting for the host. Retry transient failures with increasing delays and
 a finite limit. Explain failures and offer a manual retry when useful.
 
 While matchmaking, continue initial setup only if it stays low impact.
-On match acceptance, pause transfers, verification, retries and model
-changes. Keep a ready, compatible model available for load-controlled
-chat inference. If none is ready, serve cache hits and originals for that
+Pause transfers, verification, retries and model changes on match
+acceptance, loading, play, reconnect or loss of game state, even if the
+acceptance event was missed. Keep a ready, compatible model available
+for chat inference under load control. If none is ready, serve cache
+hits and originals for that
 match. Resume setup automatically on confirmed menu return, reusing
 verified files and restarting any incomplete file from the beginning.
 
@@ -187,6 +189,29 @@ can be interrupted safely.
 If load readings are missing or stale, try only a conservative fixed
 rate already validated for play. Without such a rate, pause new inference.
 This fallback and the load signal still need testing.
+
+### Deadlines and engine recovery
+
+Give each visible entry a finite wait from receipt or first display in
+history. Queueing, joining an existing job and load pauses count toward
+that wait. On expiry or queue overflow, clear the spinner and show the
+original. Detach only that entry. Do not requeue it on each redraw.
+Expiry alone does not mean the engine failed. Resume healthy work in the
+same match when load recovers.
+
+Monitor each dispatched job independently of the inference worker. Start
+a separate finite timeout at dispatch, including language detection if
+it uses the worker. Set both deadlines from measurements before acceptance
+testing. A reported per-message error ends that job. A crash or a job
+that never returns by its deadline makes the engine unavailable.
+
+On engine loss, stop dispatch, invalidate outstanding jobs and remove
+all waiting indicators. Serve valid cache hits and originals. Ignore late
+results, including cache writes. Never restart the worker or reload the
+model during that match, including reconnects. On confirmed menu return,
+automatically recover from verified local files and check a fresh authored
+translation before resuming. Bound recovery attempts and explain failure
+with a manual retry in the menu. Rebuild demand from visible entries.
 
 ### Experiment with queueing and reading time
 
@@ -330,6 +355,17 @@ hit and a request already running in view. Expect one new job. Scroll
 and close history while it runs. Verify that no hidden row starts new
 work and no late reply overwrites a different message.
 
+### Failure and recovery checks
+
+Simulate a stalled job, a second entry waiting on it, a distinct queued
+call and a cache hit. Keep history open. With no new messages, the
+watchdog must clear all spinners and keep the hit readable. Verify zero
+restarts in play or on reconnect. Return to the menu, recover and retry
+the same text. Deliver the old reply last. It must affect neither the
+screen nor the cache. Repeat with recovery failing and check retries end.
+Separately, expire a queued entry under load and verify that fresh work
+resumes in the same match without restarting a healthy engine.
+
 ### Language checks
 
 Use authored cases for every routine check. If the Deadlock API provides
@@ -353,12 +389,35 @@ host unavailable and translate a fresh authored message. Interrupt setup
 and replacement at match acceptance. Verify that late callbacks cannot
 restart transfers and a failed update leaves the previous model usable.
 
-Send `fall back` three times before the first result, once after completion,
-once in the next match and once after restart. Without eviction or errors,
-expect two inference calls with memory alone and one if the saved result
-is restored. Changing the target or model at restart requires a new call.
+Start with an empty cache and a supported English-to-Japanese model.
+Simulate another player sending `fall back` three times before the first
+result, once after completion, once in the next match and once after
+restart. Without eviction or errors, expect two inference calls in total
+with memory alone and one if the saved result is restored.
+
+Repeat the restart with the saved Japanese result and no other entries.
+Changing the model or selecting a different supported translation language
+requires one new inference if the message still needs translation.
+Selecting English requires zero new calls. Show the original alone with
+no spinner. In both cases, never display the stale Japanese result.
+
 Compare runs with the same memory budget. Measure the extra inference
 time saved by persistence against startup cost and delays on new messages.
+
+### Local processing checks
+
+Use distinctive authored inputs and simulated sender metadata. Check
+outbound requests attributable to the mod separately from normal game
+traffic. During setup, updates and retries, allow only the expected asset
+requests. Verify that URLs, headers, request bodies and diagnostics carry
+no message text, translations or message metadata.
+
+After setup, test fresh translations, cache hits, history and a forced
+engine error with connectivity available. Require no outbound request
+from these operations, including on failure. Repeat with network access
+blocked for the translator. A fresh uncached message must still translate
+locally with a healthy engine. Check for attempted requests even when
+blocked. Record the outcomes without retaining message contents.
 
 ### Performance and reading time
 
