@@ -21,7 +21,7 @@ FRAME = struct.Struct("<I")
 INDEX_FORMATS = {2: "H", 4: "I"}
 # Bounds are in the stock bind pose, in Source 2 inches.
 # The first three entries are the x/y/z minima, then the x/y/z maxima.
-X_MIN, Y_MIN, Z_MIN, Z_MAX = 0, 1, 2, 5
+X_MIN, Y_MIN, Z_MIN, X_MAX, Z_MAX = 0, 1, 2, 3, 5
 
 
 @dataclass(frozen=True)
@@ -284,6 +284,56 @@ def inspect_draw(draw, mesh, blocks, rule, decoder, buffer_cache):
     return index_handle, index_descriptor, index_bytes, start, index_format, indices, selected, seams
 
 
+# Three separate locks share Baba's head material with her face and glasses.
+# Select them by component bounds before the original hat is suppressed.
+BABA_FRINGE = Removal("base_model", "baba_head", (2066, 1198, 346, 180),
+                      above=((X_MIN, -2), (X_MAX, 3), (Z_MAX, 98)))
+
+
+def tuck_baba_fringe(draw, mesh, blocks, cache, indices, removed, lod):
+    stream, = items(draw, "m_vertexBuffers")
+    buffers = items(mesh, "m_vertexBuffers")
+    descriptor = buffers[value(stream, "m_hBuffer")]
+    stride = value(descriptor, "m_nElementSizeInBytes")
+    layout = {value(attr, "m_pSemanticName"): (value(attr, "m_Format"), value(attr, "m_nOffset"))
+              for attr in items(descriptor, "m_inputLayoutFields")}
+    if stride != 28 or layout.get("POSITION") != (6, 0) or layout.get("NORMAL") != (42, 16):
+        raise ValueError("Unexpected Baba head stream")
+
+    # Other draws share this buffer. Give the head its own copy, retaining
+    # the original vertex IDs, UVs and weights for the animated tips.
+    vertices = bytearray(cache[value(descriptor, "m_nBlockIndex")])
+    positions = vertex_positions(vertices, descriptor, indices)
+    fringe = selected_triangles(indices, positions, BABA_FRINGE)
+    if len(fringe) != BABA_FRINGE.counts[lod] or set(fringe).intersection(removed):
+        raise ValueError(f"Unexpected Baba fringe at LOD {lod}")
+    locks = {indices[i + corner] for i in fringe for corner in range(3)}
+    start, reach, center, drop = (m / .0254 for m in (2.39, .07, -.025, .012))
+    changed = 0
+    for index in locks:
+        x, y, z = positions[index]
+        if z <= start:
+            continue
+        # Ease the roots in and down. Keep the curls below the brow intact.
+        u = min((z - start) / reach, 1)
+        blend = u * u * (3 - 2 * u)
+        slope = 6 * u * (1 - u) / reach
+        radius, dr, dz = 1 - .25 * blend, -.25 * slope, 1 - drop * slope
+        dx = x - center
+        offset = index * stride
+        POSITION.pack_into(vertices, offset, center + radius * dx, radius * y, z - drop * blend)
+        normal, tangent = read_tangent_frame(FRAME.unpack_from(vertices, offset + 16)[0])
+        nx, ny, nz = normal
+        tx, ty, tz, sign = tangent
+        n = (nx / radius, ny / radius, (nz - dr * (dx * nx + y * ny) / radius) / dz)
+        t = (radius * tx + dr * dx * tz, radius * ty + dr * y * tz, dz * tz, sign)
+        FRAME.pack_into(vertices, offset + 16, tangent_frame(n, t))
+        changed += 1
+    number, _ = append_buffer(blocks, buffers, descriptor, b"MVTX", vertices)
+    set_scalar(stream, "m_hBuffer", number, "uint32")
+    return changed
+
+
 def tuck_geist_hair(draws, mesh, blocks, decoder):
     """Fit the tall swept crown under the smaller cap without cutting the side curls."""
     draw, = [d for d in draws if value(d, "m_material").endswith("/geist_hair.vmat")]
@@ -353,9 +403,9 @@ def suppress(hero, model_bytes, decoder_path):
 
     targets = defaultdict(list)
     for rule in RULES[hero]:
-        for lod, count in enumerate(rule.counts):
+        for lod in range(len(rule.counts)):
             mesh_name = f"{rule.mesh}_lod{lod}" if lod else rule.mesh
-            targets[mesh_name].append((rule, count))
+            targets[mesh_name].append((rule, lod))
     report = {}
     for mesh_name, rules in targets.items():
         mesh = meshes[mesh_name]
@@ -373,7 +423,8 @@ def suppress(hero, model_bytes, decoder_path):
         report[mesh_name] = {}
         if hero == "hero_ghost":
             report[mesh_name]["geist_hair"] = {"tucked_vertices": tuck_geist_hair(draws, mesh, blocks, decoder)}
-        for rule, expected in rules:
+        for rule, lod in rules:
+            expected = rule.counts[lod]
             draw, = [draw for draw in draws
                      if value(draw, "m_material").rsplit("/", 1)[-1] == rule.material + ".vmat"]
             handle, descriptor, baseline, start, fmt, indices, selected, seams = inspect_draw(
@@ -405,6 +456,10 @@ def suppress(hero, model_bytes, decoder_path):
             report[mesh_name][rule.material] = {
                 "removed_triangles": len(selected), "seam_triangles": len(seams),
             }
+            if hero == "hero_baba" and rule.material == BABA_FRINGE.material:
+                report[mesh_name][rule.material]["tucked_vertices"] = tuck_baba_fringe(
+                    draw, mesh, blocks, cache, indices, selected, lod,
+                )
         for descriptor, content, draw_ranges in replacements.values():
             number, _ = append_buffer(blocks, buffers, descriptor, b"MIDX", content)
             for handle, _, _ in draw_ranges:

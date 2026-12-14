@@ -10,10 +10,10 @@
     "brim": {"front_mm": 10, "side_mm": 22, "crown_scale": [1.04, 1.05]}
   },
   "hero_baba": {
-    "origin": [0.0, 2.511, -0.086],
+    "origin": [0.0, 2.505, -0.097],
     "scale": [1.5, 1.17, 1.68],
-    "pitch_degrees": 5,
-    "brim": {"front_mm": 5, "side_mm": 12, "rim_scale": [1.015, 1.015], "crown_scale": [1.04, 1.03]}
+    "pitch_degrees": 6,
+    "brim": {"front_mm": 25, "side_mm": 29, "rim_scale": [1.018, 1.033], "crown_scale": [1.054, 1.07]}
   },
   "hero_fencer": {
     "origin": [0.0, 2.466, -0.045],
