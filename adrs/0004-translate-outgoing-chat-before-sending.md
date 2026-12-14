@@ -45,6 +45,11 @@ check. With equal meaning and otherwise passing results, prefer a smooth
 600 ms translation over a 200 ms translation that repeatedly interrupts
 play. These times illustrate the tradeoff. Neither sets a deadline.
 
+**Make pauses visible and let the player resume.** Busy fights can slow
+the game without any translation work. Keep translating through ordinary
+load changes. If translation must pause, show the player that chat will
+send originals and offer a **Resume translation** button in chat.
+
 ### What the player installs
 
 Deliver **one mod through Deadlock Mod Manager (DMM)**. No companion app,
@@ -132,14 +137,19 @@ worker takes an entry, before detection. Exclude time waiting for a worker.
 Keep the timer independent of inference. Treat a result at or after its
 deadline as late even if the timer callback has not run.
 
-When a request fails or expires, resolve it with the original. Continue
-translating queued entries if the worker is confirmed ready. If the worker
-crashes, loses its device or cannot confirm readiness, retire it. Ignore
-its replies and use originals for all unresolved entries. Preserve ready
-results. Drain in order without waiting for cancellation. While
-unavailable, pass new entries through the same queue unchanged and show
-a local status once. Do not start a second model alongside a stuck one.
-Resume after a safe reset and successful self-check outside play.
+Resolve a failed or expired entry with its original. A message deadline
+alone does not establish worker failure. If the worker is ready, continue
+normally. If it is still busy at expiry, drain unresolved entries as
+originals and pass new entries through unchanged during a bounded health
+check. Indicate this locally. Do not wait for cancellation to send chat.
+A healthy result restores normal dispatch for future messages only.
+
+Calibrate the independent health deadline against measured cancellation
+and cleanup times under heavy play. Require a direct worker liveness
+check. A delayed UI timer alone cannot establish a hang. On confirmed
+worker loss, device failure or a failed health check, retire the worker.
+Require a safe reset and self-check outside play. Never start a second
+model alongside a stuck one.
 
 Set a finite queue capacity before testing. If a new submission would
 overflow it, resolve pending work with originals, preserve ready results
@@ -147,6 +157,40 @@ and drain in order. Accept the new entry only if there is room. Otherwise
 notify the player locally and retain the unsent draft for recovery without
 stealing focus. Never silently evict earlier entries. Test at capacity
 and one entry beyond it.
+
+#### When to pause and how to resume
+
+Reserve a **performance pause** for repeated evidence that the translator
+itself cannot safely continue. Require a validated signal specific to its
+work across separate submissions, such as repeated failure to release
+inference resources within a tested safety budget. A busy fight, low FPS,
+high overall GPU use, queue depth or slow translations alone never qualify.
+Do not count multiple frames from one stall as separate incidents.
+
+Before enabling a trigger, document its signal, threshold, observation
+window and reset rule. Reproduce the problem with translation active
+and rule out false pauses in matched busy scenes with translation off
+and with healthy translation on. If attribution is unreliable, leave
+that trigger off. Confirmed worker failure still stops inference.
+
+- **On pause or worker loss**, stop dispatch, invalidate outstanding
+  translation callbacks and timers, preserve ready results and resolve
+  unfinished entries with their originals. Drain in order without waiting
+  for cancellation. New submissions pass through unchanged while paused.
+- **While paused**, keep a local indicator visible beside the chat input
+  whenever it opens, for example `Translation paused · Sending originals`
+  and a **Resume translation** button. Preserve the draft, channel, IME
+  and focus. Never post the status to chat or interrupt play with a modal.
+  Show the reason if recovery requires leaving the match.
+- **On explicit resume**, use the already loaded worker only if prior
+  work has stopped and it is ready. Allow a single readiness check at a
+  time. Do not reload assets in a match. On failure stay paused and show
+  why. A crash or device loss disables the button until safe recovery.
+  A successful resume clears old performance evidence and applies only
+  to future submissions. Never replay originals. Improved FPS, elapsed
+  time or reopening chat cannot resume translation. Ignore checks from
+  a previous session, worker or pause, including a late health check
+  that would otherwise restore dispatch.
 
 #### Required checks without a game or model
 
@@ -165,7 +209,14 @@ including destination and body. Check that no later callback adds another.
 | Session lost, old callback and timeout after reconnect | No old handoff. A new submission with the same ID still works. |
 | Destination invalid, game rejects or outcome unknown | Skip invalid destinations. Never retry an attempted send. The next valid entry progresses. |
 | Invalid output, including empty, truncated and over-limit text | One original handoff followed by a successful translation on the same healthy worker. |
-| Worker dies, then restarts outside play | Pending originals drain. A new worker can translate. A late old reply cannot affect it. |
+| Busy fight, long frames, isolated timeout on a ready worker | No pause. The timed-out message uses its original. The next call translates. |
+| A slow cancellation completes within the health deadline | Originals keep moving. No performance pause or replay. The next call translates. |
+| Confirmed performance pause during a burst | Ready results survive. Pending and new originals drain in order once. Late replies are ignored. |
+| Earlier health check succeeds after a pause | Translation stays paused until the player resumes it. |
+| Reopen chat after FPS recovers | Pause indicator and button remain. No automatic restart or repeated notification. |
+| Double-click Resume, then fail the readiness check | One check runs. Chat stays usable in original mode with a reason shown. |
+| Resume successfully during play | Only new messages translate. A stale incident cannot immediately pause translation again. |
+| Worker dies, then resets outside play | Pending originals drain. Resume requires a healthy worker and player action. Old replies are ignored. |
 | Missing, interrupted or corrupt model setup | No inference on unverified assets. Preserve a working installation or pass through originals. |
 
 ### 3. Select and verify the translation engine
@@ -311,7 +362,9 @@ checks, game observations and estimates separate.
 - **Integration.** Demonstrate both channels on the target client with
   controlled recipients in an authorized session. Verify the original is
   withheld, focus returns, the replacement arrives once, a new draft is
-  untouched and session changes cancel pending work.
+  untouched and session changes cancel pending work. Verify the pause
+  indicator and button with a live draft and IME composition. Check that
+  resuming neither sends the draft nor changes its destination.
 - **Package.** Inspect the DMM archive, endpoints, dependencies, required
   notices and redistribution terms. Install from the archive on a clean
   system. Demonstrate first use, offline translation after restart, a
