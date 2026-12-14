@@ -132,10 +132,14 @@ decision if none works. Do not substitute a demo for the missing capability.
 1. **Accept.** Before detection, assign a monotonically increasing ID
    within a session and bind it to the submitted body and channel. A new
    draft cannot change that binding. Two identical submissions get two IDs.
-2. **Classify.** Pass English and ambiguous shorthand through unchanged.
-   Automatically translate clear non-English meaning, including mixed text.
-   Latin letters alone do not establish English. Bound detection as part
-   of the translation attempt so it cannot stall the head indefinitely.
+2. **Classify.** Detect the language automatically. Use the pinned model's
+   documented source-to-English pairs as the support list. Publish the
+   quality-verified subset separately. Attempt all supported non-English
+   inputs, including unreviewed pairs. Translate mixed calls as a whole
+   if the non-English meaning is clear and all required pairs are supported.
+   Otherwise preserve the input. Pass English, ambiguous shorthand and
+   unsupported languages through unchanged. Latin letters alone do not
+   establish English.
 3. **Resolve once.** Complete the entry with either validated English or
    the original. A failure or expired deadline selects the original.
    Ignore every later completion for that entry, even while it waits.
@@ -147,36 +151,55 @@ decision if none works. Do not substitute a demo for the missing capability.
 5. **Dispose.** Never retry a rejected or uncertain send with either body.
    Preserve native feedback. If it is missing, distinguish a rejected send
    from unknown delivery locally. On disconnect, session loss, disable or
-   teardown, invalidate pending work and timers. Ignore earlier callbacks
+   teardown, invalidate pending entries and their timers. Ignore stale results
    even if a new session reuses an ID.
 
 #### Translation failures and recovery
 
-Use one inference at a time initially. Start a deadline when the translation
-worker takes an entry, before detection. Exclude time waiting for a worker.
-Keep the timer independent of inference. Treat a result at or after its
-deadline as late even if the timer callback has not run.
+Use one inference at a time initially. The UI owns three finite deadlines
+on a monotonic clock, independent of worker progress. Bind each attempt
+to the session, submission and worker generation. A duplicate or stale
+event cannot extend a deadline, free a newer worker or change a result.
 
-Resolve a failed or expired entry with its original. A message deadline
-alone does not establish worker failure. If the worker is ready, continue
-normally. If it is still busy at expiry, drain unresolved entries as
-originals and pass new entries through unchanged during a bounded health
-check. Indicate this locally. Do not wait for cancellation to send chat.
-A healthy result restores normal dispatch for future messages only.
+| Phase | Start | What ends the wait |
+| --- | --- | --- |
+| Dispatch | Before the UI posts an entry to an idle worker | The UI receives a matching acceptance before the dispatch deadline. The worker acknowledges before detection. |
+| Translation | When the UI accepts that acknowledgement | The queue commits a complete, validated result strictly before the length-based deadline. The worker starts detection only once the UI authorizes it. Include detection, return transport and validation. Exclude prior queue wait and subsequent FIFO wait. |
+| Recovery | When an attempt ends without confirmed worker availability | The worker confirms prior work has stopped and it can accept new work, or the health deadline expires. |
 
-Calibrate the independent health deadline against measured cancellation
-and cleanup times under heavy play. Require a direct worker liveness
-check. A delayed UI timer alone cannot establish a hang. On confirmed
-worker loss, device failure or a failed health check, retire the worker.
-Require a safe reset and self-check outside play. Never start a second
-model alongside a stuck one.
+At each transition compare the UI clock with the deadline even if the
+timer callback is delayed. Equality is late. A dispatch error, missing
+acknowledgement, invalid result or timeout resolves the entry once with
+its original. Ignore late replies. Calibrate dispatch and health limits
+from measured handoff, cancellation and cleanup times under load. Record
+both limits before testing. Require a direct readiness check before reuse.
+A delayed UI timer alone cannot establish worker failure. If the worker
+cannot confirm readiness before the health deadline, retire it.
 
-Set a finite queue capacity before testing. If a new submission would
-overflow it, resolve pending work with originals, preserve ready results
-and drain in order. Accept the new entry only if there is room. Otherwise
-notify the player locally and retain the unsent draft for recovery without
-stealing focus. Never silently evict earlier entries. Test at capacity
-and one entry beyond it.
+**Track worker occupancy separately from message lifetime.** Start
+monitoring before dispatch. Keep monitoring until confirmed idle or
+retired, even after successful delivery, cancellation, queue overflow,
+pause or session change. Keep only control IDs and timing after disposal.
+If the worker is ready, an isolated error affects only that entry.
+If an attempt ends while it is busy or its status is unknown, stop
+dispatch and start bounded recovery immediately. Request cancellation
+where applicable. New entries cannot reset this deadline.
+Drain unresolved entries as originals, preserve ready results and pass
+new entries through in order. Show a local indication.
+Never wait for cancellation to send chat.
+
+A successful check permits future dispatch only when translation is
+enabled. Immediately retire a lost worker or failed device. After
+retirement require a safe reset and self-check outside play. Never
+start a second model alongside a stuck one.
+
+Set a finite queue capacity before testing. If admitting a new entry
+would overflow it, resolve unfinished entries with originals and drain
+in order, preserving ready results. Apply the same worker recovery rule
+even if the queue is now empty. Admit the new entry only if there is
+room. Otherwise notify the player locally and retain the unsent draft
+without stealing focus. Never silently evict older entries. Test both
+at capacity and one entry beyond it.
 
 #### When to pause and how to resume
 
@@ -194,7 +217,7 @@ and with healthy translation on. If attribution is unreliable, leave
 that trigger off. Confirmed worker failure still stops inference.
 
 - **On pause or worker loss**, stop dispatch, invalidate outstanding
-  translation callbacks and timers, preserve ready results and resolve
+  message callbacks and timers, preserve ready results and resolve
   unfinished entries with their originals. Drain in order without waiting
   for cancellation. New submissions pass through unchanged while paused.
 - **While paused**, keep a local indicator visible beside the chat input
@@ -224,6 +247,10 @@ including destination and body. Check that no later callback adds another.
 | Hold a team call, open all-chat and start typing | The first result goes only to team. The second draft and focus survive. |
 | Team A, all B, team C finish C, B, A | A, B, C once each to their original channels. |
 | Two identical submissions and duplicate callbacks | Two handoffs in order. Re-entering the submit handler during handoff creates no third entry. |
+| A never acknowledges dispatch, then English B arrives | At dispatch expiry hand off both originals in order without another key. A late acknowledgement cannot restart translation. |
+| Capacity two, A hangs, B waits, C overflows before A expires | A and B drain as originals. C also passes through once while recovery runs. With no worker response the independent health deadline retires it. |
+| Worker finishes at 950 ms, queue validates at 1,020 ms for a 1,000 ms translation limit | Only the original is handed off. Conversely, a result committed at 950 ms remains valid while waiting behind an earlier entry. |
+| Supported but unreviewed source, then an unsupported source | Attempt the first and validate its result. Pass the second through unchanged without translation. |
 | A hangs, B needs translation, C is English | At A's deadline send A, B and C in order as originals without further input, even if A never releases its worker. Ignore late A. |
 | Result just before, exactly at and after expiry | Only the first case uses the result. Test with the timeout callback deliberately delayed. |
 | Session lost, old callback and timeout after reconnect | No old handoff. A new submission with the same ID still works. |
@@ -268,16 +295,40 @@ together. Review the final text sent for meaning, allowing natural variants.
 | `Ivy、あと5秒待って` | Ask Ivy to wait five more seconds. |
 | `necesito ayuda` | Recognize a request for help despite all-Latin input. |
 
-Prioritize Japanese to English. Verify at least one other source language
-and list tested pairs separately from model claims. Keep a record of
-missed translations, English rewrites, fallbacks and changed meaning.
-A fallback on a clear supported call does not count as translation success.
+#### Scoring unseen calls
 
-Require all fixed examples to pass. On unseen inputs reject changes to
-speaker, target, action, negation, direction, timing, quantity or conditions.
-Fail an English rewrite or an invented instruction. Mark disputed meanings
-unverified. After tuning, keep the failure as a regression and use fresh
-unseen examples. Never claim that a runtime format check proves fidelity.
+Before seeing outputs, record each authored call's intended action,
+speaker, target, polarity, timing, quantities, conditions and acceptable
+variants. Have a reviewer fluent in both languages who did not tune the
+candidate score the final handoff blind to model identity. A separate
+reviewing agent may fill this role. Review the whole message.
+Use the most severe applicable error.
+
+| Grade | Decision rule |
+| --- | --- |
+| Pass | Faithful, natural English or an exact required pass-through. |
+| Minor | Awkward wording with no loss of meaning or change in action. |
+| Major | Missing or distorted meaning without a critical change. |
+| Critical | Reverses or invents a call, changes who should do what, or changes a direction, condition, number or time. |
+| Fallback | A required translation produced only the original or no handoff, including a missed detection or timeout. |
+| Unverified | Meaning or evidence is unclear, or reviewers disagree. |
+
+For example, given `右守って`, accept `Defend right.` A version that
+changes the request to a personal promise or says left is critical.
+Grade expected pass-through controls separately and require exact text.
+Assess fidelity separately from runtime output validation.
+
+Score the first attempt for each frozen case, including a timeout.
+Record generation settings and seed where supported. Report repeat runs
+separately. They cannot replace a miss. A critical change in any run
+still disqualifies the candidate. Pass and Minor count as faithful. For
+each translation pair, divide their combined count by **all** assigned
+translation cases. Count Major and Fallback as misses.
+Any Critical fails the candidate. Keep Unverified in the denominator and
+block sign-off until a second independent bilingual reviewer adjudicates
+against the frozen intent. If still unresolved, report the block. Never
+drop or replace difficult cases after scoring. After tuning, retain the
+failure as a regression and repeat on fresh unseen inputs.
 
 #### Model and performance checks
 
@@ -312,7 +363,7 @@ worker deadlines.
   incomplete setup as a separate fault test.
 - Time an unseen short call at match start, after 15 and 30 minutes
   without chat in separate runs, and after reconnect with a ready worker.
-  Report each condition separately from steady play. Require a valid
+  Report each condition separately from steady play. Require a faithful
   English handoff in under one second without reloading in each of these
   checks. Count unexpected unavailability and original fallbacks as misses.
 - Compare 30 minutes of no chat against stock play and the unloaded mod,
@@ -358,16 +409,23 @@ paired observations. A low frame rate in a live match by itself cannot
 identify translation as the cause. Do not use the offline thresholds as
 an automatic switch during play.
 
-#### Proposed acceptance thresholds for the first comparison
+#### Who decides whether the first release passes
 
-These draft thresholds are proposals. No results have been measured.
-Freeze hardware, game build, settings, test inputs and limits before ranking
-candidates. Use a recording sink for bulk tests to avoid posting to chat.
-Record any revision of the criteria and repeat the comparison.
+- **Mandatory behavior.** The decisions, delivery and recovery checks,
+  fixed examples, privacy, integration and packaging requirements must
+  all pass. Never accept a critical meaning change or a rewritten control.
+- **Release criteria.** Apply the first-release checks below as written
+  until the maintainer explicitly approves a revision to this record.
+  Freeze hardware, game build, settings, input sets and timing limits
+  before ranking candidates. Record revisions and rerun affected checks.
+  If no candidate passes, report failures and alternatives to the
+  maintainer. Implementers cannot waive checks or relax thresholds.
+- **Optimization goals.** Only the table immediately below is advisory.
+  Exceeding a reference alone does not fail a candidate. Measure transfer
+  size separately from additional idle and peak memory relative to stock.
 
-Use these figures to prioritize candidates. Exceeding a comparison
-reference alone does not disqualify a model. Measure transfer size
-separately from additional idle and peak memory relative to stock.
+These criteria specify targets. No results have been measured. Use a
+recording recipient for bulk tests to avoid posting to chat.
 
 | Metric | Aim | Comparison reference |
 | --- | ---: | ---: |
@@ -377,16 +435,32 @@ separately from additional idle and peak memory relative to stock.
 | Median short-call latency | 200 ms or less | 500 ms |
 | Short-call p95 latency | 500 ms or less | Under 1 s |
 
-Apply the following acceptance checks independently of those preferences.
+#### First-release checks
 
-- **Meaning.** Reserve at least 50 previously unseen clear Japanese calls,
-  20 in another supported language and 20 English or ambiguous controls.
-  Inspect all outputs against the source. Require at least 95% faithful
-  English translations per non-English set, all controls unchanged and
-  zero critical meaning changes. Count failures in the denominator.
+- **Meaning.** Require Pass or Minor on fixed translations and exact
+  preservation on controls. Reserve at least 50
+  previously unseen Japanese calls, 20 in another supported language
+  and 20 English or ambiguous controls. Require at least 95% faithful
+  translations per tested pair using the grading rules above. Use exact
+  ratios without rounding. For 50 cases, 48 meet the rate and 47 fall short.
+- **Startup.** With verified assets installed, run ten consecutive full
+  launches per reference configuration in an authorized controlled test.
+  Start each match as soon as the game allows, without waiting for the
+  mod. Record preparation time available. Require readiness at acceptance
+  in all ten. In each run require the first unseen short Japanese call
+  at match start to reach handoff in faithful English in under one second.
+  Report both counts out of ten. A missed readiness check also counts
+  as a first-call miss, even if the original is sent immediately.
+  Never replace a missed run. Separately require a successful clean
+  install and correct fallback during deliberately interrupted setup.
+  Report successes and attempts for each. Neither enters the ten launches.
+- **Residency.** Require each separate 15-minute, 30-minute and healthy
+  reconnect check above to pass. Report each count over all planned
+  trials, with at least one trial per condition. Include unexpected
+  failures. A deliberately lost worker belongs to the recovery suite.
 - **Latency.** Use at least 100 fresh, clearly translatable Japanese calls
   of 1–30 code points during steady play. Require at least 95% to reach handoff
-  with a valid translation in under one second. Report median, p95, p99,
+  with a faithful translation in under one second. Report median, p95, p99,
   worst case and fallback count. Check first use and post-idle calls
   separately as described above. Report cold setup outside play and a
   burst of three submissions within one second using a simulated recipient.
@@ -429,6 +503,16 @@ checks, game observations and estimates separate.
   untouched and session changes cancel pending work. Verify the pause
   indicator and button with a live draft and IME composition. Check that
   resuming neither sends the draft nor changes its destination.
+- **Privacy.** Use unique synthetic markers for a submitted body, a
+  distinct fake translation and an unrelated incoming message. With a
+  recording recipient, check success, timeout, cancellation, errors and
+  restart. Check the real model input boundary as well as the fake.
+  Inspect mod network requests (including setup, updates and diagnostics),
+  logs, browser history and storage, caches and the unpacked release for
+  raw and encoded markers. Only the submitted marker may enter the model.
+  Require no markers in mod traffic, retained data, logs or distribution
+  files. Verify an empty conversation after restart. Keep only reviewed
+  test results. Any required path that cannot be observed is unverified.
 - **Package.** Inspect the DMM archive, endpoints, dependencies, required
   notices and redistribution terms. Install from the archive on a clean
   system. Demonstrate first use, offline translation after restart, a
@@ -438,7 +522,7 @@ checks, game observations and estimates separate.
 - **Report.** Provide the package checksum, commands, acceptance results,
   model comparison and unresolved limitations. Require all steps above
   to pass, including the offline suite, residency and release checks,
-  output checks and agreed performance limits. A failed or unverified
+  output checks and first-release criteria. A failed or unverified
   check blocks a completion claim. Record the smallest missing observation
   and how to obtain it. A demo or successful build alone is insufficient.
 
