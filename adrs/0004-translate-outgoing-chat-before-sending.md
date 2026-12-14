@@ -39,6 +39,12 @@ game. The translator returns text for one request. It cannot choose a
 destination or trigger a send. Preserve the game's own chat permissions,
 limits and rejection behavior. The ordering guarantee ends at handoff.
 
+**Protect gameplay first.** Reject a candidate that repeatedly causes
+hitches, even if it translates faster and passes the aggregate frame-time
+check. With equal meaning and otherwise passing results, prefer a smooth
+600 ms translation over a 200 ms translation that repeatedly interrupts
+play. These times illustrate the tradeoff. Neither sets a deadline.
+
 ### What the player installs
 
 Deliver **one mod through Deadlock Mod Manager (DMM)**. No companion app,
@@ -221,11 +227,36 @@ boundary with the final model. A typical short call should reach the game
 in under one second including queue wait. This target is separate from
 worker deadlines.
 
-Alternate matched runs without the mod, with the model unloaded, with it
-idle, translating single messages, translating bursts and recovering.
-Compare frame times, slow frames, RAM, VRAM and input response. Repeat
-suspected regressions with the same settings. Check for growth over
-repeated match transitions and recovery after shutdown.
+#### Measuring game impact
+
+Use the same client build, hardware, graphics settings, resolution, frame
+cap and scene for each comparison. Record the actual CPU and GPU work.
+Do not assume one backend is faster from its name. Compare stock play,
+the mod without a loaded model, the idle resident model, single calls,
+long calls, bursts and recovery. Include both quiet and busy scenes.
+Compare each workload separately and alternate the run order.
+
+Use an independent record of presented frame intervals. Align it with
+submit, focus release, inference start, completion and handoff on a common
+clock. UI ticks alone cannot establish game smoothness. Record intervals
+that began before submission separately. For each call or burst inspect
+the longest frame from submission through a fixed period after both
+handoff and inference have ended. Include work that continues after a
+timeout. Start with a 500 ms follow-up window and match total duration
+in the control. If work never stops, report a recovery failure. Record
+peak RAM and VRAM, allocation failures and growth over repeated matches.
+
+Pair each active workload with the same input and focus events, model
+resident and translation disabled. Use a recording recipient in both.
+Match control windows to the active run's phase boundaries by offset
+from submission. Compare against stock separately to catch costs shared
+by both runs. If the clocks cannot be aligned or a control is missing,
+mark that comparison unverified.
+
+Use these comparisons to select a model before release. They require
+paired observations. A low frame rate in a live match by itself cannot
+identify translation as the cause. Do not use the offline thresholds as
+an automatic switch during play.
 
 #### Proposed acceptance thresholds for the first comparison
 
@@ -244,12 +275,21 @@ Record any revision of the criteria and repeat the comparison.
   with a valid translation in under one second. Report median, p95, p99,
   worst case and fallback count. Separately report a cold request and a
   burst of three submissions within one second using a simulated recipient.
-- **Game impact.** Repeat each comparison in three matched pairs. Use
-  equal observation windows covering the same activity. Reject a candidate
-  if p99 frame time worsens by over 5% against stock in at least two
-  pairs for any workload. Reject a reproducible input stall, crash,
-  memory exhaustion or sustained growth across repeated sessions. Require
-  focus release by the next UI frame regardless of inference.
+- **Sustained impact.** Use three matched pairs per workload and scene,
+  with equal windows of at least 1,000 presented intervals per run. Use
+  nearest-rank percentiles. Reject a candidate if its p99 frame time
+  exceeds 105% of stock in at least two pairs for any workload. Do not
+  average quiet and busy scenes together.
+- **Brief hitches.** A single slow frame can disappear from p99. For each
+  matched submission compare the longest frame with translation on and
+  off. Flag a peak that exceeds the control peak by at least the median
+  frame interval of the control run.
+  Reject a repeatable excess in the same phase in at least two of three
+  pairs. Investigate any smaller reproducible interruption reported during
+  play. Passing the numeric screen cannot override a confirmed hitch.
+- **Responsiveness.** Require focus release by the next UI frame. Reject
+  reproducible input stalls, crashes, memory exhaustion or sustained
+  resource growth across sessions.
 - **Selection.** Disqualify any candidate that fails a mandatory check.
   Among passing candidates prefer fewer meaning errors, then smaller
   frame-time impact, then lower p95 latency. If none passes, report the
