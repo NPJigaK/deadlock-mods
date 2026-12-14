@@ -8,6 +8,8 @@ Play Freedoom Phase 1 on the projector screen in Deadlock's Hideout. The Deadloc
 
 ## Install and play
 
+[Download Doom Projector on GameBanana](https://gamebanana.com/mods/745004).
+
 1. In DMM, open **Mods Library → Add mods → Add Local Mod** and select `doom-projector.zip`.
 2. Enable **Doom Projector** and select **Launch modded**.
 3. In the Hideout, walk past the piano into the screening room. When the Freedoom title appears on the screen, press **F8** to start the first level.

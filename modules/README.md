@@ -2,4 +2,6 @@
 
 # Modules
 
-Open a module's `README.md` for its documentation. Follow the [module setup guide](../DEVELOPMENT.md#add-a-module) when adding a module.
+Open a module's `README.md` for its documentation.
+
+The maintainer uses the [module setup guide](../DEVELOPMENT.md#add-a-module) to add new mods.
