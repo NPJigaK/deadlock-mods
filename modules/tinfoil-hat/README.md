@@ -1,6 +1,6 @@
-# Tinfoil Hat
+# Tinfoil Hats for Everyone
 
-**Prototype · no download**
+[Download on GameBanana](https://gamebanana.com/mods/756828)
 
 ## Purpose
 
@@ -8,12 +8,26 @@ Give each playable Deadlock hero a fitted foil hat and matching portraits in
 the in-match top bar. The mod changes what the player who installs it sees.
 It includes companion caps for Baba, Calico, Graves, Rat King and Rem.
 
+## Choose your heroes
+
+The release ZIP contains 44 VPKs, one per hero. Mo & Krill share one file.
+Companions and summons come with their heroes.
+
+1. Close Deadlock. In the Deadlock Mod Manager (DMM) store, download **Tinfoil Hats for Everyone**.
+2. Enable the mod in **Mods Library**. Leave all 44 files checked for the full roster, or uncheck **Select All** and pick your heroes.
+3. Click **Install Selected**, then **Launch modded**.
+
+To change your selection later, open **Manage files** in **Mods Library**
+and click **Apply** after making your changes. If another skin replaces a
+hero's model or top-bar portrait, leave that hero unchecked to keep the skin.
+
 ## Current status
 
-The prototype targets Steam build `27334807`. It selects 44 enabled release
-heroes. Each hero package contains the model, any separate companion models,
+The release targets Steam build `27334807` and covers 44 playable heroes.
+Each hero package contains the model, any separate companion models,
 three portraits (normal, critical and gloat) and the shared foil material.
-The combined package contains the same resources for all 44 heroes.
+The source build also produces a combined VPK with the same resources for
+all 44 heroes. Use it on its own.
 
 The roster build has been checked offline. Earlier solo Hero Sandbox tests
 covered a subset of heroes. The latest portrait set and combinations of
