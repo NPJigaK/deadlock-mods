@@ -471,7 +471,27 @@ rendering latency or frame impact. Keep the uncached in-game test below.
 
 ### Language checks
 
-**Accuracy.** Compare candidates on the same held-out messages, one
+**Release criterion.** Require at least 95% faithful translations for
+each supported language pair and zero critical mistranslations on its
+fixed acceptance set. Apply both checks to the complete translation
+pipeline, including the base model, with or without glossary hints.
+Passing the timing checks cannot compensate for a quality failure.
+
+Before the run, freeze the held-out cases, expected meanings and scoring
+rules. Include distinct, unambiguous calls that require translation.
+Divide faithful translations by all such calls. Accept equivalent wording.
+Count omissions that change meaning, false skips, untranslated calls and
+failures against the score. Score intentionally unchanged controls and
+ambiguous inputs separately so they cannot inflate the percentage.
+
+A single critical error fails the pair. Examples include reversing
+negation, swapping allies and opponents, changing a direction, time or
+other consequential number, or inventing an instruction. Include contrast
+pairs for each category. For 100 required translations, 95 faithful
+results and five misses pass quality if there are no critical errors.
+Even 99 faithful results fail if the remaining call reverses an order.
+
+**Candidate comparison.** Compare candidates on the same held-out messages, one
 message at a time. Review outputs without identifying the candidate.
 Report both usage-weighted results and results on distinct phrases
 absent from tuning. Check mixed languages, typos, slang and short calls
@@ -526,9 +546,16 @@ blocked. Record the outcomes without retaining message contents.
 
 The provisional first-release targets for short, uncached live calls
 under normal match load are **at least 90% visible within two seconds**
-and **median latency at most one second**. Both must pass for each
-supported language pair under test. These are evaluation targets, not
-per-message timeouts or measured results.
+and **median latency at most one second**. These are evaluation targets,
+not per-message timeouts or measured results.
+
+Decide acceptance separately for each supported hardware configuration,
+language pair and normal-load scenario with the selected model and
+runtime. Each combination must meet both timing targets and the gameplay
+tolerances. Report standalone and co-installed runs separately. A pooled
+result cannot qualify a failing or untested configuration. For example,
+100 of 100 calls on one device and 80 of 100 on another average to 90%,
+but the second device still fails the two-second target.
 
 Before the acceptance run, fix the authored short-call set, devices,
 normal-load scenarios, sample sizes and tolerances for frame times and
