@@ -8,6 +8,13 @@ title, and the game's own item descriptions stay intact.
 
 ## Current status
 
+**Candidate packaging · 2026-12-17.** The [single-package decision](../../adrs/0007-distribute-build-translator-as-one-mod.md)
+supersedes the edition split below. Use the [packaging guide](distribution/PACKAGE.md)
+for the local player ZIP and [runtime guide](distribution/runtime/README.md)
+for the versioned static site. The first engine scope passed a 19-file HTTPS
+check. The candidate has not been verified in game as a release or published
+to a player listing. Treat the following dated observations as historical.
+
 **Design checkpoint · 2026-12-13.** The first release is specified. The
 [Hideout experiment](evaluation/webgpu/hideout/README.md) covers individual
 English-to-Japanese shop notes and simulated state changes. There is no
@@ -27,7 +34,7 @@ original observations, including failed trials.
 | Why separate these responsibilities? Which earlier ideas changed? | [Architecture and tradeoffs](../../adrs/0003-separate-translation-work-from-game-state-and-display.md) |
 | What needs evidence before shipping? | [Evaluation plan](evaluation/README.md), [first checks](evaluation/README.md#first-checks) and [alternatives](evaluation/README.md#alternatives-to-compare) |
 | What has actually run? | [Hideout frame and exit checks](#hideout-frame-and-exit-checks), [GPU trials](#webgpu-check-on-deadlock-client-6913) and [CPU baseline](#verified-on-deadlock-client-6911) |
-| What may go in a package or this repository? | [Editions](../../adrs/0001-package-build-translator-editions-separately.md), [data boundary](../../adrs/0002-separate-private-evaluation-data.md) and [release checks](../../LICENSES/README.md#build-translator-release-checks) |
+| What may go in a package or this repository? | [Single VPK](../../adrs/0007-distribute-build-translator-as-one-mod.md), [data boundary](../../adrs/0002-separate-private-evaluation-data.md) and [release checks](../../LICENSES/README.md#build-translator-release-checks) |
 
 **Start with the unverified boundaries.** The prototype simulates match
 entry, queues whole notes in order and uses an explicit cleanup package.

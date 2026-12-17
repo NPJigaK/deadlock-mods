@@ -1,0 +1,199 @@
+// SPDX-License-Identifier: MPL-2.0
+function startBuildTranslatorHud($, options) {
+    var hud = $.GetContextPanel();
+    var reader = createDemandReader($, hud), gate = createDemandState();
+    var life = createMatchLifecycle(), layer = createPairedLayer($, hud);
+    var browser = createDemandBrowser($, hud, options, changedTarget);
+    var runner = createDemandRunner(browser), access, safe = false;
+    var slot, previewRoot, previewControls, shopControls, currentMode = "";
+    var translated = true, interacted = false, owner = "";
+    var checking = false, drawn = null, errors = 0, everReady = false;
+
+    function live(p) { return !!p && p.IsValid(); }
+    function has(p, name) { return live(p) && p.BHasClass(name); }
+    function clearDrawing() { drawn = null; layer.clear(); }
+    function hide() {
+        if (slot) slot.hide();
+        slot = null;
+        clearDrawing();
+    }
+    function changedTarget() {
+        // A reply or click cannot carry a result to a different target, on
+        // either surface. Keep only freshly validated cache and native text.
+        runner.invalidate();
+        clearDrawing();
+        interacted = true;
+    }
+    function checkDrawing() {
+        checking = false;
+        if (!drawn || !live(hud) || !layer.visible()) { drawn = null; return; }
+        var reason;
+        try { reason = reader.previewLoss(drawn) || (layer.stale() ? "source" : ""); }
+        catch (_) { reason = "invalid"; }
+        if (reason) clearDrawing();
+        else watchDrawing(drawn);
+    }
+    function watchDrawing(v) {
+        drawn = v.owner === "preview" && layer.visible() ? v : null;
+        if (drawn && !checking) {
+            checking = true;
+            $.Schedule(0.008, checkDrawing);
+        }
+    }
+    function hudCover() {
+        var manager = hud.FindChildTraverse("PopupManager");
+        if (!live(manager)) return false;
+        for (var i = 0; i < manager.GetChildCount(); i++) {
+            var p = manager.GetChild(i);
+            if (live(p) && p.visible && !has(p, "Hidden") &&
+                    (p.paneltype === "PopupSettings" || p.paneltype === "CitadelPopupRosterSelect")) return true;
+        }
+        return false;
+    }
+    function session(ignoreMenu) {
+        return hud.visible && has(hud, "loaded") && has(hud, "InHideout") &&
+            has(hud, "connectedToHideout") && has(hud, "connectedToGame") &&
+            (ignoreMenu || !has(hud, "ShowEscapeMenu")) &&
+            !["inHideoutIntro", "in_matchmaking", "connecting_server",
+                "CanReconnect", "reconnect_available", "isSpectator", "TeamSpectator",
+                "replay_playback", "GameStatePreGame", "connectedToNewPlayerSandbox",
+                "connectedToTutorial", "connectedToHeroTraining", "is_in_lobby"].some(function (key) {
+                return has(hud, key);
+            });
+    }
+    function mode(on) {
+        if (on) interacted = true;
+        if (translated === on) return;
+        translated = on;
+        clearDrawing();
+    }
+    function pause(on) {
+        if (!access || !access.allow || !session() || browser.status().targetPending) return;
+        browser.pause(on);
+        runner.release();
+        clearDrawing();
+    }
+    function target(code) { browser.setTarget(code); }
+    function clearCache(done) {
+        if (!access || !access.allow || !session() || !browser.results.canClear()) { done(false); return; }
+        clearDrawing();
+        runner.clear(done);
+    }
+    function retry() {
+        if (!session()) return;
+        browser.retry();
+    }
+    function controls(v) {
+        if (v.owner === "active") {
+            if (!shopControls) shopControls = createTranslatorControls($, hud, "hud", mode, pause, target, clearCache, retry);
+            return shopControls;
+        }
+        if (previewRoot !== v.root) {
+            if (previewControls) previewControls.hide();
+            previewRoot = v.root;
+            previewControls = createTranslatorControls($, previewRoot, "preview", mode, pause, target, clearCache, retry);
+        }
+        return previewControls;
+    }
+    function inactive(now, reason, note) {
+        gate.observe(null, note, now);
+        if (reason === "suspended" || safe && (reason === "closed" || reason === "covered" || reason === "absent")) runner.stop();
+        else { runner.release(); browser.pause(); }
+        hide();
+        owner = "";
+    }
+    function sample(now) {
+        var covered = browser.takeCover() || hudCover();
+        var menu = has(hud, "ShowEscapeMenu") || !!covered;
+        safe = !menu && session(true);
+        var connected = has(hud, "connectedToGame");
+        var away = connected && !has(hud, "InHideout") && !has(hud, "connectedToHideout");
+        var conflict = ["connecting_server", "in_matchmaking", "CanReconnect", "reconnect_available",
+            "GameStatePreGame", "is_in_lobby"].some(function (key) { return has(hud, key); });
+        var visible = hud.visible && has(hud, "loaded") && connected &&
+            !["ShowEscapeMenu", "isSpectator", "TeamSpectator", "replay_playback",
+                "inHideoutIntro", "connecting_server"].some(function (key) { return has(hud, key); });
+        var status = browser.status();
+        if (browser.takeLostJob()) runner.stop(true);
+        var resident = !status.manual && (status.phase === "ready" || status.phase === "loading");
+        access = life.observe({safe:safe || menu && session(true), menu:menu, resident:resident,
+            away:away, conflict:conflict, trip:status.trip, veto:status.blocked,
+            display:visible && (safe || away)}, now);
+        safe = access.allow && !status.manual;
+        if (access.suspend) {
+            inactive(now, "suspended");
+            browser.tick(true);
+            return 0.1;
+        }
+        if (!safe) {
+            runner.release();
+            browser.tick(false);
+        } else {
+            browser.tick(true);
+            browser.resume();
+        }
+        if (!access.display) { inactive(now, "unknown"); return 0.1; }
+        var shop = hud.FindChildTraverse("CitadelHudHeroShop");
+        if (!live(shop)) { inactive(now, "absent"); return 0.2; }
+        if (!has(shop, "gShopOpen") || !shop.visible || !(shop.actuallayoutheight > 0)) {
+            var gone = !has(shop, "gShopOpen") && gate.needsDismissal() && reader.tooltipGone();
+            inactive(now, "closed", gone ? null : undefined);
+            return 0.18;
+        }
+        var v = reader.view(shop, reader.equipped(shop)), note = reader.note();
+        if (!v) { inactive(now, "covered", note); return 0.08; }
+        var state = gate.observe(v, note, now);
+        if (!state.stable) {
+            runner.stop();
+            if (v.loading || !v.ready || state.changed || owner !== v.owner) hide();
+            else clearDrawing();
+            return 0.05;
+        }
+        if (currentMode !== v.detail) { currentMode = v.detail; translated = true; interacted = true; }
+        var control = controls(v);
+        if (slot !== control) { hide(); slot = control; }
+        owner = v.owner;
+        var fields = reader.fields(v, state.direction);
+        status = browser.status();
+        if (status.phase === "ready") everReady = true;
+        var failed = status.phase === "failed" || !!status.exhausted;
+        var cacheOnly = failed || status.manual || access.cacheOnly;
+        var preparing = status.phase !== "ready" && !cacheOnly;
+        var languageReady = !status.targetPending && status.target !== "und";
+        if (cacheOnly || !languageReady) fields.near = fields.background = [];
+        fields.lookaheadMaxChars = 120;
+        fields.enabled = safe && !cacheOnly && languageReady && status.phase === "ready";
+        fields.preparing = (preparing && !cacheOnly) || status.targetPending;
+        fields.ready = state.ready;
+        fields.deferPreview = state.deferPreview;
+        fields.translated = translated && languageReady;
+        fields.scope = languageReady ? "hy-q8/" + status.target + "/whole/1" : "";
+        fields.note = state.note;
+        fields.cachedNote = state.cachedNote;
+        fields.interacted = interacted;
+        interacted = false;
+        var r = runner.step(fields, now), display = r.visible.slice();
+        if (r.note) display.push({panel:r.note.field.panel, source:r.note.field.source,
+            kind:"note", order:0, translation:r.note.text});
+        slot.update({ready:status.phase === "ready" || cacheOnly && (everReady ||
+            status.phase === "released" && (status.manual || access.cacheOnly)), progress:status.progress, translated:translated,
+            cacheOnly:cacheOnly, failed:failed, locked:failed || access.cacheOnly || status.targetPending || !languageReady,
+            count:r.hits, total:r.total, misses:r.total > r.hits, target:status.target, needsChoice:status.needsChoice,
+            targetPending:status.targetPending, targetSelectable:status.targetSelectable, persisted:status.persisted, selectionUnsaved:!status.persisted,
+            canClear:safe && browser.results.canClear(), canRetry:failed && session()});
+        var measuring = layer.paint(display, r.busy, v, fields.visible, fields.scope);
+        watchDrawing(v);
+        return measuring ? 0.012 : 0.06;
+    }
+    function tick() {
+        if (!live(hud)) return;
+        var now = Date.now(), delay = 0.2;
+        try { delay = sample(now); errors = 0; }
+        catch (_) {
+            try { inactive(now, "error"); } catch (_) { browser.pause(); }
+            if (++errors >= 5) return;
+        }
+        $.Schedule(delay, tick);
+    }
+    $.Schedule(0.1, tick);
+}

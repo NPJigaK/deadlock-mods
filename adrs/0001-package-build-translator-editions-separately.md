@@ -2,6 +2,9 @@
 
 **Scope** `modules/build-translator/`
 
+**Superseded by [ADR 0007](0007-distribute-build-translator-as-one-mod.md).**
+The current plan distributes a single GameBanana mod.
+
 ## Context
 
 Players can choose a bundled model or download a model on first use. Both editions
