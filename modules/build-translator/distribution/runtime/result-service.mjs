@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import {createResultStore} from './result-store.mjs';
-import {acceptedText} from './result-policy.mjs';
+import {acceptedText, contradictoryAdvice} from './result-policy.mjs';
 import {request} from './overview.mjs';
 import {supports,targets} from './targets.mjs';
 
@@ -20,7 +20,7 @@ export function createResultService(settings,reset) {
         const tickets=new Map();
         let candidate=null, serial=0;
         const identity={edition:'build-translator',model:settings.file.sha256,target,
-            inference:settings.inference,policy:'whole-v1-recompute-retry',restore:'literal-v1'};
+            inference:settings.inference,policy:'whole-v2-bounded-context',restore:'literal-v1'};
         const store=createResultStore(identity,{invalidate(){
             serial++;
             tickets.clear();
@@ -40,7 +40,8 @@ export function createResultService(settings,reset) {
             return ticket.text;
         }
         function offer(id,source,answer) {
-            const text=acceptedText(answer.text,answer.finish);
+            let text=acceptedText(answer.text,answer.finish);
+            if (text && contradictoryAdvice(source,target,text)) text=null;
             const ticket=tickets.get(source);
             candidate=text && ticket && store.valid(ticket) ? {id,ticket,text} : null;
             return text;

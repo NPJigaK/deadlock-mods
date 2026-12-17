@@ -46,3 +46,53 @@ export function acceptedText(text, finish) {
     if (invisibleText.test(result) || echoesPrompt(result)) return null;
     return result;
 }
+
+// A missing keyword alone is insufficient evidence of a bad translation.
+// Limit this check to direct English shopping commands with an explicit,
+// contradictory Japanese action. Leave complex advice and synonyms alone.
+const simpleCommand = /^(?:please\s+)?(?:(do not|don['’]?t|never)\s+)?(buy|sell|replace|swap)(?:\s+([^.!?;,\r\n]+))?[.!?]?$/i;
+const complexCommand = /\b(?:and|or|if|unless|when|until|while|before|after|except|only|but|without|not|never|cannot|buy|sell|replace|swap)\b/i;
+const japaneseComplex = /[、,;；\r\n]|(?:ただし|場合|なら|たら|ければ|限り|以外|除|ので|ため|代わり|よりも|ではなく|わけでは|必要|可能|べき)/u;
+const japaneseNegative = /ない|なく|なけ|ません|ず|ぬ|禁止|不要|不可|ダメ|だめ|控え|見送|やめ|[うる]な(?:[。！!]|$)/u;
+const actions = {
+    buy: {positive:/(?:買(?:う|え|おう|って(?:ください)?|いましょう|います)|購入(?:する|しよう|しましょう|して(?:ください)?|せよ)?)(?:[。！!]|$)/u,
+        negative:/(?:買(?:わない(?:で(?:ください)?)?|うな|いません)|購入(?:しない(?:で(?:ください)?)?|するな|しません|禁止))(?:[。！!]|$)/u},
+    sell: {positive:/(?:売(?:る|れ|ろ|ろう|って(?:ください)?|りましょう|ります)|売却(?:する|しよう|しましょう|して(?:ください)?|せよ)?)(?:[。！!]|$)/u,
+        negative:/(?:売(?:らない(?:で(?:ください)?)?|るな|りません)|売却(?:しない(?:で(?:ください)?)?|するな|しません|禁止))(?:[。！!]|$)/u},
+    exchange: {positive:/(?:交換|入れ替え|置き換え)(?:る|する|よう|しよう|て(?:ください)?|して(?:ください)?)?(?:[。！!]|$)/u,
+        negative:/(?:交換(?:しない(?:で)?|するな)|(?:入れ替え|置き換え)(?:ない(?:で)?|るな))(?:[。！!]|$)/u},
+};
+
+function reversedExchange(verb, object, text) {
+    // Only compare explicit directional wording and recognizable names in the
+    // output. A symmetric swap or a translated/ambiguous name proves nothing.
+    const pair = verb === 'replace' ? object.split(/\s+with\s+/i) : object.split(/\s+for\s+/i);
+    if (pair.length !== 2 || pair.some(name => !/^[A-Za-z0-9][A-Za-z0-9 _-]{0,39}$/.test(name) ||
+        /^(?:this(?: item)?|it|that(?: item)?)$/i.test(name))) return false;
+    const [away, incoming] = pair.map(name => name.toLowerCase());
+    if (away === incoming || away.includes(incoming) || incoming.includes(away)) return false;
+    const normalized = text.toLowerCase().replace(/\s+/gu, '');
+    const reversed = /(?:を|から)/u;
+    const boundary = normalized.match(reversed);
+    return !!boundary && normalized.slice(0,boundary.index) === incoming.replace(/\s+/gu,'') &&
+        normalized.slice(boundary.index + boundary[0].length).startsWith(away.replace(/\s+/gu,'') + 'に') &&
+        /に(?:交換|置き換え|入れ替え|変更)/u.test(normalized);
+}
+
+export function contradictoryAdvice(source, target, text) {
+    // The HUD may already have resolved an item to its Japanese shop label.
+    if (target !== 'Japanese' || !/^[\x20-\x7E’\u30A0-\u30FF\u3000]+$/.test(source.trim())) return false;
+    const match = simpleCommand.exec(source.trim());
+    if (!match || complexCommand.test(match[3]) || japaneseComplex.test(text)) return false;
+    const [, negative, rawVerb, object = ''] = match;
+    const verb = rawVerb.toLowerCase();
+    const action = actions[verb] ?? actions.exchange;
+    if (negative) return !japaneseNegative.test(text) && action.positive.test(text);
+    if (action.negative.test(text)) return true;
+    if (japaneseNegative.test(text)) return false;
+    if (verb === 'replace' || verb === 'swap') return reversedExchange(verb,object,text);
+    // A purchase and sale mentioned together can be a legitimate exchange.
+    if (/\b(?:for|to)\b/i.test(object) || /(?:交換|入れ替|買い替|置き換|手放|代替)/u.test(text)) return false;
+    return verb === 'sell' ? !/売/u.test(text) && actions.buy.positive.test(text) :
+        !/(?:買|購入|取得|入手)/u.test(text) && actions.sell.positive.test(text);
+}

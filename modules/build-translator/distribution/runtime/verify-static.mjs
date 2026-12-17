@@ -63,7 +63,7 @@ try {
         const {settings}=await import('./settings.js');
         const {request}=await import('./overview.mjs');
         const store=createResultStore({edition:'build-translator',model:settings.file.sha256,target:'Russian',
-            inference:settings.inference,policy:'whole-v1-recompute-retry',restore:'literal-v1'});
+            inference:settings.inference,policy:'whole-v2-bounded-context',restore:'literal-v1'});
         const ticket=await store.lookup(request('Sample phrase','Russian'));
         if (!await store.commit(ticket,{text:'Пример текста',finish:'stop'})) throw Error('Fixture write');
         store.close();

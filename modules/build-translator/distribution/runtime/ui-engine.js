@@ -97,10 +97,10 @@ export async function createUiInference(w, checkWork, cancellationFailed) {
                 if (error?.name === 'FenceError') error.complete = !!answer;
                 throw error;
             }
-            if (signal?.aborted) {
+            if (!answer || signal?.aborted) {
                 interrupted.add(identity);
                 if (interrupted.size > 384) interrupted.delete(interrupted.values().next().value);
-                signal.throwIfAborted();
+                signal?.throwIfAborted();
             }
         }
         interrupted.delete(identity);
