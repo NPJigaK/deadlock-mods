@@ -5,6 +5,30 @@ See the [five responsibilities](../../adrs/0003-separate-translation-work-from-g
 for ownership. These rules describe required behavior. Signal availability,
 cancellation, storage and UI integration still need [verification](evaluation/README.md#first-checks).
 
+## Beta 3 behavior
+
+Apply [ADR 0008](../../adrs/0008-bound-build-translator-beta-work-and-storage.md)
+and the [player guide](distribution/PLAYER.md) to this package. The
+remaining sections also describe design goals for subsequent versions.
+A stable Hideout can admit work. A match veto stops setup and inference
+and releases the model. Keep saved results accessible independently.
+A user can disable new translation during practice. An unknown state
+does not grant permission to start work.
+
+[Whole-field inference](distribution/runtime/overview.mjs) takes at most
+1,200 UTF-16 code units of input and limits output to 256 tokens, or
+512 above 320 input code units. The actual tokenizer count and a 32-token
+reserve reduce that limit inside a 1,024-token context. Keep the original
+for incomplete or rejected output. Publish a translation only on a valid
+current selection. No partial generations are presented as advice.
+
+[Disk storage](distribution/runtime/result-store.mjs) is bounded at 4,096
+results. At capacity new translations can still appear in memory. The
+beta does not schedule automatic pruning. Reuse requires a matching input,
+model, language and output policy. Earlier results can remain on disk but
+are ineligible under the new policy. Clearing translations does not
+remove the model.
+
 ## Game states
 
 The Game State Monitor grants permission for expensive work only when it
@@ -92,7 +116,7 @@ priority and never displaces a reader waiting for a translation.
 ## Translation storage
 
 Persist translations across game restarts. Reuse a result across authors,
-copies and build revisions when the edition, model, target and **exact input
+copies and build revisions when the model, target and **exact input
 supplied to the model** match. This includes any supplied context and relevant
 glossary or instruction changes. Include any other output-affecting setting,
 such as the UI language used for item names, when it changes the result.
@@ -111,7 +135,7 @@ units. A canceled, truncated, malformed or failed result is never a hit.
 | Tier | Contents and lifetime |
 | --- | --- |
 | L1 in memory | Bounded set for the viewed and active builds plus recent entries. Warm from saved text as fields become available. Release at game exit. Target the first drawing frame without flashing the original. |
-| L2 on disk | Per-edition reusable translations across launches. Populate L1 on hit. Target a visible hit within 100 ms. Measure the full path, including any browser round trip. |
+| L2 on disk | Reusable translations across launches. Populate L1 on hit. Target a visible hit within 100 ms. Measure the full path, including any browser round trip. |
 
 Set each tier's size cap after measurement. Under L2 pressure, reclaim
 obsolete entries first, then the least recently used (LRU), protecting
@@ -121,7 +145,7 @@ memory and batch maintenance at the idle main menu. Avoid disk writes on
 every hover. Model assets and settings are outside translation eviction.
 
 **Clear saved translations** clears both tiers and translation metadata
-for this edition across targets. Retain the model, engine, glossary,
+for Build Translator across targets. Retain the model, engine, glossary,
 language and practice preferences. Invalidate outstanding lookups, inference
 results, writes and repaints before clearing. A delayed L2 read cannot
 restore L1 or the screen, even if the player is still on the same item.
@@ -136,7 +160,7 @@ the current state and operation before publishing any asynchronous result.
 
 ### Installation and recovery
 
-- For Download, start automatically at the first main menu. Check device
+- Start automatically at the first main menu. Check device
   support before a large transfer. Use pinned, verified assets and keep the
   UI playable. Once complete, start the page, engine, tokenizer and model
   locally without waiting for a network check, including after restart
@@ -194,17 +218,16 @@ reset warning for routine UI changes. Verify the notice in Deadlock Mod
 Manager (DMM). Its [v2.3.0 update view](https://github.com/deadlock-mod-manager/deadlock-mod-manager/blob/v2.3.0/apps/desktop/src/components/my-mods/update-changelog.tsx#L19-L54)
 may omit entries on fetch failure.
 
-Target one **DMM removal** that also cleans up this edition's model, partial
-downloads, runtime storage, translations and settings. Preserve them on
-disable and re-enable. No pre-uninstall game step, separate uninstaller or
-resident watcher. Support manual VPK removal where practical without
-additional infrastructure.
+In the beta, removing the VPK in DMM or manually stops the mod. DMM has
+no verified way to clear the running browser's storage after the VPK is
+gone. Do not install a watcher or delete the shared browser profile.
+[Model storage](distribution/runtime/model-storage.js) keeps the model and
+its verification marker in a dedicated bucket. On open or renewal request
+expiry 30 days from now and verify that the browser accepted it. The
+browser chooses when to reclaim the data. Neither a disabled mod nor a
+long break renews the deadline. If data is gone, repeat setup online.
 
-**Unproven.** DMM v2.3.0 [removes VPKs and its mod folder](https://github.com/deadlock-mod-manager/deadlock-mod-manager/blob/v2.3.0/apps/desktop/src-tauri/src/mod_manager/manager/lifecycle.rs#L400-L456).
-Its [plugin events](https://github.com/deadlock-mod-manager/deadlock-mod-manager/blob/v2.3.0/packages/plugin-runtime/README.md#L104-L155)
-alone grant no file access or reliable replay. The experiment stores the
-model in the browser's origin-private file system (OPFS), translations in
-Cache Storage and a verification marker in local storage. Its explicit
-[test cleanup](evaluation/webgpu/hideout/app.js#L164-L185) needs a running
-page. Verify ownership and removal before promising cleanup. A bundled
-model alone does not account for separately saved translations or settings.
+The runtime cache, service worker, saved translations and preferences can
+outlive the model. Clearing saved translations is a separate, optional
+setting. A future integration would need supported ownership and removal
+events that distinguish uninstall from disable, update and cancellation.

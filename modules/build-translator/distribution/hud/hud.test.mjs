@@ -8,12 +8,58 @@ const source = ["view-guard", "demand-queue", "demand-state", "ui-fields", "dema
     "lifecycle", "dashboard"].map(n => readFileSync(new URL(n + ".js", import.meta.url), "utf8")).join("\n");
 const catalog = [{code:"ja"},{code:"en"},{code:"ru"}];
 
-function transport() {
+test("only a settled automatic badge redraw can release a separate public selection", () => {
+    const {createDemandState} = runInNewContext(source + "\n({createDemandState})");
+    const first = {owner:"preview", root:{}, position:"top", current:"41/2", header:true,
+        row:{}, title:"Home", detail:"41/2", marked:true, ready:true, loading:false};
+    const loading = {owner:"preview", root:first.root, current:first.current, header:true, loading:true};
+    const stale = {...first, row:{}, title:"Automatic", marked:false, carriesEquipped:true, ready:false};
+    const badge = {...first, row:{}, title:stale.title, detail:"52/3"};
+    const next = {...first, row:{}, title:"Another", detail:"63/1", marked:false};
+    const note = {panel:{}, item:"Orb", source:"Wait for cover."};
+    const held = [stale, badge, badge];
+    for (const [scenario, samples, end, allow] of [
+        ["distinct selection", held, next, true],
+        ["slow detail", [...held, {...next, ready:false, detail:badge.detail}], next, true],
+        ["missing provenance", [{...stale, carriesEquipped:false}, badge, badge], next, false],
+        ["late title", [stale, stale, badge, badge], next, false],
+        ["other title", [{...stale, title:"Other"}, badge, badge], next, false],
+        ["unsettled badge", [stale, badge], next, false],
+        ["changed badge", [stale, badge, {...badge, detail:"52/4"}], next, false],
+        ["scroll", [stale, badge, {...badge, position:"lower"}], next, false],
+        ["reload", [...held, loading], next, false],
+        ["equipped panel", held, {...next, row:first.row}, false],
+        ["stale panel", held, {...next, row:stale.row}, false],
+        ["automatic panel", held, {...next, row:badge.row}, false],
+        ["same title", held, {...next, title:badge.title}, false],
+        ["same build", held, {...next, detail:"52/4"}, false],
+        ["equipped revision", held, {...next, detail:"41/6"}, false],
+        ["changed equipment", held, {...next, current:"41/3"}, false],
+        ["active marker", held, {...next, marked:true}, false],
+        ["conflicting reply", [...held, {...next, detail:"74/1"}], next, false],
+    ]) {
+        const gate = createDemandState();
+        let now = 0;
+        const tick = v => gate.observe(v, note, now += 250);
+        tick(first);
+        assert.equal(tick(first).stable, true);
+        for (const step of [loading,...samples,end]) assert.equal(tick(step).stable, false, scenario);
+        // A fresh pointer must still pass the independent note ownership check.
+        gate.observe(end, null, now += 100);
+        tick(end);
+        const outcome = tick(end);
+        assert.equal(outcome.ready, allow, scenario);
+        assert.equal(outcome.cachedNote, null, scenario);
+        assert.equal(outcome.note, null, scenario);
+    }
+});
+
+function transport(localize) {
     let now = 1000, serial = 0, resets = 0;
     const urls = [], tasks = [], handlers = {};
     const frame = {IsValid:()=>true, SetURL:url=>urls.push(url)};
     const hud = {IsValid:()=>true, FindChildTraverse:id=>id === "BTTranslatorBrowser" ? frame : null};
-    const $ = {Schedule(seconds, fn) { tasks.push({at:now + seconds*1000, fn}); },
+    const $ = {Localize:localize, Schedule(seconds, fn) { tasks.push({at:now + seconds*1000, fn}); },
         RegisterEventHandler(event, panel, fn) { handlers[event] = fn; }};
     const context = {Date:{now:()=>now}, BUILD_TRANSLATOR_LANGUAGES:catalog, translatorGameLanguage:()=>"ja"};
     const {createDemandBrowser} = runInNewContext(source + "\n({createDemandBrowser})", context);
@@ -38,6 +84,31 @@ function transport() {
     }
     return {browser, urls, latest, receipt, advance, gate, ready, resets:()=>resets};
 }
+
+test("shop terms share the prepared cache input and never approve a lost label", () => {
+    const p = transport(key => key === "#upgrade_tech_damage_pulse" ? "テスト名" : key);
+    p.ready();
+    const field = {kind:"note",source:"Never buy torment pulse."};
+    let hit, displayed, committed;
+    p.browser.results.read([field], values => { hit = values[0]; });
+    const encoded = p.latest()[4];
+    assert.equal(decodeURIComponent(encoded), "Never buy テスト名.");
+    p.receipt("lookup", {texts:["不明な名前"]});
+    assert.equal(hit, null);
+    p.advance(30);
+    p.browser.start(1,field,(text,approve) => { displayed=text; committed=approve; },()=>{});
+    assert.equal(p.latest()[4], encoded);
+    p.receipt("finished",{text:"別の名前",submit:1});
+    assert.equal(displayed,"");
+    assert.equal(committed,null);
+    const prepare=runInNewContext(source+"\nprepareBuildTerms",{translatorGameLanguage:()=>"ja"});
+    const $={Localize:()=>"テスト名"};
+    assert.equal(prepare($,"TP, a pulse and torment pulses.","ja").text,"TP, a pulse and torment pulses.");
+    assert.equal(prepare($,"Monster Rounds","ru").text,"Monster Rounds");
+    assert.equal(prepare({},"fire rate","ja").text,"発射速度");
+    assert.equal(prepare({},"fire rate","ru").text,"fire rate");
+    assert.equal(prepare($,"Monster Rounds","ja").accepts("テスト 名を買う"),true);
+});
 
 test("release boot waits for target and a live gate; unknown target cannot resume", () => {
     const p = transport();

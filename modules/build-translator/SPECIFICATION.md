@@ -6,19 +6,33 @@ from targets. The [evaluation plan](evaluation/README.md) covers unproven behavi
 
 ## What the player installs
 
-Install exactly one edition. Both editions work through the stock game UI,
-run inference locally and keep build text on the player's PC. No translation
-service, companion program, browser extension, extra account or manual model
-setup is required. Each VPK pins its tested model. Settings, translation caches and
-model storage are independent across editions, including after switching.
+Install Build Translator as [one VPK](../../adrs/0007-distribute-build-translator-as-one-mod.md)
+through DMM or manually. The game retrieves its pinned engine and the
+1,908,528,448-byte Hy-MT3 1.8B Q8_0 model during initial online setup.
+The embedded browser performs translation locally with WebGPU. Keep build
+text on the player's PC and reuse verified files on subsequent starts.
+Disclose the initial transfer, storage and hardware requirements before
+installation. The [player guide](distribution/PLAYER.md) covers this beta.
 
-| Edition | Model delivery and runtime | Time to a complete item note |
-| --- | --- | --- |
-| Lite | Bundle the runtime and binary weights in the VPK. A viable loading path in the game is still open. | Target at most 1.5 seconds. |
-| Download | Fetch verified assets at initial setup. Target the embedded browser and WebGPU. A WebGPU requirement is acceptable. | Aim for 2–4 seconds or faster, including the first note with assets installed. |
+The time target is 2–4 seconds or faster for a complete item note, including
+any remaining startup work after hovering with assets already installed.
+Measure initial acquisition separately. Favor gameplay when resources are
+limited. Keep cached translations readable during a match.
 
-Keep weights in a model format supported by the runtime. The experimental
-JavaScript conversion of weights has been retired. See [the edition decision](../../adrs/0001-package-build-translator-editions-separately.md).
+The browser receives a [30-day model expiry request](RUNTIME.md#distribution-and-removal)
+when the mod opens or renews its model storage. Removing or disabling the
+VPK stops use. The browser determines when it reclaims storage.
+
+### Beta scope
+
+[ADR 0008](../../adrs/0008-bound-build-translator-beta-work-and-storage.md)
+defines the beta when a longer-term design goal below goes further.
+Use whole fields, a limited set of name and meaning checks and a manual
+fallback for an uncertain preview. The picker offers 102 targets. Do not
+assume every language pair has been tested, that same-language detection
+is reliable or that every official name is protected. The targets for
+offline recovery, other practice environments and more granular progress
+remain subject to verification on each supported client.
 
 ## Language and meaning
 
@@ -129,6 +143,8 @@ Do not report completion while loading or verification is pending.
 
 ### Long text
 
+**Future work.** Beta 3 shows a complete field or its original.
+
 Start with whole-field measurements, then try progressive display in the
 overview. The target extends to long category descriptions and long item
 notes once [meaning and layout checks](evaluation/README.md#first-checks)
@@ -155,8 +171,8 @@ current value, **Automatic translation in practice**, and a separated
 for language selection. Only the initial no-target case bypasses the menu.
 
 - Pin **Use game language** as the default and follow game language changes.
-  If unsupported, offer the picker as above. Persist explicit targets per
-  edition across restarts. List endonyms without flags. Search locally by
+  If unsupported, offer the picker as above. Persist explicit targets across
+  restarts. List endonyms without flags. Search locally by
   endonym, English name, localized name or language code. Require a click
   before taking keyboard focus for search.
 - Practice includes the Hideout and verified solo practice. The setting

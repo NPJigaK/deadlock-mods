@@ -18,7 +18,7 @@ from tools.panorama_resources import DASHBOARD, HUD, compile_layout, compile_scr
 from hud.assemble import source, SCRIPTS
 from verify_site import ASSETS as SITE_FILES, check_stage, validate_origin, verify_site
 
-VERSION = "0.1.0-beta.1"
+VERSION = "0.1.0-beta.3"
 PREVIEW = "https://build-translator.invalid"
 SCRIPT = Path("panorama/scripts/build_translator.vjs_c")
 VPK = "build_translator_dir.vpk"
@@ -37,6 +37,15 @@ def info(path):
 
 def origin(value):
     return PREVIEW if value is None else "https://" + validate_origin(value)
+
+
+def player_guide(url, *, preview, verified):
+    notice = ""
+    if preview:
+        notice = "UNCONFIGURED LOCAL PREVIEW. No engine host. Translation is unavailable.\n\n"
+    elif not verified:
+        notice = "LOCAL CANDIDATE. Confirm that the matching engine is live before use.\n\n"
+    return notice + (HERE / "PLAYER.md").read_text("utf-8") + f"\nEngine directory\n{url}\n"
 
 
 def validate_targets():
@@ -139,9 +148,7 @@ def stage(args, work, dest):
     suffix = "-UNCONFIGURED" if preview else "-candidate"
     player = dest / (name + suffix + ".zip")
     runtime = dest / (name + "-runtime.zip")
-    notice = ("UNCONFIGURED LOCAL PREVIEW. No engine host. Translation is unavailable.\n\n"
-              if preview else "LOCAL CANDIDATE. Confirm that the matching engine is live before use.\n\n")
-    readme = notice + (HERE / "PLAYER.md").read_text("utf-8") + f"\nEngine directory\n{url}\n"
+    readme = player_guide(url, preview=preview, verified=args.verify_live)
     files = {
         VPK: vpk.read_bytes(),
         "build_translator/README.txt": readme.encode("utf-8"),

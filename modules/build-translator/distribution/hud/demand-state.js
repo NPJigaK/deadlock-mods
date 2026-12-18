@@ -56,8 +56,8 @@ function createDemandState() {
         var state = guard.observe(open ? {
             owner:v.owner, open:true, ready:v.ready, selected:preview ? rowKey(v.row) : v.current,
             detail:v.detail, loading:v.loading, paired:v.paired, activePreview:v.marked,
-            equipped:v.header ? v.current : "",
-            rowTitle:v.title, moving:!!moving
+            equipped:v.header ? v.current : "", carriesEquipped:v.carriesEquipped, rowConflict:v.rowConflict,
+            rowTitle:v.title, rowSummary:v.rowSummary, moving:!!moving
         } : {});
         var stable = !!(open && state.eligible && !changed && !moving && v.position &&
             v.detail && v.ready && !v.loading && (!preview || v.row));
@@ -79,6 +79,7 @@ function createDemandState() {
         var linked = stable && ownsDemandNote(preview, v.current, v.detail, v.header, v.marked, v.paired);
         var allowed = !!(linked && note && !veto && note.item && note.source);
         return {stable:stable, ready:ready, linked:linked, changed:changed, direction:direction,
+            selectAnother:!!state.selectAnother && !changed && !moving && !!v.position,
             previewWait:delay, deferPreview:preview && now - since < delay,
             cachedNote:allowed && ready ? note : null,
             note:allowed && ready && now - hoverAt >= 160 ? note : null,

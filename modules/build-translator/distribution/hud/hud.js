@@ -7,6 +7,7 @@ function startBuildTranslatorHud($, options) {
     var runner = createDemandRunner(browser), access, safe = false;
     var slot, previewRoot, previewControls, shopControls, currentMode = "";
     var translated = true, interacted = false, owner = "";
+    var hintSince = null, showingHint = false;
     var checking = false, drawn = null, errors = 0, everReady = false;
 
     function live(p) { return !!p && p.IsValid(); }
@@ -15,6 +16,7 @@ function startBuildTranslatorHud($, options) {
     function hide() {
         if (slot) slot.hide();
         slot = null;
+        showingHint = false;
         clearDrawing();
     }
     function changedTarget() {
@@ -97,6 +99,7 @@ function startBuildTranslatorHud($, options) {
     }
     function inactive(now, reason, note) {
         gate.observe(null, note, now);
+        hintSince = null;
         if (reason === "suspended" || safe && (reason === "closed" || reason === "covered" || reason === "absent")) runner.stop();
         else { runner.release(); browser.pause(); }
         hide();
@@ -145,10 +148,25 @@ function startBuildTranslatorHud($, options) {
         var state = gate.observe(v, note, now);
         if (!state.stable) {
             runner.stop();
-            if (v.loading || !v.ready || state.changed || owner !== v.owner) hide();
+            if (state.selectAnother && v.owner === "preview") {
+                if (hintSince === null) hintSince = now;
+                if (now - hintSince >= 500) {
+                    var hintControl = controls(v);
+                    if (slot !== hintControl) { hide(); slot = hintControl; }
+                    clearDrawing();
+                    owner = v.owner;
+                    showingHint = true;
+                    slot.update({selectAnother:true});
+                } else hide();
+                return 0.05;
+            }
+            hintSince = null;
+            if (showingHint || v.loading || !v.ready || state.changed || owner !== v.owner) hide();
             else clearDrawing();
             return 0.05;
         }
+        hintSince = null;
+        showingHint = false;
         if (currentMode !== v.detail) { currentMode = v.detail; translated = true; interacted = true; }
         var control = controls(v);
         if (slot !== control) { hide(); slot = control; }

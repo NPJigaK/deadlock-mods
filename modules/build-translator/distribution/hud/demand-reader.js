@@ -86,12 +86,19 @@ function createDemandReader($, hud) {
         v.box = box;
         v.detail = id;
         v.title = title;
+        v.rowSummary = summary;
         v.marked = has(row, "ActiveBuild");
         v.paired = !!rowId && rowId === id;
+        v.rowConflict = !!rowId && rowId !== id;
         v.position = p && l ? p + ":" + l : "";
         v.offset = p ? area.scrolloffset_y : 0;
-        v.ready = !!(v.position && live(row) && row.GetParent() === list && live(box) && id &&
-            title && title === raw(one(detail, "BuildName")) && (!rowId || v.paired) &&
+        var mounted = v.position && live(row) && row.GetParent() === list && live(box) && id && title;
+        var detailTitle = raw(one(detail, "BuildName"));
+        // A title mismatch alone could be a late reply for any row. Only
+        // recognize the exact equipped title and version still on screen.
+        v.carriesEquipped = !!(mounted && !rowId && !v.marked && a.header && id === a.current &&
+            detailTitle === a.title && title !== detailTitle);
+        v.ready = !!(mounted && title === detailTitle && (!rowId || v.paired) &&
             (!summary || summary === raw(one(detail, "BuildDescription"))));
         return v;
     }

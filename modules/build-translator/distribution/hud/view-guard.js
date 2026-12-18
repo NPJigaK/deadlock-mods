@@ -30,31 +30,47 @@ function createViewGuard() {
             view.equipped === first.equipped && view.rowTitle === first.rowTitle && view.detail === first.detail;
     }
 
-    // A tab may briefly redraw the equipped row, then select the first
-    // public entry. Neither is a user request. Keep both quarantined.
-    // Only the next distinct row can recover, and only if we actually
-    // observe its old detail being replaced on that same row.
+    // On reload the old detail can outlive the equipped row or appear
+    // behind the first public title. Keep both automatic panels blocked.
+    // Recovery is only for a third distinct row after the redraw settles.
     function followRedraw(v, prior, unchanged) {
         if (!activeReload || !pinnedReload || !confirmed || skipped !== null || replacedRow ||
-                v.loading || v.moving || v.paired || v.activePreview || !v.selected || !v.rowTitle ||
+                v.loading || v.moving || v.paired || v.rowConflict || !v.selected || !v.rowTitle ||
                 v.equipped !== confirmed.detail || v.equipped !== confirmed.equipped ||
                 v.selected === confirmed.selected || v.rowTitle === confirmed.rowTitle) return null;
-        if (pendingSelections === 1 && prior && prior.activePreview && !prior.paired &&
-                !prior.loading && prior.ready && !prior.moving && prior.selected &&
+        if (pendingSelections === 1 && prior && !prior.paired &&
+                !prior.loading && !prior.moving && prior.selected &&
                 prior.selected !== confirmed.selected && prior.selected !== v.selected &&
-                prior.rowTitle && prior.rowTitle === confirmed.rowTitle &&
                 prior.detail === v.equipped && prior.equipped === v.equipped &&
                 /^[1-9][0-9]*\/(0|[1-9][0-9]*)$/.test(v.equipped) &&
                 v.ready && distinctPublished(v.detail, v.equipped)) {
-            return {redrawn:prior.selected, automatic:v};
+            var equippedRedraw = prior.activePreview && prior.ready && !v.activePreview &&
+                prior.rowTitle && prior.rowTitle === confirmed.rowTitle;
+            var badgeRedraw = prior.carriesEquipped && !prior.ready && !prior.activePreview &&
+                v.activePreview && prior.rowTitle === v.rowTitle && !!confirmed.rowTitle &&
+                (!prior.rowSummary || prior.rowSummary === v.rowSummary);
+            if (equippedRedraw || badgeRedraw) return {redrawn:prior.selected, automatic:v};
         }
         if (!handoff || v.selected === handoff.redrawn) return null;
+        // Do not treat the disappearance of contradictory metadata as
+        // confirmation. Keep the summary local to the live observation.
+        if (prior && prior.selected === v.selected && prior.rowSummary &&
+                prior.rowSummary !== v.rowSummary) return null;
         var auto = handoff.automatic;
         if (pendingSelections === 2 && v.selected === auto.selected) {
             if (!unchanged) return null;
             handoff.settled = true;
-        } else if (pendingSelections === 2 && handoff.settled && v.rowTitle !== auto.rowTitle &&
-                !v.ready && v.detail === auto.detail) {
+        } else if (v.activePreview) return null;
+        else if (pendingSelections === 2 && handoff.settled && v.rowTitle !== auto.rowTitle) {
+            // A badge rebuild has already shown the same new title on
+            // two panels, then settled with its own published detail.
+            // As with skipped, accept a direct change only to a different
+            // published ID. Ordinary redraws still need the old detail.
+            if (v.ready) {
+                if (!auto.activePreview || !distinctPublished(v.detail, auto.detail) ||
+                        !distinctPublished(v.detail, v.equipped)) return null;
+                handoff.detail = v.detail;
+            } else if (v.detail !== auto.detail) return null;
             handoff.next = v;
         } else if (pendingSelections === 3 && handoff.next &&
                 handoff.next.selected === v.selected && handoff.next.rowTitle === v.rowTitle) {
@@ -74,9 +90,14 @@ function createViewGuard() {
             selected: typeof sample.selected === "string" ? sample.selected : "",
             detail: typeof sample.detail === "string" ? sample.detail : "",
             paired: sample.paired === true,
+            rowConflict: sample.rowConflict === true,
             activePreview: sample.activePreview === true,
+            carriesEquipped: sample.carriesEquipped === true && !!previous &&
+                previous.loading && !previous.selected && !previous.detail &&
+                previous.equipped === sample.equipped,
             equipped: typeof sample.equipped === "string" ? sample.equipped : "",
             rowTitle: typeof sample.rowTitle === "string" ? sample.rowTitle : "",
+            rowSummary: typeof sample.rowSummary === "string" ? sample.rowSummary : "",
             ready: sample.ready === true,
             moving: sample.moving !== false,
             owner: sample.owner === "preview" || sample.owner === "active" ? sample.owner : ""
@@ -164,7 +185,15 @@ function createViewGuard() {
             confirmed = view;
             pendingSelections = 0;
         }
+        // A settled, quarantined automatic row can explain why the control
+        // is absent. This is display-only and grants no field or tooltip.
+        var automatic = skipped && skipped.selected === view.selected ||
+            handoff && handoff.settled && handoff.automatic.selected === view.selected;
+        var selectAnother = !eligible && activeReload && pinnedReload && confirmed &&
+            unchanged && view.ready && !view.loading && !view.moving && !view.paired &&
+            !view.rowConflict && view.equipped === confirmed.equipped && !!automatic;
         return { generation: generation, eligible: eligible,
+            selectAnother: !!selectAnother,
             reload: activeReload ? (pinnedReload ? "equipped" : "pending") : undefined };
     }
 

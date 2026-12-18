@@ -30,6 +30,14 @@ class PackagingTests(unittest.TestCase):
         self.assertEqual(len(build.ASSETS), 19)
         self.assertFalse(any(name.endswith((".gguf", ".test.mjs", ".vpk")) for name in build.ASSETS))
 
+    def test_player_guide_requires_verified_engine_to_drop_internal_banner(self):
+        url = "https://static.examplestudio.dev/build-translator/" + "a" * 64 + "/"
+        self.assertTrue(build.player_guide(url, preview=True, verified=False).startswith("UNCONFIGURED"))
+        self.assertTrue(build.player_guide(url, preview=False, verified=False).startswith("LOCAL CANDIDATE"))
+        guide = build.player_guide(url, preview=False, verified=True)
+        self.assertTrue(guide.startswith("# Build Translator " + build.VERSION))
+        self.assertTrue(guide.endswith(url + "\n"))
+
     def test_inventory_round_trip(self):
         with tempfile.TemporaryDirectory() as directory:
             first = Path(directory) / "first.zip"

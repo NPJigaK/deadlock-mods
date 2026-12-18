@@ -1,4 +1,4 @@
-# Build Translator
+# Build Translator 0.1.0-beta.3
 
 Read player-written Deadlock build notes in your chosen language. A compatible
 WebGPU device, recent embedded browser and sufficient free disk space are required.
@@ -35,6 +35,11 @@ a language. Use the arrow next to the translation switch to change it later.
 Controls are in Japanese or English. Available targets depend on the model.
 Not every language, script or translation direction has been checked in game.
 
+If you see "Select another build" or a missing switch on the first Public
+Builds preview, select a different row, then return to the row you want.
+You can keep your equipped build. If the list is still loading, wait for it to settle.
+Hover a shortened heading to see its full text.
+
 Use Original to check details. Translation can reverse conditions, miss
 negations or confuse what to buy, sell or swap. Some long or ambiguous fields
 can stay in the original language. If setup fails, check your free space and
@@ -42,7 +47,11 @@ network, then use Retry when available. You can turn off new translations
 during practice. At match start, the mod is designed to release the model
 and show only translations it already has. Unrecognized states can pause work.
 
-## Storage and removal
+## Updating, storage and removal
+
+Disable the previous version in DMM before enabling this one. Launch the
+new version online once for its engine files. The verified model can be
+reused. Older translations will be recomputed under the new checks.
 
 The browser saves the model in a dedicated storage bucket. This build requests
 expiry 30 days after the last time it opens that storage. Your browser controls
@@ -52,7 +61,7 @@ when available. This does not erase the model.
 
 Close Deadlock and uninstall in DMM, or remove only the VPK you installed manually.
 Removing the VPK stops the mod. It cannot immediately erase browser storage.
-The small runtime cache, preferences and saved translations may remain.
+The runtime cache, preferences and saved translations may remain.
 
 ## Credits
 
@@ -61,4 +70,7 @@ https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF
 
 The archive includes the mod source as text in build_translator/source.
 MPL-2.0 and runtime dependency notices are in build_translator/licenses.
-Deadlock and its game resources belong to Valve.
+Source and feedback
+https://github.com/NPJigaK/deadlock-mods
+
+Deadlock and its game resources belong to Valve. This is an unofficial mod.

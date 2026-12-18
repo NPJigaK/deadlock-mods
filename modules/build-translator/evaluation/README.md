@@ -2,12 +2,15 @@
 
 Use the [player specification](../SPECIFICATION.md) and
 [runtime rules](../RUNTIME.md) for decisions. The [observations](../README.md#current-status)
-are scoped to the tested builds. Hy-MT3 Q8 is the speed baseline. Both it
-and PLaMo 8B remain on quality hold. No production model is selected.
+are scoped to the tested builds. [ADR 0008](../../../adrs/0008-bound-build-translator-beta-work-and-storage.md)
+pins Hy-MT3 1.8B Q8_0 for the single-VPK beta. See the [tested package](../distribution/PACKAGE.md#beta-3-checks)
+and [seven-language timing screen](webgpu/PRIORITY-LATENCY.md). These checks
+do not certify a language pair. Earlier experiments and proposed comparisons
+below remain useful for future model or UI changes.
 
 ## First checks
 
-These are proposed checks for the next development session. The existing
+Use these checks when changing the affected behavior. The existing
 [offline suite](../README.md#development) covers the experiment. Extend
 coverage with authored inputs before relying on the new behavior.
 
@@ -17,10 +20,8 @@ coverage with authored inputs before relying on the new behavior.
    lost signals and late callbacks during every model phase. No heavy work
    may start in an unknown state. Keep simulated transitions distinct from
    real observations.
-2. **Prove storage ownership.** Check whether a single VPK can read binary
-   Lite assets, and whether Download can persist a verified model without
-   duplicate copies. Investigate DMM-managed storage and supported removal
-   integration. Do not assume an event can delete browser data. Measure what
+2. **Prove storage ownership.** Verify model reuse without duplicate copies.
+   Check inactivity expiry and recovery on return. Do not assume an event can delete browser data. Measure what
    remains after disable, re-enable, update and removal with the game closed.
    Include incomplete setup and an unavailable host. Protect unrelated data.
 3. **Establish a whole-field reference**, then compare progressive overviews
@@ -48,12 +49,12 @@ Keep desktop timings separate from the in-game checks below.
 
 1. At selection time, check current upstream releases, model cards, runtime
    support and distribution terms. Compare translation-specific models and
-   compact multilingual language models. Include Download candidates above
+   compact multilingual language models. Include candidates above
    1 GB. Record the total initial download, largest file and installed size.
 2. Require automatic source detection and direct translation from multiple
    languages, including English, into Japanese. Document supported direct
    pairs separately from quality-checked pairs. The English-only Bergamot
-   prototype provides a baseline. Evaluate both editions on the same inputs.
+   prototype provides a baseline. Evaluate candidates on the same inputs.
 3. Record the exact model, tokenizer, runtime, precision, revision and file
    digests. For an official-host-only candidate, verify permitted automatic
    access without login, a stable pinned version, hash verification and real
@@ -81,7 +82,7 @@ advice from different authors and heroes.
 | Split | Use |
 | --- | --- |
 | Development | Investigate known failures, prompts, context, glossary and runtime settings. |
-| Benchmark | Repeat identical comparisons across candidates, editions and updates. |
+| Benchmark | Repeat identical comparisons across candidates and updates. |
 | Blind | Reserve fresh material for the two finalists. Keep it out of tuning and candidate selection. |
 
 Keep duplicates, copied builds and near-identical revisions together across
@@ -147,7 +148,7 @@ English-to-Japanese comparisons on the same notes. Keep gameplay settings fixed.
 any debounce or queue wait, and ends when the complete translation appears in
 its original slot. Include remaining startup time and scheduling delays. Track
 initial asset acquisition separately. Keep actual overruns and failures.
-The targets are 1.5 seconds for Lite and 2–4 seconds or faster for Download.
+The beta target is 2–4 seconds or faster with assets already installed.
 Four seconds is a goal, never a display timeout.
 
 | Check | Method and evidence |
@@ -207,7 +208,7 @@ These are trials or conditional fallbacks. They do not change the
 | Scrolling | Defer build repaints until settled | Compare deferring only geometry changes. Consider speed-sensitive hover handling only if needed. |
 | Setup display | Bar at normal and compact widths, ring at minimum | Compare a circular indicator at every size in motion. |
 | Background model update | Progress in the switch tooltip | Compare a very thin lower edge on the switch. |
-| Removal | One DMM removal action | Manual VPK cleanup only if practical. Validate each edition separately. |
+| Removal | [Request 30-day model expiry](../RUNTIME.md#distribution-and-removal). | Test renewal, recovery after expiry and retention of unrelated data. Immediate DMM cleanup remains a future option. |
 
 **Provisional values.** Try roughly 300 ms of stable preview,
 150–250 ms on the same note and 100–150 ms after scroll movement. Overlap

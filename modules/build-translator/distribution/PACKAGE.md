@@ -35,3 +35,93 @@ The resulting UNCONFIGURED archive cannot run translations. Never distribute it.
 A verified candidate is still subject to live compatibility, removal and
 [component checks](../../../LICENSES/README.md#build-translator-release-checks).
 This build does not install into the game or publish to a mod listing.
+
+## Hideout checks
+
+**First candidate.** On December 17, 2026, the local
+`0.1.0-beta.1` ZIP installed through DMM with three other mods enabled.
+In Deadlock 6913 the Japanese Hideout showed setup progress, translated
+an item note, headings and an overview, and allowed switching to the
+original and back. After a normal restart the same model and previous
+translations were available. New notes and another public preview also
+translated. The site stayed online. This check covered one setup and
+two sessions. It did not verify match behavior or language quality.
+
+The first Public Builds visit in both sessions marked a different build
+active and hid the translation controls. Selecting a different entry
+recovered once. In the other session, closing and reopening the build
+browser was necessary. The actual sequence of panel updates is unknown.
+
+The local `0.1.0-beta.2` changes the HUD only. The
+[synthetic preview tests](hud/integration.test.mjs) cover a new row
+title appearing over the equipped detail for one observation before the
+game replaces the row and adds the active badge. Neither automatic
+panel can show a translation. Check that the next distinct selection
+can use its own saved results and that a late response, conflicting
+identity or disappearing description cannot authorize another row.
+An item note still needs independent ownership evidence.
+
+**Manual recovery passed on this setup.** With the first candidate
+disabled, DMM loaded `0.1.0-beta.2` in three Hideout sessions on the
+same day. Each time, My Builds showed the equipped build. The first
+visit to Public Builds still marked another build active and hid the
+controls. After the list settled, selecting a different row once restored
+the controls and that row's saved overview in all three sessions. No
+reopen or change of equipped build was needed. In the third session,
+selecting the initial row again also allowed its overview to translate.
+
+For a cache check, translate a new overview, turn off new translations
+in practice and restart. With the switch still off, the saved overview
+and an older item note appeared. A different, uncached overview stayed
+in English until practice translation was turned back on. It translated
+in place and was available after the next restart. The model retained
+its size, hash and write time. The site stayed online.
+
+Repeat this sequence after UI changes. Check the automatic preview
+separately from the first manual selection. Stop release if the manual
+selection requires reopening the browser or displays another row's text.
+These observations cover one configuration and do not establish offline
+startup, match behavior, translation quality or release readiness.
+
+## Beta 3 checks
+
+On December 18, 2026 the player ZIP for `0.1.0-beta.3` contained one
+224,390-byte VPK and 35 text files. Only rename the outer ZIP for upload.
+Do not upload the engine archive, deployment manifest or a local preview.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Build-Translator-0.1.0-beta.3.zip | `aa3d7c1aada8301b390af9cf6929a0e13b3f42ac78cd2c38bb36697ae703aeca` |
+| Installed VPK | `00ad5f126840c63be210142584342df17bf83daef31c49cf773600f71990e484` |
+
+The DMM test ZIP had an internal verification reminder at the start of
+its guide. The final ZIP omits that reminder after HTTPS verification.
+All 35 other entries matched by size and SHA-256, including the installed
+VPK. Both the
+current and previous engine directories passed size, content type and
+SHA-256 checks over HTTPS for all 19 files each. The running package used
+the newer directory. No VPK or model is hosted on the engine origin.
+
+On one Windows PC with Deadlock 6913, a Japanese UI, a 144 FPS cap and
+three other enabled mods, check the following when reproducing the test.
+
+1. Open Public Builds in the Hideout. The controls appeared on the first
+   visit on both launches. Select a different row without equipping it.
+   Check the overview against Original, then switch back. One negative
+   purchase instruction retained its negation and the game's item label.
+2. In a private CPU match, the saved Japanese overview remained available.
+   A different, uncached overview stayed in English. Returning to the
+   Hideout and opening that preview produced a full translation. Some
+   terms stayed in English. One hero name elsewhere became a common noun.
+3. Turn off new translations during practice and restart. The setting
+   stayed off. The newly saved overview and headings appeared again.
+   Re-enable new translations and select another build. Its overview
+   translated and the setting showed ON. The model retained its byte
+   count, digest and write time. Both sessions exited normally.
+
+These are observations with a previously installed model and the site
+online. They do not establish an initial download on a clean machine,
+a full offline game restart, an exact expiry time, a frame-time improvement
+or translation quality across languages. The [timing screen](../evaluation/webgpu/PRIORITY-LATENCY.md)
+uses authored examples with the game closed. Keep uncertain previews,
+translation errors and timing limitations visible in the [listing](GAMEBANANA.md).

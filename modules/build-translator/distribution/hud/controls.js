@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 function createTranslatorControls($, root, role, onMode, onCache, onTarget, onClear, onRetry) {
     var preview = role === "preview", host, anchor, left, row, setup, caption, fill;
-    var original, translated, arrow, state, hovered, picker, choice;
+    var original, translated, arrow, state, hovered, picker, choice, recovery;
     var ja = translatorGameLanguage($) === 'ja';
     function t(en,jp) { return ja ? jp : en; }
     var lastPaint = "", lastHint = "", width = 0, gap = 0;
@@ -58,7 +58,7 @@ function createTranslatorControls($, root, role, onMode, onCache, onTarget, onCl
         if (state.locked) return text + t("\nNew translations paused in matches","\n試合中は新規翻訳を停止中");
         return text + (state.cacheOnly ? t("\nSaved translations only","\n保存済みの訳だけを表示") : "");
     }
-    function enabled() { return !!state && !state.targetPending && (state.ready || state.canRetry || (state.needsChoice && state.targetSelectable)); }
+    function enabled() { return !!state && !state.selectAnother && !state.targetPending && (state.ready || state.canRetry || (state.needsChoice && state.targetSelectable)); }
     function refreshHint() {
         if (!hovered) return;
         if (!enabled() || !live(hovered) || !hovered.visible || hovered.GetParent() !== row) return leave();
@@ -67,8 +67,8 @@ function createTranslatorControls($, root, role, onMode, onCache, onTarget, onCl
         lastHint = text;
         if ($.DispatchEvent) $.DispatchEvent("UIShowTextTooltip", hovered, text);
     }
-    function label(parent, size) {
-        var p = $.CreatePanel("Label", parent, "");
+    function label(parent, size, id) {
+        var p = $.CreatePanel("Label", parent, id || "");
         p.hittest = false;
         p.style.horizontalAlign = "center";
         p.style.verticalAlign = "center";
@@ -127,6 +127,12 @@ function createTranslatorControls($, root, role, onMode, onCache, onTarget, onCl
             else if(state.targetSelectable)menu(true);
         });
         arrow = segment("Options",12,function(){menu(false);});
+        recovery = label(row, 14, "BTSelectAnother");
+        recovery.style.width = "100%";
+        recovery.style.whiteSpace = "normal";
+        recovery.style.textAlign = "center";
+        recovery.style.color = "#FFEFD7B0";
+        recovery.visible = false;
         setup = $.CreatePanel("Panel", row, "BTPreparing");
         setup.hittest = false;
         setup.style.width = "100%";
@@ -158,11 +164,21 @@ function createTranslatorControls($, root, role, onMode, onCache, onTarget, onCl
         var selectable = !ready && !state.targetPending && (state.canRetry || (state.needsChoice && state.targetSelectable));
         var compact = width === compactWidth, progress = Math.round(Math.max(0,Math.min(1,state.progress || 0))*100);
         var paused = state.cacheOnly && state.translated && state.misses;
-        var key=[width,gap,ready,selectable,progress,state.translated,state.locked,state.failed,state.canRetry,paused,state.targetPending].join("/");
+        var key=[width,gap,ready,selectable,progress,state.translated,state.locked,state.failed,state.canRetry,paused,state.targetPending,state.selectAnother].join("/");
         if(key===lastPaint)return;
         lastPaint=key;
         row.style.width=width+"px";
         row.style.marginRight=gap+"px";
+        row.hittest = row.hittestchildren = !state.selectAnother;
+        recovery.visible = !!state.selectAnother;
+        if (state.selectAnother) {
+            original.button.visible = translated.button.visible = choice.button.visible = arrow.button.visible = setup.visible = false;
+            recovery.style.fontSize = compact ? "11px" : width === fullWidth ? "14px" : "12px";
+            recovery.text = width === fullWidth ? t("Select another build","別のビルドを選択") :
+                compact ? t("Select\nanother build","別のビルド\nを選択") : t("Select\nanother build","別のビルドを\n選択");
+            row.visible = true;
+            return;
+        }
         setup.visible=!ready && !selectable;
         if(setup.visible) {
             caption.text = state.targetPending ? t("Changing…","切替中") : state.failed ? t("Unavailable","準備失敗") :
@@ -210,8 +226,11 @@ function createTranslatorControls($, root, role, onMode, onCache, onTarget, onCl
         }
         state = next;
         if (picker) {
-            picker.setTarget(state.target);
-            if (state.targetPending) picker.close();
+            if (state.selectAnother) picker.close();
+            else {
+                picker.setTarget(state.target);
+                if (state.targetPending) picker.close();
+            }
         }
         paint();
         refreshHint();

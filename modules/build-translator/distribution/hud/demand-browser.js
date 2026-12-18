@@ -1,6 +1,36 @@
 // SPDX-License-Identifier: MPL-2.0
 // HUD transport. Only the scheduler chooses a field. A reply is staged until
 // its owning surface, native source and current permission have been rechecked.
+// A short, reviewed list. Resolve labels in the running shop instead of
+// embedding translated game resources. Never guess a one-word name or alias.
+function prepareBuildTerms($, source, target) {
+    var required = [], ui = translatorGameLanguage($);
+    var tokens = {"torment pulse":"upgrade_tech_damage_pulse", "monster rounds":"upgrade_non_player_bonus",
+        "mystic burst":"upgrade_magic_burst", "titanic magazine":"upgrade_titan_round"};
+    var text = source.replace(/\b(torment pulse|monster rounds|mystic burst|titanic magazine|fire rate)\b/gi,
+        function (match, name, pos) {
+            if (pos && !/[\s"'([{,:;!?]/.test(source.charAt(pos - 1))) return match;
+            var key = name.toLowerCase(), label;
+            if (key === "fire rate") {
+                if (target !== "ja") return match;
+                label = "発射速度";
+            } else {
+                if (ui !== target) return match;
+                try { label = $.Localize("#" + tokens[key]); } catch (_) { return match; }
+                if (typeof label !== "string" || !label.trim() || label.length > 64 ||
+                    label === tokens[key] || /[#<>{}\x00-\x1f\x7f]/.test(label)) return match;
+            }
+            if (required.indexOf(label) < 0) required.push(label);
+            return label;
+        });
+    if (!uiInput(text)) { text = source; required = []; }
+    return {text:text, accepts:function (answer) {
+        return required.every(function (label) {
+            return answer.replace(/\s/g,"").indexOf(label.replace(/\s/g,"")) >= 0;
+        });
+    }};
+}
+
 function createDemandBrowser($, hud, options, onTarget) {
     "use strict";
     var frame, registeredFrame, client = String(Date.now()) + String(Math.floor(Math.random() * 1000000));
@@ -23,7 +53,7 @@ function createDemandBrowser($, hud, options, onTarget) {
     }
     function read(fields, done) {
         if (targetPending || target === "und") { done([null]); return; }
-        var job = lookup = {done:done};
+        var job = lookup = {done:done, inputs:[]};
         later(function () {
             if (lookup !== job || !frame || !frame.IsValid()) return;
             // A literal colon cannot appear in an encoded field. Leave the
@@ -31,8 +61,10 @@ function createDemandBrowser($, hud, options, onTarget) {
             var encoded = "", count = 0;
             for (var i = 0; i < fields.length; i++) {
                 if (!uiInput(fields[i].source)) break;
-                var part = (count ? ":" : "") + encodeURIComponent(fields[i].source);
+                var input = prepareBuildTerms($, fields[i].source, target);
+                var part = (count ? ":" : "") + encodeURIComponent(input.text);
                 if (encoded.length + part.length > 10800) break;
+                job.inputs.push(input);
                 encoded += part;
                 count++;
             }
@@ -130,8 +162,11 @@ function createDemandBrowser($, hud, options, onTarget) {
                     return text === null || typeof text === "string" && text.trim() && text.length <= 1600 &&
                         !/<\||[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(text);
                 });
+            var prepared = lookup.inputs;
             lookup = null;
-            finish(validBatch ? m.texts : [null]);
+            finish(validBatch ? m.texts.map(function (value, i) {
+                return value && prepared[i].accepts(value) ? value : null;
+            }) : [null]);
             return false;
         }
         if (m.event === "reset" && m.id === 0) {
@@ -201,6 +236,7 @@ function createDemandBrowser($, hud, options, onTarget) {
                 var valid = m.event === "finished" && !targetPending && job.target === target &&
                     typeof m.text === "string" && m.text.trim() && m.text.length <= 1600 &&
                     Number.isSafeInteger(m.submit) && m.submit > 0 && !/<\||[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(m.text);
+                valid = valid && job.input.accepts(m.text);
                 job.done(valid ? m.text : "", valid ? function () {
                     // The runner calls this only on a revalidated binding.
                     if (phase !== "ready" || covered || blocked || erase || targetPending || target !== job.target) return;
@@ -253,11 +289,12 @@ function createDemandBrowser($, hud, options, onTarget) {
         if (phase !== "ready" || covered || current || targetPending || target === "und" || !uiInput(field.source)) { done(""); return; }
         cancelPending = false;
         var job = current = {id:id, at:Date.now(), done:done, started:started, target:target};
+        job.input = prepareBuildTerms($, field.source, target);
         function launch() {
             if (current !== job || phase !== "ready" || covered || targetPending || target !== job.target) return;
             if (saving) { $.Schedule(0.015, function () { later(launch); }); return; }
             job.seq = ++seq;
-            send(seq, field.kind, "~" + (view ? view + ":" : "") + encodeURIComponent(field.source));
+            send(seq, field.kind, "~" + (view ? view + ":" : "") + encodeURIComponent(job.input.text));
         }
         later(launch);
     }

@@ -2,6 +2,10 @@
 
 **Scope** `modules/build-translator/`
 
+[ADR 0007](0007-distribute-build-translator-as-one-mod.md) replaces the edition split.
+[ADR 0008](0008-bound-build-translator-beta-work-and-storage.md) supersedes the
+single-action storage cleanup goal for the beta. The five responsibilities remain.
+
 ## Context
 
 A player can scroll past several builds, settle on one item and enter a
