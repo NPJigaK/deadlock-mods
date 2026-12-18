@@ -38,10 +38,12 @@ function createDemandBrowser($, hud, options, onTarget) {
     var current, cancelPending = false;
     var manual = false, blocked = false, ticket = "", trip = "";
     var covered = false, invalidate = false, view = 0;
-    var lookup, reset, erase, sentAt = 0, saving = 0;
+    var lookup, reset, sentAt = 0, saving = 0;
+    var idleSince = null, idleSent = null;
     var recovery = "", lostJob = false;
     var target = "und", needsChoice = true, targetPending = null, persisted = true;
     function send(id, action, suffix) {
+        idleSince = idleSent = null;
         sentAt = Date.now();
         frame.SetURL(options.url + "#dq-" + client + "-" + id + "-" + action + (suffix || ""));
     }
@@ -51,7 +53,7 @@ function createDemandBrowser($, hud, options, onTarget) {
         if (Date.now()-sentAt >= 12) fn();
         else $.Schedule(0.015, function () { if (hud.IsValid()) later(fn); });
     }
-    function read(fields, done) {
+    function read(fields, done, equipped) {
         if (targetPending || target === "und") { done([null]); return; }
         var job = lookup = {done:done, inputs:[]};
         later(function () {
@@ -71,24 +73,26 @@ function createDemandBrowser($, hud, options, onTarget) {
             if (!count) { lookup = null; done([null]); return; }
             job.count = count;
             job.seq = ++seq;
-            send(seq, "lookup", "~" + encoded);
+            send(seq, equipped ? "equipped" : "lookup", "~" + encoded);
         });
         $.Schedule(2, function () { if (lookup === job) { lookup = null; done([null]); } });
         return function () { if (lookup === job) lookup = null; };
     }
-    function clear(done) {
-        lookup = null;
-        saving = 0;
-        if (phase !== "ready" || covered || blocked || erase || targetPending || target === "und") { if (done) done(false); return; }
-        var job = erase = {done:done};
-        later(function () {
-            if (job !== erase || phase !== "ready" || !frame.IsValid()) return;
-            job.seq = ++seq;
-            send(seq, "erase");
-        });
-        $.Schedule(5, function () {
-            if (erase === job) { erase = null; if (done) done(false); }
-        });
+    // One short, revocable grant per uninterrupted closed-shop interval.
+    // A newer command also revokes the grant, so this never displaces a stop.
+    function observeIdle(closed, now) {
+        if (!closed || phase !== "ready" || !issued || manual || blocked || covered || invalidate ||
+                targetPending || target === "und" || current || cancelPending || lookup || saving) {
+            if (idleSent !== null && phase === "ready" && now - idleSent < 2500 && frame.IsValid())
+                send(++seq, "wake");
+            idleSince = idleSent = null;
+            return;
+        }
+        if (idleSent !== null) return;
+        if (idleSince === null || now < idleSince) idleSince = now;
+        if (now - idleSince < 1500 || now - sentAt < 12) return;
+        send(++seq, "idle", "~" + issued + ":" + view + ":" + now);
+        idleSent = now;
     }
     function command(action) {
         cancelPending = false;
@@ -108,7 +112,6 @@ function createDemandBrowser($, hud, options, onTarget) {
         cancelPending = false;
         targetPending = null;
         lostJob = true;
-        if (erase) { var done = erase.done; erase = null; if (done) done(false); }
         // Lose the entire isolated worker on an unacknowledged stop or timeout.
         if (frame && frame.IsValid()) frame.SetURL("about:blank");
     }
@@ -125,7 +128,7 @@ function createDemandBrowser($, hud, options, onTarget) {
         return true;
     }
     function setTarget(code) {
-        if (!validTarget(code) || code === "und" || code === target || targetPending || erase ||
+        if (!validTarget(code) || code === "und" || code === target || targetPending ||
                 ["waiting", "released", "ready", "loading"].indexOf(phase) < 0) return false;
         if (current) cancel(current.id);
         lookup = null;
@@ -173,12 +176,6 @@ function createDemandBrowser($, hud, options, onTarget) {
             lookup = null;
             saving = 0;
             if (reset) reset();
-            return false;
-        }
-        if (m.event === "erased" && erase && m.id === erase.seq) {
-            var erased = erase.done;
-            erase = null;
-            if (erased) erased(m.ok === true);
             return false;
         }
         if (m.event === "hello" && m.id === 0 && phase === "connecting") {
@@ -239,7 +236,7 @@ function createDemandBrowser($, hud, options, onTarget) {
                 valid = valid && job.input.accepts(m.text);
                 job.done(valid ? m.text : "", valid ? function () {
                     // The runner calls this only on a revalidated binding.
-                    if (phase !== "ready" || covered || blocked || erase || targetPending || target !== job.target) return;
+                    if (phase !== "ready" || covered || blocked || targetPending || target !== job.target) return;
                     saving = job.seq;
                     later(function () {
                         if (saving !== job.seq) return;
@@ -311,11 +308,10 @@ function createDemandBrowser($, hud, options, onTarget) {
             }
         });
     }
-    return {start:start, cancel:cancel, release:pause, tick:tick, pause:pause,
+    return {start:start, cancel:cancel, release:pause, tick:tick, pause:pause, observeIdle:observeIdle,
         results:{
-            available:function () { return !erase && !targetPending && target !== "und" && (phase === "ready" || phase === "released" || phase === "loading"); },
-            canClear:function () { return !erase && !targetPending && target !== "und" && phase === "ready" && !covered && !blocked; },
-            read:read, clear:clear, onReset:function (fn) { reset = fn; }
+            available:function () { return !targetPending && target !== "und" && (phase === "ready" || phase === "released" || phase === "loading"); },
+            read:read, onReset:function (fn) { reset = fn; }
         },
         setTarget:setTarget,
         retry:function () {
@@ -323,6 +319,7 @@ function createDemandBrowser($, hud, options, onTarget) {
             if (frame && frame.IsValid()) frame.SetURL("about:blank");
             client = String(Date.now()) + String(Math.floor(Math.random() * 1000000));
             seq = last = issued = view = 0;
+            idleSince = idleSent = null;
             phase = "cold";
             recovery = ticket = trip = "";
             manual = blocked = covered = invalidate = false;
@@ -350,7 +347,7 @@ function createDemandBrowser($, hud, options, onTarget) {
         status:function () {
             return {phase:phase, progress:progress, manual:manual, blocked:blocked, trip:trip,
                 target:target, needsChoice:needsChoice, targetPending:!!targetPending, persisted:persisted,
-                targetSelectable:!targetPending && !erase && ["waiting", "released", "ready", "loading"].indexOf(phase) >= 0,
+                targetSelectable:!targetPending && ["waiting", "released", "ready", "loading"].indexOf(phase) >= 0,
                 recovering:recovery === "waiting", exhausted:recovery === "stopped"};
         }, delayedStart:true};
 }

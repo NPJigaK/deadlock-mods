@@ -38,13 +38,17 @@ function openDatabase(name) {
 
 // Read the clear barrier in the SAME transaction as the results. Avoid an
 // await between the epoch check and the write, even for multiple windows.
-function transact(db,mode,run) {
+function transact(db,mode,run,signal) {
     return new Promise((resolve,reject)=>{
         const tx=db.transaction(['metadata','results'],mode);
         const meta=tx.objectStore('metadata'), results=tx.objectStore('results');
         let value;
-        tx.oncomplete=()=>resolve(value);
-        tx.onabort=()=>reject(Error('Translation storage transaction aborted'));
+        const abort=()=>{ try { tx.abort(); } catch { /* Already settled. */ } };
+        const detach=()=>signal?.removeEventListener('abort',abort);
+        tx.oncomplete=()=>{ detach(); resolve(value); };
+        tx.onabort=()=>{ detach(); reject(Error('Translation storage transaction aborted')); };
+        if(signal?.aborted)return abort();
+        signal?.addEventListener('abort',abort,{once:true});
         const query=meta.get('epoch');
         query.onsuccess=()=>{
             if(typeof query.result!=='string'){ tx.abort(); return; }
@@ -53,28 +57,43 @@ function transact(db,mode,run) {
     });
 }
 
-export function createResultStore(identity,{invalidate=()=>{},limit=4096}={}) {
+// Shared only by translated-text stores on the current owner page. Result
+// keys already include the model, language and exact request. Never save the
+// original text, a build identifier or a separate player history.
+export function createAccessHistory() {
+    return {recent:new Map(), equipped:new Map(), touched:new Map(), deferred:new Map()};
+}
+
+function remember(map,key,value,max) {
+    map.delete(key);
+    map.set(key,value);
+    if(map.size>max)map.delete(map.keys().next().value);
+}
+
+export function createResultStore(identity,{invalidate=()=>{},limit=4096,history=createAccessHistory()}={}) {
     if(!Number.isSafeInteger(limit)||limit<1)throw Error('Expected a positive capacity');
     const scope=structuredClone(identity);
     if(scope.edition!=='build-translator')throw Error('Unknown edition');
     const name='bt-results-v1-'+scope.edition;
     const channel=new BroadcastChannel(name);
-    let revision=0, closed=false, blocked=false, clearing=null, db;
-    const recent=new Map(), grants=new WeakMap();
+    let revision=0, closed=false, db;
+    const grants=new WeakMap();
     const connection=()=>db??=openDatabase(name);
-    const current=id=>!closed&&!blocked&&revision===id;
-    function expire() {
+    const current=id=>!closed&&revision===id;
+    // A retained older VPK can still reset this same database.
+    channel.onmessage=({data})=>{
+        if(data!=='cleared'||closed)return;
         revision++;
-        recent.clear();
+        for(const map of Object.values(history))map.clear();
         invalidate();
+    };
+    function touch(key,equipped,read) {
+        const slots=Math.min(384,Math.floor(limit/4));
+        remember(history.recent,key,true,slots);
+        if(equipped)remember(history.equipped,key,true,slots);
+        if(read)remember(history.touched,key,Date.now(),slots);
     }
-    channel.onmessage=({data})=>{ if(data==='cleared'&&!closed)expire(); };
-    function touch(key) {
-        recent.delete(key);
-        recent.set(key,Date.now());
-        if(recent.size>limit)recent.delete(recent.keys().next().value);
-    }
-    async function lookup(request) {
+    async function lookup(request,equipped=false) {
         const id=revision;
         if(!current(id))return null;
         try {
@@ -93,8 +112,8 @@ export function createResultStore(identity,{invalidate=()=>{},limit=4096}={}) {
             }
             if(!current(id))return null;
             const ticket=Object.freeze({text,key});
-            grants.set(ticket,{id,epoch,key});
-            if(text)touch(key);
+            grants.set(ticket,{id,epoch,key,equipped});
+            if(text)touch(key,equipped,true);
             return ticket;
         }catch { return null; } // Private browsing or full disk must not break L1.
     }
@@ -102,77 +121,109 @@ export function createResultStore(identity,{invalidate=()=>{},limit=4096}={}) {
         const grant=grants.get(ticket);
         if(!grant)return false;
         grants.delete(ticket);
-        const {id,epoch,key}=grant;
+        const {id,epoch,key,equipped}=grant;
         const text=acceptedText(answer?.text,answer?.finish);
         if(!text||ticket.text||!current(id))return false;
         try {
             const proof=await digest([epoch,key,text]);
             if(!current(id))return false;
+            const row={text,finish:'stop',model:scope.model,proof,at:Date.now()};
             const stored=await transact(await connection(),'readwrite',(live,store,meta,done)=>{
-                if(live!==epoch||!current(id))return done(false);
-                const put=()=>store.put({text,finish:'stop',model:scope.model,proof,at:Date.now()},key);
+                if(live!==epoch||!current(id))return;
                 const count=store.count();
                 count.onsuccess=()=>{
-                    if(!current(id)||count.result>=limit)return done(false);
-                    put();
+                    if(!current(id))return;
+                    if(count.result>=limit)return done(false);
+                    store.put(row,key);
                     done(true);
                 };
             });
-            if(stored&&current(id)){touch(key);return true;}
-        }catch { /* Keep the validated in-memory result on storage failure. */ }
-        return false;
-    }
-    // Explicit idle-menu maintenance only.
-    // Recent accesses are batched. Protected entries may prevent reclaiming space.
-    async function maintain({idle,keep=[],target=Math.floor(limit*0.9)}={}) {
-        if(!Number.isSafeInteger(target)||target<0||target>limit||idle?.()!==true)return false;
-        const id=revision, protectedKeys=new Set(keep), accesses=new Map(recent);
-        if(!current(id))return false;
-        try {
-            return await transact(await connection(),'readwrite',(epoch,store,meta,done)=>{
-                const items=[];
-                const cursor=store.openCursor();
-                cursor.onsuccess=()=>{
-                    if(!current(id)||idle()!==true)return done(false);
-                    const entry=cursor.result;
-                    if(entry){
-                        items.push([entry.key,entry.value]);
-                        entry.continue();
-                        return;
-                    }
-                    const age=([key,r])=>Math.max(accesses.get(key)||0,r?.at||0);
-                    items.sort((a,b)=>Number(b[1]?.model!==scope.model)-Number(a[1]?.model!==scope.model)||age(a)-age(b));
-                    let remaining=items.length;
-                    for(const item of items){
-                        const [key,r]=item;
-                        if(remaining>target && !protectedKeys.has(key)){
-                            store.delete(key);
-                            remaining--;
-                        }else if(accesses.get(key)>r?.at)store.put({...r,at:accesses.get(key)},key);
-                    }
-                    done(true);
-                };
-            });
+            if(!current(id)||stored===undefined)return false;
+            touch(key,equipped,false);
+            // A long shop visit can fill even the headroom. Retry a bounded
+            // tail of validated writes at the next grant, never during play.
+            if(!stored)remember(history.deferred,key,{epoch,row},64);
+            else history.deferred.delete(key);
+            return stored;
         }catch { return false; }
     }
-    function clear() {
-        if(closed)return Promise.resolve(false);
-        if(clearing)return clearing;
-        blocked=true;
-        expire();
-        clearing=(async()=>{
-            try {
-                await transact(await connection(),'readwrite',(epoch,store,meta)=>{
-                    store.clear();
-                    meta.put(crypto.randomUUID(),'epoch');
-                });
-                if(!closed)channel.postMessage('cleared');
-                blocked=false;
-                return true;
-            }catch { return false; } // A failed clear is never reported as complete.
-            finally { clearing=null; }
-        })();
-        return clearing;
+
+    // Check the count first. Only at 3,840 of 4,096 rows do we scan, aiming
+    // for 3,584 before deferred writes. Limit each value batch to 128 rows.
+    // The entire pass, including recency updates, can be rolled back.
+    async function maintain({idle,signal}={}) {
+        const id=revision;
+        const allowed=()=>current(id)&&!signal?.aborted&&idle?.()===true;
+        if(!allowed())return false;
+        const touched=new Map(history.touched), deferred=new Map(history.deferred);
+        const high=Math.ceil(limit*15/16), low=Math.floor(limit*7/8);
+        try {
+            const ok=await transact(await connection(),'readwrite',(epoch,store,meta,done)=>{
+                const tx=store.transaction;
+                const check=()=>{
+                    if(allowed())return true;
+                    try { tx.abort(); } catch { /* The grant can revoke itself inside idle(). */ }
+                    return false;
+                };
+                if(!check())return;
+                const candidates=[];
+                const count=store.count();
+                count.onsuccess=()=>{
+                    if(!check())return;
+                    if(count.result>=high)scan();
+                    else write();
+                };
+                function scan(range) {
+                    const keys=store.getAllKeys(range,128);
+                    const rows=store.getAll(range,128);
+                    rows.onsuccess=()=>{
+                        if(!check())return;
+                        for(let i=0;i<rows.result.length;i++){
+                            const key=keys.result[i],row=rows.result[i];
+                            if(history.recent.has(key)||history.equipped.has(key)||deferred.has(key))continue;
+                            candidates.push({key,old:row?.model!==scope.model,at:Math.max(touched.get(key)||0,row?.at||0)});
+                        }
+                        if(keys.result.length===128)scan(IDBKeyRange.lowerBound(keys.result.at(-1),true));
+                        else write();
+                    };
+                }
+                function write() {
+                    candidates.sort((a,b)=>Number(b.old)-Number(a.old)||a.at-b.at);
+                    const victims=candidates.slice(0,Math.max(0,count.result-low));
+                    for(const {key} of victims)store.delete(key);
+                    let room=limit-count.result+victims.length;
+                    for(const [key,item] of deferred){
+                        if(item.epoch===epoch && room>0){
+                            store.put(item.row,key);
+                            room--;
+                        }
+                    }
+                    let remaining=touched.size;
+                    if(!remaining)finish();
+                    for(const [key,at] of touched) {
+                        const query=store.get(key);
+                        query.onsuccess=()=>{
+                            if(query.result && at>query.result.at)store.put({...query.result,at},key);
+                            if(--remaining===0)finish();
+                        };
+                    }
+                }
+                function finish() {
+                    // A final request behind all touch writes checks the grant
+                    // before commit. The abort listener also covers queued work.
+                    const barrier=store.count();
+                    barrier.onsuccess=()=>{
+                        if(!check())return;
+                        if(barrier.result>limit)tx.abort();
+                        else done(true);
+                    };
+                }
+            },signal);
+            if(!ok||!current(id))return false;
+            for(const [key,at] of touched)if(history.touched.get(key)===at)history.touched.delete(key);
+            for(const [key,item] of deferred)if(history.deferred.get(key)===item)history.deferred.delete(key);
+            return true;
+        }catch { return false; } // A later safe interval can retry.
     }
     function close(){
         closed=true;
@@ -180,5 +231,5 @@ export function createResultStore(identity,{invalidate=()=>{},limit=4096}={}) {
         channel.close();
         db?.then(c=>c.close()).catch(()=>{});
     }
-    return {lookup,commit,clear,maintain,close,valid:ticket=>current(grants.get(ticket)?.id)};
+    return {lookup,commit,maintain,close,valid:ticket=>current(grants.get(ticket)?.id)};
 }

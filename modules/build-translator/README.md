@@ -8,7 +8,7 @@ title, and the game's own item descriptions stay intact.
 
 ## Current status
 
-**0.1.0-beta.5 · December 18, 2026 · player package pending publication.**
+**0.1.0-beta.6 · December 18, 2026 · player package pending publication.**
 [Install and use the mod](distribution/PLAYER.md) · [Build a ZIP](distribution/PACKAGE.md) ·
 [Report a bug](https://github.com/NPJigaK/deadlock-mods/issues) · [Contribute](../../CONTRIBUTING.md)
 
@@ -37,6 +37,9 @@ before you play.
   [ADR 0008](../../adrs/0008-bound-build-translator-beta-work-and-storage.md)
   explains the 30-day model expiry request and the beta's limits.
 
+[Beta 6 checks](distribution/PACKAGE.md#beta-6-checks) cover automatic storage
+management in a local browser. The first launch after updating needs internet
+access for the new engine. Verified models and compatible results can be reused.
 [Beta 5 UI checks](distribution/PACKAGE.md#beta-5-checks) cover the switch
 and settings in both Japanese views and full text on hover in the shop.
 [Beta 4 layout checks](distribution/PACKAGE.md#beta-4-checks) cover four builds

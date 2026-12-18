@@ -5,7 +5,7 @@ See the [five responsibilities](../../adrs/0003-separate-translation-work-from-g
 for ownership. These rules describe required behavior. Signal availability,
 cancellation, storage and UI integration still need [verification](evaluation/README.md#first-checks).
 
-## Beta 3 behavior
+## Beta 6 behavior
 
 Apply [ADR 0008](../../adrs/0008-bound-build-translator-beta-work-and-storage.md)
 and the [player guide](distribution/PLAYER.md) to this package. The
@@ -22,12 +22,12 @@ reserve reduce that limit inside a 1,024-token context. Keep the original
 for incomplete or rejected output. Publish a translation only on a valid
 current selection. No partial generations are presented as advice.
 
-[Disk storage](distribution/runtime/result-store.mjs) is bounded at 4,096
-results. At capacity new translations can still appear in memory. The
-beta does not schedule automatic pruning. Reuse requires a matching input,
-model, language and output policy. Earlier results can remain on disk but
-are ineligible under the new policy. Clearing translations does not
-remove the model.
+[Disk storage](distribution/runtime/result-store.mjs) holds at most 4,096
+translations across languages. Reuse requires a matching input, model,
+language and output policy. At capacity the mod can still show new results
+in memory. It can retry the latest 64 validated writes during the next
+safe interval in the same session. Quitting before that interval can leave
+those results unavailable on restart.
 
 ## Game states
 
@@ -39,7 +39,7 @@ residency. Match acceptance overrides every other decision.
 | --- | --- | --- |
 | Main menu | Prepare the model early. Allow eligible foreground work and bounded prefetch. | Start or resume setup. Switch models and prune storage when the shop is closed and play is idle. |
 | Hideout with practice translation on | Normal reading and prefetch. | Preparation and file transfers may continue. Defer starting a model switch while the shop is open. |
-| Verified solo practice with the setting on | Only settled notes and visible text in the open shop. Keep the loaded model when the shop closes. | No new downloads, model updates or cache pruning here. |
+| Verified solo practice with the setting on | Only settled notes and visible text in the open shop. Keep the loaded model when the shop closes. | Defer model updates. In the Hideout only, allow automatic translation cleanup once the shop has closed and inference has drained. |
 | Hideout or solo practice with the setting off | Release the model. Serve cached text only. | Defer heavy work. This setting does not disable the main menu. |
 | Accepted match, loading, play or reconnect | Stop inference and release the model. Serve cached text only. | Interrupt transfers, verification, switching and maintenance. |
 | Bot or custom game, spectator or replay | Cache only. Release the model. | Defer heavy work. |
@@ -137,20 +137,20 @@ units. A canceled, truncated, malformed or failed result is never a hit.
 | L1 in memory | Bounded set for the viewed and active builds plus recent entries. Warm from saved text as fields become available. Release at game exit. Target the first drawing frame without flashing the original. |
 | L2 on disk | Reusable translations across launches. Populate L1 on hit. Target a visible hit within 100 ms. Measure the full path, including any browser round trip. |
 
-Set each tier's size cap after measurement. Under L2 pressure, reclaim
-obsolete entries first, then the least recently used (LRU), protecting
-the viewed and active builds. Leave headroom. No age-only expiry.
-Removing a favorite does not erase its translations. Record recent access in
-memory and batch maintenance at the idle main menu. Avoid disk writes on
-every hover. Model assets and settings are outside translation eviction.
+Saved translations require no player action. After 1.5 seconds with the
+shop confirmed closed in the Hideout, the HUD can grant one maintenance
+window of up to 2.5 seconds. Require a ready engine, a drained inference
+queue and permission for new work. Check the current view and session.
+Reopening the shop, a new command, a safety veto or expiration revokes
+the window. Roll back any transaction still in progress. Never start
+maintenance in a match or in an unknown state.
 
-**Clear saved translations** clears both tiers and translation metadata
-for Build Translator across targets. Retain the model, engine, glossary,
-language and practice preferences. Invalidate outstanding lookups, inference
-results, writes and repaints before clearing. A delayed L2 read cannot
-restore L1 or the screen, even if the player is still on the same item.
-Prevent immediate bulk refill by prefetch. Cache misses in matches remain
-original. Never clear shared game or browser data.
+Batch recent reads in memory. At 3,840 rows, trim to 3,584 before retrying
+deferred writes. Prefer obsolete models, then older access times. Protect
+up to 384 recently accessed results and 384 equipped-build results seen by
+this page. There is no age-only expiry for translations. The engine,
+model and settings are separate. Respect the existing database barrier if
+an earlier version clears saved translations. Never clear shared game data.
 
 ## Model lifecycle
 
@@ -228,6 +228,6 @@ browser chooses when to reclaim the data. Neither a disabled mod nor a
 long break renews the deadline. If data is gone, repeat setup online.
 
 The runtime cache, service worker, saved translations and preferences can
-outlive the model. Clearing saved translations is a separate, optional
-setting. A future integration would need supported ownership and removal
+outlive the model. Translation maintenance runs only while the mod is active.
+A future integration would need supported ownership and removal
 events that distinguish uninstall from disable, update and cancellation.

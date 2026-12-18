@@ -14,7 +14,7 @@ export function startDemandPage(engine, makeResults) {
     let latest = 0, generation = 0, phase = 'idle', operation, n = 0;
     let writing = false, view = 0;
     const out = [];
-    let lookup = null;
+    let lookup = null, maintenance;
     const results = makeResults(() => {
         lookup = null;
         abort();
@@ -53,13 +53,18 @@ export function startDemandPage(engine, makeResults) {
         out.push({event, id, ...data});
         if (!writing) write();
     }
+    function revokeIdle() {
+        maintenance?.abort();
+        maintenance = undefined;
+    }
     function abort() {
+        revokeIdle();
         const old = operation;
         operation = null;
         results.discard();
         if (old) old.abort();
         for (let i = out.length - 1; i >= 0; i--) {
-            if (!['phase','hello','gate','cover','lookup','reset','erased','target'].includes(out[i].event)) out.splice(i, 1);
+            if (!['phase','hello','gate','cover','lookup','reset','target'].includes(out[i].event)) out.splice(i, 1);
         }
     }
     function update(state) {
@@ -72,14 +77,34 @@ export function startDemandPage(engine, makeResults) {
         send('phase', generation, {phase, reason:state.phase === 'duplicate' ? 'duplicate' : state.reason,
             progress:state.progress});
     }
+    async function maintain(hash, encoded) {
+        const stamp = /^(\d+):(\d+):(\d{1,16})$/.exec(encoded);
+        if (!stamp || !generation || operation || !supports(target)) return;
+        const issued = Number(stamp[1]), surface = Number(stamp[2]), observed = Number(stamp[3]);
+        const controller = maintenance = new AbortController();
+        const {signal} = controller;
+        const deadline = observed + 2500;
+        function idle() {
+            const now = Date.now();
+            return !signal.aborted && location.hash === hash && generation === issued && view === surface &&
+                now >= observed && now < deadline && phase === 'ready' && !operation && safety.canTranslate() &&
+                !signal.aborted;
+        }
+        let timer;
+        try {
+            if (!idle()) return;
+            timer = setTimeout(() => controller.abort(), deadline - Date.now());
+            if (await engine.whenDrained() && idle()) await results.maintain({idle, signal});
+        } catch { /* A failed idle pass must never interrupt the engine. */ }
+        finally {
+            clearTimeout(timer);
+            if (maintenance === controller) maintenance = undefined;
+        }
+    }
     async function accessResults(id, action, encoded) {
         // No model access or permission changes, even on a miss.
         if (action === 'store') {
             if (/^\d+$/.test(encoded) && safety.canTranslate()) results.approve(Number(encoded));
-        } else if (action === 'erase') {
-            if (encoded === undefined && safety.canTranslate())
-                send('erased', id, {ok:await results.clear()});
-            else send('erased', id, {ok:false});
         } else {
             lookup = id;
             let texts;
@@ -89,7 +114,7 @@ export function startDemandPage(engine, makeResults) {
                 if (fields.length > 12) throw Error();
                 const sources = fields.map(s=>decodeURIComponent(s));
                 if (sources.some(s=>!s.trim() || s.length>1200 || s.includes('<|'))) throw Error();
-                texts = await Promise.all(sources.map(results.read));
+                texts = await Promise.all(sources.map(source => results.read(source, action === 'equipped')));
                 if (texts.includes(undefined)) return;
                 // Preserve order and leave room for the title envelope.
                 while (texts.length && JSON.stringify(texts).length > 3800) texts.pop();
@@ -129,12 +154,15 @@ export function startDemandPage(engine, makeResults) {
         }
     }
     window.addEventListener('hashchange', event => {
+        revokeIdle();
         const hash = new URL(event.newURL).hash;
-        const m = /^#dq-(\d{1,24})-(\d+)-(resume|pause|manual|automatic|cancel|overview|description|heading|note|lookup|store|erase|target)(?:~(.*))?$/.exec(hash);
+        const m = /^#dq-(\d{1,24})-(\d+)-(resume|pause|manual|automatic|cancel|overview|description|heading|note|lookup|equipped|store|idle|wake|target)(?:~(.*))?$/.exec(hash);
         if (!m || m[1] !== client) return;
         const id = Number(m[2]), action = m[3], encoded = m[4];
         if (!Number.isSafeInteger(id) || id <= latest) return;
         latest = id;
+        if (action === 'wake') return;
+        if (action === 'idle') return void maintain(hash, encoded);
         if (['resume','pause','manual','automatic'].includes(action)) {
             if (action === 'resume' && !supports(target)) return;
             if (action === 'resume' || action === 'automatic') {
@@ -145,7 +173,7 @@ export function startDemandPage(engine, makeResults) {
             return;
         }
         if (encoded !== undefined && location.hash === hash) history.replaceState(null, '', location.pathname);
-        if (['lookup','store','erase'].includes(action)) {
+        if (['lookup','equipped','store'].includes(action)) {
             if (supports(target)) void accessResults(id,action,encoded);
             return;
         }

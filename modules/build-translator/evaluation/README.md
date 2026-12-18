@@ -162,7 +162,7 @@ Four seconds is a goal, never a display timeout.
 | Solo practice | Compare no mod, resident idle model and active translation. Measure FPS, 1% lows, frame times, VRAM, cancellation latency and GPU activity immediately after closing the shop. Repeat rapid closes, reopening and exit. |
 | Scroll and hover | Compare a fresh hover alone and during a long overview. Include time to real GPU stop, wasted work, repeated cancellations, memory drift and effects on frame time and exit. Scrolling under a stationary pointer must not trigger a succession of interrupts. |
 | Progressive display | Measure time to first readable unit, intervals between units, full text, and 50%, 90% and 100% of the known visible fields. Record layout shifts and translation quality separately. |
-| Cache tiers | Separate L1, L2 and misses. Check first visible frame, end-to-end latency and source flashes. Change only a heading, term, locale, model, or input boundary. Clear during pending writes and verify no resurrection. |
+| Cache tiers | Separate L1, L2 and misses. Check first visible frame, end-to-end latency and source flashes. Change only a heading, term, locale, model, or input boundary. Revoke maintenance during pending work and check rollback. |
 | Storage limits | Measure bytes per unit and build, deduplication, lookup cost, quota, peak disk use and frame impact of cleanup. Set caps and eviction headroom from evidence. Confirm pruning preserves model assets and settings. |
 
 Take prefetch snapshots at **15, 30, 60 and 120 seconds**. Report early
@@ -185,7 +185,7 @@ long interval distinct from a reproducible regression.
 | No supported default language | Untranslated build, one hint, direct picker on click. Subsequent manual choices survive restart. Explicit Original survives a target change. |
 | Match acceptance during a transfer, a generation or a replacement | Stop at every phase. Preserve verified files and completed units. Late results cannot revive work. Stay paused through reconnect. |
 | Match interrupts a reload versus an unfinished first install | An installed model enters cache-only mode with the switch. An incomplete install shows the pause explanation. On menu return hide the switch during required reload. |
-| Clear saved translations with the same note open | Complete an old L2 lookup, pending inference and queued draw after the clear. None may restore text or repopulate either tier. |
+| Automatic translation maintenance | Check below and at the high-water mark, revoke during scan and commit, fill disk slots, then reopen. Keep equipped and recently used results. Verify that settings and the model survive. |
 | Update changes supported languages | Only a successful switch can change available targets and cache identity. A dropped target must never cause a silent language change. |
 | Search or shop opens during replacement | Defer before old model release. Continue after release unless blocked by game state. Prevent repeated unload and reload cycles. |
 | New model fails after a valid hash | Fail a real uncached call or storage reopen. Retain the old installation. On success confirm same-session cleanup and separately test an offline restart. |
@@ -217,7 +217,7 @@ heading font floor near 90%. Tune against measured behavior. The unknown
 state grace period, retry counts, storage budgets and acceptable frame
 impact remain open.
 
-Defer adaptive preview delays, bulk retry, per-language clearing, performance
+Defer adaptive preview delays, bulk retry, performance
 presets, manual update postponement, deleting the working model to reclaim
 space and custom download sharding or byte-range resume. Revisit only with
 measurements or concrete user feedback. Keep [pivot translation](https://github.com/NPJigaK/deadlock-mods/issues/1)

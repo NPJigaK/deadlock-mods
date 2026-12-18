@@ -169,9 +169,8 @@ pass. Keep short fields and headings atomic.
 ### Settings and input
 
 The arrow opens a compact menu with **Translation language ›** and its
-current value, **Translate in the Hideout**, and a separated
-**Clear saved translations…** action. Use a second level in the same panel
-for language selection. Only the initial no-target case bypasses the menu.
+current value and **Translate in the Hideout**. Use a second level in the
+same panel for language selection. Only the initial no-target case bypasses the menu.
 
 - Pin **Use game language** as the default and follow game language changes.
   If unsupported, offer the picker as above. Persist explicit targets across
@@ -179,14 +178,15 @@ for language selection. Only the initial no-target case bypasses the menu.
   endonym, English name, localized name or language code. Require a click
   before taking keyboard focus for search.
 - **Translate in the Hideout** persists and defaults on after validation.
-  Turning it off keeps saved text available. Below it, show four notes
-  with distinct markers. Explain the performance cost and the Hideout
-  restriction. Street Brawl, Standard, Ranked, bot matches and the Sandbox
-  use saved translations only. Advise players to open their build, hover
-  over important item notes and wait for translation before queuing.
-  Explain that hovering over an ellipsis reveals the full translation.
-- Confirm [clearing translations](RUNTIME.md#translation-storage) in a
-  standard dialog. Disable it in matches. Keep this separate from uninstall.
+  Turning it off keeps saved text available. Below it, show five notes.
+  Explain automatic heading and description translation, the possible
+  performance cost and how to translate an author's note by hovering over
+  the item in the equipped build. Text that would move item buttons ends
+  with an ellipsis. Hover over that text to read it in full. Wait for the
+  translations you need before queuing. Street Brawl, Standard, Ranked,
+  bot matches and the Sandbox use saved translations only.
+- [Manage saved translations automatically](RUNTIME.md#translation-storage).
+  No manual cleanup or confirmation is required.
 - Prefer stock dropdown behavior when safe. Consume the first outside
   left or right click to dismiss. No purchase, Quick Buy or favorite action
   underneath. Keep wheel input inside the menu and suppress covered item

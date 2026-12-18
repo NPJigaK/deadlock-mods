@@ -5,6 +5,7 @@ import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {chromium} from '../../evaluation/webgpu/node_modules/playwright-core/index.mjs';
+import {verifyMaintenance} from './verify-maintenance.mjs';
 
 const stage = resolve(process.argv[2]);
 const lock = JSON.parse(readFileSync(join(stage,'settings.js'),'utf8').split(' = ')[1].trim().slice(0,-1)).lock;
@@ -77,6 +78,13 @@ try {
     await dispatch('#dq-123-6-target~ru');
     await waitForTitle(owner,'target',6);
     await owner.close();
+    const scratch = await browser.newContext();
+    await scratch.route('**/*',route => route.request().url().startsWith(url) ? route.continue() : route.abort());
+    const isolated = await scratch.newPage();
+    isolated.on('pageerror',error => errors.push(error.message));
+    await isolated.goto(url);
+    await verifyMaintenance(isolated);
+    await scratch.close();
     // In the smoke test alone, preload the service worker without starting the
     // guarded model engine. This allows an offline shell check without GPU work.
     await ordinary.evaluate(async () => {

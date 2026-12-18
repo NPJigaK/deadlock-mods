@@ -18,7 +18,7 @@ from tools.panorama_resources import DASHBOARD, HUD, compile_layout, compile_scr
 from hud.assemble import source, SCRIPTS, UI_LOCALES
 from verify_site import ASSETS as SITE_FILES, check_stage, validate_origin, verify_site
 
-VERSION = "0.1.0-beta.5"
+VERSION = "0.1.0-beta.6"
 PREVIEW = "https://build-translator.invalid"
 SCRIPT = Path("panorama/scripts/build_translator.vjs_c")
 VPK = "build_translator_dir.vpk"

@@ -38,7 +38,7 @@ function translatorUI($) {
 // Mount only on demand. The backdrop is a sibling of the card and consumes
 // outside activation so dismissing an open menu cannot select a shop item.
 function createLanguagePicker($, parent, currentCode, onTarget, actions) {
-    var overlay, card, page = 0, perPage = 12, view = "", lifetime = 0;
+    var overlay, card, page = 0, perPage = 12, lifetime = 0;
     var ui = translatorUI($), language = BUILD_TRANSLATOR_LANGUAGES;
     function valid(p) { return p && p.IsValid(); }
     function make(type, owner, id, style) {
@@ -83,14 +83,12 @@ function createLanguagePicker($, parent, currentCode, onTarget, actions) {
         lifetime++;
         if (valid(overlay)) { overlay.visible=false; overlay.DeleteAsync(0); }
         overlay=card=null;
-        view="";
     }
     function redraw(next) {
         if (!active()) return;
         lifetime++;
-        view=next;
         card.RemoveAndDeleteChildren();
-        var title = next==="languages" ? ui.picker : next==="confirm" ? ui.confirm : ui.settings;
+        var title = next==="languages" ? ui.picker : ui.settings;
         label(card,title,21).style.marginBottom="10px";
         var s=actions.status();
         if (!s) return close();
@@ -112,40 +110,25 @@ function createLanguagePicker($, parent, currentCode, onTarget, actions) {
             button(nav,"BTNext","›","56px",(page+1)*perPage<language.length ? function(){page++;redraw("languages");} : null);
             return;
         }
-        if (next==="confirm") {
-            label(card,ui.keep,14);
-            button(card,"BTKeep",ui.cancel,"396px",close);
-            button(card,"BTErase",ui.erase,"396px",function(){
-                if(!actions.status() || !actions.status().canClear) return close();
-                redraw("clearing");
-                var epoch=lifetime;
-                actions.clear(function(ok){ if(epoch===lifetime && active())redraw(ok?"cleared":"failed"); });
-            });
-            return;
-        }
-        if(next!=="main") {
-            label(card,next==="clearing" ? ui.clearing : next==="cleared" ? ui.cleared : ui.clearError,16);
-        } else {
-            var selected=language.filter(function(x){return x.code===currentCode;})[0];
-            button(card,"BTChoose",ui.target+"    "+(selected ? selected.label : "—")+"  ›","444px",function(){
-                page=Math.max(0,Math.floor(language.indexOf(selected)/perPage));redraw("languages");
-            });
-            if(s.persisted===false && !s.needsChoice)
-                label(card,ui.sessionOnly,14);
-            button(card,"BTPractice",ui.practice+"    "+
-                (s.cacheOnly ? ui.off : ui.on),"444px", s.locked || s.failed ? null : function(){
-                    var state=actions.status(); close(); if(state && !state.locked && !state.failed)actions.cache(!state.cacheOnly);
-                },!s.cacheOnly&&!s.locked);
-            var help=make("Panel",card,"BTHelp",{flowChildren:"down",width:"438px",
-                horizontalAlign:"center",marginBottom:"10px"});
-            help.hittest=help.hittestchildren=false;
-            note(help,"BTPerformance",ui.performance);
-            note(help,"BTMatches",ui.matches);
-            note(help,"BTQueue",ui.queue,true);
-            note(help,"BTHover",ui.hover);
-            button(card,"BTClear",ui.clear,"444px",s.canClear?function(){redraw("confirm");}:null);
-            if(s.canRetry)button(card,"BTRetrySetup",ui.retry,"444px",function(){close();actions.retry();});
-        }
+        var selected=language.filter(function(x){return x.code===currentCode;})[0];
+        button(card,"BTChoose",ui.target+"    "+(selected ? selected.label : "—")+"  ›","444px",function(){
+            page=Math.max(0,Math.floor(language.indexOf(selected)/perPage));redraw("languages");
+        });
+        if(s.persisted===false && !s.needsChoice)
+            label(card,ui.sessionOnly,14);
+        button(card,"BTPractice",ui.practice+"    "+
+            (s.cacheOnly ? ui.off : ui.on),"444px", s.locked || s.failed ? null : function(){
+                var state=actions.status(); close(); if(state && !state.locked && !state.failed)actions.cache(!state.cacheOnly);
+            },!s.cacheOnly&&!s.locked);
+        var help=make("Panel",card,"BTHelp",{flowChildren:"down",width:"438px",
+            horizontalAlign:"center",marginBottom:"10px"});
+        help.hittest=help.hittestchildren=false;
+        note(help,"BTPerformance",ui.performance);
+        note(help,"BTItemNote",ui.itemNote);
+        note(help,"BTHover",ui.hover);
+        note(help,"BTQueue",ui.queue,true);
+        note(help,"BTMatches",ui.matches);
+        if(s.canRetry)button(card,"BTRetrySetup",ui.retry,"444px",function(){close();actions.retry();});
         button(card,"BTClose",ui.close,"444px",close);
     }
     function open(choose) {

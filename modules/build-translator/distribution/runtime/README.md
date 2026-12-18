@@ -5,7 +5,7 @@ Run the commands from the directory containing this document.
 
 ```sh
 npm ci --ignore-scripts --no-audit --no-fund
-node --test model-storage.test.mjs ui-engine.test.mjs
+npm test
 python -B -m unittest discover -s .. -p test_verify_site.py
 node build-site.mjs ../../out/engine-site
 ```

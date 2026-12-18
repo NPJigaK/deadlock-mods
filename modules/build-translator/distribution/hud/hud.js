@@ -5,6 +5,7 @@ function startBuildTranslatorHud($, options) {
     var life = createMatchLifecycle(), layer = createPairedLayer($, hud);
     var browser = createDemandBrowser($, hud, options, changedTarget);
     var runner = createDemandRunner(browser), access, safe = false;
+    var idle = false;
     var slot, previewRoot, previewControls, shopControls, currentMode = "";
     var translated = true, interacted = false, owner = "";
     var hintSince = null, showingHint = false;
@@ -76,24 +77,19 @@ function startBuildTranslatorHud($, options) {
         clearDrawing();
     }
     function target(code) { browser.setTarget(code); }
-    function clearCache(done) {
-        if (!access || !access.allow || !session() || !browser.results.canClear()) { done(false); return; }
-        clearDrawing();
-        runner.clear(done);
-    }
     function retry() {
         if (!session()) return;
         browser.retry();
     }
     function controls(v) {
         if (v.owner === "active") {
-            if (!shopControls) shopControls = createTranslatorControls($, hud, "hud", mode, pause, target, clearCache, retry);
+            if (!shopControls) shopControls = createTranslatorControls($, hud, "hud", mode, pause, target, retry);
             return shopControls;
         }
         if (previewRoot !== v.root) {
             if (previewControls) previewControls.hide();
             previewRoot = v.root;
-            previewControls = createTranslatorControls($, previewRoot, "preview", mode, pause, target, clearCache, retry);
+            previewControls = createTranslatorControls($, previewRoot, "preview", mode, pause, target, retry);
         }
         return previewControls;
     }
@@ -141,6 +137,8 @@ function startBuildTranslatorHud($, options) {
         if (!has(shop, "gShopOpen") || !shop.visible || !(shop.actuallayoutheight > 0)) {
             var gone = !has(shop, "gShopOpen") && gate.needsDismissal() && reader.tooltipGone();
             inactive(now, "closed", gone ? null : undefined);
+            // Invisible geometry alone is not evidence that the shop closed.
+            idle = safe && !has(shop, "gShopOpen") && !has(shop, "gBrowsingBuilds") && !has(shop, "gEditingBuilds");
             return 0.18;
         }
         var v = reader.view(shop, reader.equipped(shop)), note = reader.note();
@@ -186,6 +184,7 @@ function startBuildTranslatorHud($, options) {
         fields.deferPreview = state.deferPreview;
         fields.translated = translated && languageReady;
         fields.scope = languageReady ? "hy-q8/" + status.target + "/whole/1" : "";
+        fields.equipped = v.owner === "active";
         fields.note = state.note;
         fields.cachedNote = state.cachedNote;
         fields.interacted = interacted;
@@ -198,7 +197,7 @@ function startBuildTranslatorHud($, options) {
             cacheOnly:cacheOnly, failed:failed, locked:failed || access.cacheOnly || status.targetPending || !languageReady,
             count:r.hits, total:r.total, misses:r.total > r.hits, target:status.target, needsChoice:status.needsChoice,
             targetPending:status.targetPending, targetSelectable:status.targetSelectable, persisted:status.persisted, selectionUnsaved:!status.persisted,
-            canClear:safe && browser.results.canClear(), canRetry:failed && session()});
+            canRetry:failed && session()});
         var measuring = layer.paint(display, r.busy, v, fields.visible, fields.scope);
         watchDrawing(v);
         return measuring ? 0.012 : 0.06;
@@ -206,7 +205,12 @@ function startBuildTranslatorHud($, options) {
     function tick() {
         if (!live(hud)) return;
         var now = Date.now(), delay = 0.2;
-        try { delay = sample(now); errors = 0; }
+        idle = false;
+        try {
+            delay = sample(now);
+            browser.observeIdle(idle, now);
+            errors = 0;
+        }
         catch (_) {
             try { inactive(now, "error"); } catch (_) { browser.pause(); }
             if (++errors >= 5) return;

@@ -169,6 +169,16 @@ async function runUi(source,signal,onStart,target) {
     });
 }
 
+// An interrupted caller returns before the worker drains. Wait for the
+// actual queue, including its GPU fence, without delaying the next job.
+async function whenDrained() {
+    const run = session;
+    if (!run) return false;
+    const queue = run.queue;
+    await queue;
+    return run === session && queue === run.queue && !run.pending.size && live(run);
+}
+
 async function control() {
     const sw = navigator.serviceWorker;
     if (!sw) throw Error('No local runtime cache');
@@ -299,7 +309,7 @@ else if (window.parent === window) {
             if (data.storageFault) storageFault = true;
             reconcile();
         });
-        owner = createUiOwner({safety:demandSafety(),run:runUi});
+        owner = createUiOwner({safety:demandSafety(),run:runUi,whenDrained});
         startDemandPage(owner.api,reset => createResultService(settings,reset));
     }
 }

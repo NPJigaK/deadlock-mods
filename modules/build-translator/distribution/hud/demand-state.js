@@ -117,12 +117,6 @@ function createDemandRunner(engine) {
         memo = Object.create(null);
         quiet = true;
     }
-    function clear(done) {
-        if (disk && !disk.canClear()) { if (done) done(false); return; }
-        invalidate();
-        if (disk) disk.clear(done);
-        else if (done) done(true);
-    }
     if (disk) disk.onReset(invalidate);
     function stop(keepRead) {
         if (!keepRead) forgetRead();
@@ -227,7 +221,7 @@ function createDemandRunner(engine) {
                 if (read === wanted && serial === generation) {
                     wanted.texts = texts;
                 }
-            });
+            }, frame.equipped);
         }
         // A disk hit must not preempt a running translation. Do not launch
         // a new lower-priority request while a foreground lookup is pending.
@@ -270,5 +264,5 @@ function createDemandRunner(engine) {
             total:total, hits:hits, hidden:hidden, pending:work.length,
             deferred:deferred, busy:busy ? next.entry.field : null, priority:next ? next.entry.priority : -1};
     }
-    return {step:step, stop:stop, release:release, clear:clear, invalidate:invalidate};
+    return {step:step, stop:stop, release:release, invalidate:invalidate};
 }

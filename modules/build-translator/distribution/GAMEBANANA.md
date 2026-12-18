@@ -1,6 +1,6 @@
 # Build Translator
 
-Read public builds in your language, right in the Deadlock shop. Open a build in the Hideout and its overview, section headings and descriptions translate in place. Rest your pointer on an item to give the author's note priority. The build title, item icons and purchase controls stay where you expect them.
+Read public builds in your language, right in the Deadlock shop. Open a build in the Hideout and its overview, section headings and descriptions translate in place. Hover over an item in your equipped build to translate the author's note. The build title, item icons and purchase controls stay where you expect them.
 
 ## BEFORE YOU INSTALL
 
@@ -14,7 +14,7 @@ Read public builds in your language, right in the Deadlock shop. Open a build in
 2. Open the shop in the Hideout. The original stays readable while the small progress bar fills. Setup can take a while and may affect frame times.
 3. The translation language follows the game language when supported. Use the arrow beside the switch to choose a different language. Settings, the switch and tooltips follow the game's language. The mod includes 18 interface locales and uses English for unrecognized languages.
 4. The switch shows the current view. Click it to see the original, then click again to return to the translation.
-5. Long category text wraps in the existing space. Hover over any shortened heading or description to read the rest.
+5. Long category text wraps in the existing space. To keep item buttons in place, longer translations may end in an ellipsis. Hover over the shortened text to read it in full.
 
 ## READ BEFORE A MATCH
 
@@ -30,7 +30,7 @@ If the first Public Builds preview shows “Select another build” or the switc
 
 ## UPDATE OR REMOVE
 
-Disable any previous version before enabling this one. Beta 5 can reuse the engine, verified model and saved translations from betas 3 and 4. Earlier versions may need to retrieve updated engine files and regenerate old translations.
+Disable any previous version before enabling this one. Beta 6 needs internet access once for the updated engine. It can reuse an existing verified model and compatible saved translations from betas 3 through 5. The mod automatically makes room for new translations when the shop is closed and the Hideout is idle. This leaves your model and settings intact.
 
 To uninstall, close Deadlock and remove the mod in DMM. Manual users can remove the VPK they installed. The browser is asked to expire the model 30 days after its storage was last opened. Cleanup timing depends on the browser. Other cached files, settings and translations can remain. After a long break or storage eviction, setup may run again.
 

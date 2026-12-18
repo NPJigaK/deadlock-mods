@@ -68,6 +68,37 @@ function fixture(language = "unknown-language"){
     return {hud,shop,note,commands,reply,advance,tooltips};
 }
 
+test("only a stable closed shop grants maintenance and reopening revokes it",()=>{
+    const p=fixture("japanese");
+    p.shop.classes.delete("gShopOpen");
+    const grants=()=>p.commands.filter(c=>c.action==="idle");
+    p.advance(110);
+    p.reply("hello",0,{target:"ja",needsChoice:false});
+    p.reply("gate",0,{blocked:false,manual:false,trip:"",ticket:"11111111-1111-1111-1111-111111111111"});
+    p.advance(2500);
+    const resume=p.commands.find(c=>c.action==="resume");
+    assert.equal(grants().length,0);
+    p.reply("phase",resume.id,{phase:"ready",progress:1});
+    p.advance(1300);
+    assert.equal(grants().length,0);
+    p.advance(650);
+    assert.equal(grants().length,1);
+    assert.ok(grants()[0].data.startsWith(resume.id+":0:"));
+    p.advance(800);
+    p.shop.classes.add("gShopOpen");
+    p.shop.visible=false;
+    p.advance(300);
+    assert.ok(p.commands.some(c=>c.action==="wake"));
+    p.advance(3000);
+    p.shop.classes.delete("gShopOpen");
+    p.shop.classes.add("gBrowsingBuilds");
+    p.advance(3000);
+    p.shop.classes.delete("gBrowsingBuilds");
+    p.hud.classes.add("in_matchmaking");
+    p.advance(3000);
+    assert.equal(grants().length,1);
+});
+
 test("real controls expose language choice on first setup and stop old views while switching",()=>{
     const p=fixture();p.advance(110);
     assert.equal(p.commands[0].action,"cached");assert.equal(p.commands[0].data,"und");
@@ -86,7 +117,7 @@ test("real controls expose language choice on first setup and stop old views whi
     assert.equal(root.FindChildTraverse("BTView").visible,false);
     p.reply("phase",current.id,{phase:"ready",progress:1});p.advance(200);
     assert.equal(root.FindChildTraverse("BTView").visible,true);
-    const lookup=p.commands.find(c=>c.action==="lookup");assert.ok(lookup);
+    const lookup=p.commands.find(c=>c.action==="equipped");assert.ok(lookup);
     assert.equal(decodeURIComponent(lookup.data), "Buy this first.");
     p.reply("lookup",lookup.id,{texts:["Купите сначала."]});p.advance(150);
     assert.equal(p.note.style.opacity,"0");
@@ -231,7 +262,7 @@ test("both surfaces use one toggle and a separate settings arrow at each width",
     }
 });
 
-test("settings, four usage notes, hover tips and confirmation follow each UI locale",()=>{
+test("settings and five usage notes follow each UI locale without an erase control",()=>{
     for(const [language,key] of Object.entries(locales)) {
         const {p,controlPanel}=previewFixture(language);
         const labels=ui[key];
@@ -246,15 +277,16 @@ test("settings, four usage notes, hover tips and confirmation follow each UI loc
         assert.equal(get("Choose").children[0].text,labels.target+"    日本語  ›");
         assert.equal(get("Practice").children[0].text,labels.practice+"    "+labels.on);
         const notes=get("Help").children;
-        assert.equal(notes.length,4);
-        for(const [i,id] of ["performance","matches","queue","hover"].entries()) {
+        assert.equal(notes.length,5);
+        for(const [i,id] of ["performance","itemNote","hover","queue","matches"].entries()) {
             assert.equal(notes[i].children[0].text,"※");
             assert.equal(notes[i].children[1].text,labels[id]);
             assert.equal(notes[i].children[1].style.whiteSpace,"normal");
         }
-        get("Clear").events.onactivate();
-        assert.equal(card.children[0].text,labels.confirm);
-        get("Keep").events.onactivate();
+        assert.equal(get("Clear"),undefined);
+        assert.equal(get("Erase"),undefined);
+        assert.equal(labels.clear,undefined);
+        get("Close").events.onactivate();
         assert.equal(get("LanguageCard"),undefined);
     }
 });

@@ -1,4 +1,4 @@
-# Build Translator 0.1.0-beta.5
+# Build Translator 0.1.0-beta.6
 
 Read player-written Deadlock build notes in your chosen language. A compatible
 WebGPU device, recent embedded browser and sufficient free disk space are required.
@@ -28,8 +28,9 @@ text to a translation service. Keep the browser's local data private.
 ## Reading builds
 
 Open a build in the Hideout. Read the original while setup runs. Once ready,
-the mod translates visible descriptions and headings and prioritizes an item
-note when you rest the pointer on it. Build titles keep the author's wording.
+the mod translates visible descriptions and headings automatically. To translate
+an author's note, hover over the item in your equipped build. Build titles keep
+the author's wording.
 The language defaults to the game language when recognized. If prompted, pick
 a language. Use the arrow next to the translation switch to change it later.
 The switch shows the current view. Click it to toggle between the original
@@ -42,8 +43,9 @@ If you see "Select another build" or a missing switch on the first Public
 Builds preview, select a different row, then return to the row you want.
 You can keep your equipped build. If the list is still loading, wait for it to settle.
 Long translations wrap in the available space. Sections without items
-can also use the space below the heading. If a heading or description
-still ends in an ellipsis, hover over it to read the full text.
+can also use the space below the heading. To keep item buttons in place,
+text that still does not fit ends with an ellipsis. Hover over the shortened
+heading or description to read the full translation.
 
 Switch to the original to check details. Translation can reverse conditions, miss
 negations or confuse what to buy, sell or swap. Some long or ambiguous fields
@@ -60,16 +62,19 @@ also pause new work.
 
 ## Updating, storage and removal
 
-Disable the previous version in DMM before enabling this one. Beta 5
-uses the same engine, model and translation cache as betas 3 and 4. Earlier
-versions may need internet access for updated engine files and may
-regenerate old translations.
+Disable the previous version in DMM before enabling this one. Beta 6
+needs internet access once for the updated engine. It can reuse a verified
+model and compatible saved translations from betas 3 through 5.
+
+The mod manages saved translations automatically. When space runs low,
+it removes older results while the shop is closed and the Hideout is idle.
+If the cache fills before then, some new translations may be available
+only until you quit. This cleanup leaves the model and settings intact.
 
 The browser saves the model in a dedicated storage bucket. This build requests
 expiry 30 days after the last time it opens that storage. Your browser controls
 when storage is reclaimed. If the model expires or is evicted, the next setup
-needs internet access again. You can clear saved translations in the mod settings
-when available. This does not erase the model.
+needs internet access again.
 
 Close Deadlock and uninstall in DMM, or remove only the VPK you installed manually.
 Removing the VPK stops the mod. It cannot immediately erase browser storage.

@@ -139,7 +139,7 @@ test("switching target retires old translation and lookup before acknowledgment"
     p.receipt("lookup", {texts:["old cache"]}, oldLookup);
     p.advance(50);
     assert.equal(done, 0); assert.equal(lookup, 0);
-    assert.equal(p.browser.results.canClear(), false);
+    assert.equal(p.browser.results.available(), false);
     assert.equal(p.browser.setTarget("en"), false);
     assert.equal(p.latest()[3], "target");
     p.receipt("target", {target:"ru",needsChoice:false,persisted:true}, old);

@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test model-storage.test.mjs ui-engine.test.mjs",
+    "test": "node --test model-storage.test.mjs ui-engine.test.mjs maintenance.test.mjs",
     "stage": "node build-site.mjs"
   },
   "dependencies": {

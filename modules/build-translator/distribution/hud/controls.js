@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-function createTranslatorControls($, root, role, onMode, onCache, onTarget, onClear, onRetry) {
+function createTranslatorControls($, root, role, onMode, onCache, onTarget, onRetry) {
     var preview = role === "preview", host, anchor, left, row, setup, caption, fill;
     var toggle, rail, thumb, pauseMark, arrow, state, hovered, picker, choice, recovery;
     var ui = translatorUI($);
@@ -160,7 +160,7 @@ function createTranslatorControls($, root, role, onMode, onCache, onTarget, onCl
         pauseMark.text = "Ⅱ";
         function menu(choose) {
             if (!picker) picker=createLanguagePicker($,root,state.target,onTarget,{
-                status:function(){return state;}, cache:onCache, clear:onClear, retry:onRetry
+                status:function(){return state;}, cache:onCache, retry:onRetry
             });
             picker.setTarget(state.target);
             picker.open(choose);
