@@ -70,6 +70,15 @@ function uiVisibleFields(area, box, preview, raw) {
     return result;
 }
 
+// Keep already drawn labels one viewport beyond either edge. Panorama
+// clips these natively. They do not join the visible work queue or counts.
+function uiClippedNearby(panel, area) {
+    if (!area || !area.IsValid() || !area.visible || !panel || !panel.IsValid() || !panel.visible) return false;
+    var point = uiPoint(panel), y = point.y - uiPoint(area).y, h = area.actuallayoutheight;
+    var end = y + panel.actuallayoutheight;
+    return Math.abs(point.x) < 100000 && h > 0 && end > y && (end <= 0 && end > -h || y >= h && y < 2*h);
+}
+
 // The renderer can serialize zero with a fractional part. An empty inline
 // value means the game has restored its own stylesheet and owns the field.
 function uiOpacityHidden(value) {
@@ -155,13 +164,14 @@ function uiPaintLayer($) {
         for (var i = 0; i < layers.length; i++) if (!attached(layers[i])) return true;
         return false;
     }
-    function paint(fields, busy) {
+    function paint(fields, busy, area) {
         for (var i = layers.length - 1; i >= 0; i--) {
             var old = layers[i];
-            if (!placed(old) || !fields.some(function (f) {
+            var keep = placed(old) && (fields.some(function (f) {
                 return f.panel === old.source && f.kind === old.kind && f.source === old.text &&
                     f.translation === old.translation;
-            })) remove(layers.splice(i, 1)[0]);
+            }) || old.kind === "overview" && uiClippedNearby(old.source, area));
+            if (!keep) remove(layers.splice(i, 1)[0]);
         }
         fields.forEach(function (f) {
             if (!layers.some(function (p) { return f.panel === p.source; })) draw(f);
@@ -217,6 +227,12 @@ function uiPaintLayer($) {
             ringPosition = pos;
         }
     }
-    return {paint:paint, clear:function () { paint([], null); }, stale:stale, cuePanel:function () { return valid(ring) ? ring : null; },
+    function scroll() {
+        stop();
+        for (var i = layers.length - 1; i >= 0; i--) {
+            if (layers[i].kind === "note" || !attached(layers[i])) remove(layers.splice(i, 1)[0]);
+        }
+    }
+    return {paint:paint, scroll:scroll, clear:function () { paint([], null); }, stale:stale, cuePanel:function () { return valid(ring) ? ring : null; },
         visible:function () { return !!ring || layers.length > 0; }};
 }

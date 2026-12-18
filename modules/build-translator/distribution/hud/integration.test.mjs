@@ -99,6 +99,43 @@ test("only a stable closed shop grants maintenance and reopening revokes it",()=
     assert.equal(grants().length,1);
 });
 
+test("a legacy manual stop stays paused until an explicit, guarded setup retry",()=>{
+    for(const interrupt of [false,true]){
+        const p=fixture("japanese");
+        const get=id=>p.hud.FindChildTraverse("BT"+id);
+        const ticket="11111111-1111-1111-1111-111111111111";
+        const fresh="22222222-2222-2222-2222-222222222222";
+        p.advance(110);
+        p.reply("hello",0,{target:"ja",needsChoice:false});
+        p.reply("gate",0,{blocked:false,manual:true,trip:"",ticket});
+        p.advance(1400);
+        assert.ok(!p.commands.some(c=>["manual","automatic","resume"].includes(c.action)));
+        get("Options").events.onactivate();
+        assert.equal(get("Practice"),undefined);
+        if(interrupt)p.hud.classes.add("in_matchmaking");
+        get("RetrySetup").events.onactivate();
+        if(interrupt){
+            p.advance(800);
+            assert.ok(!p.commands.some(c=>["automatic","resume"].includes(c.action)));
+            continue;
+        }
+        const action=p.commands.at(-1);
+        assert.equal(action.action,"automatic");
+        assert.equal(action.data,ticket);
+        p.advance(300);
+        assert.ok(!p.commands.some(c=>c.action==="resume"));
+        p.reply("gate",action.id,{blocked:false,manual:false,trip:"",ticket:fresh});
+        p.advance(200);
+        const resume=p.commands.find(c=>c.action==="resume");
+        assert.equal(resume.data,fresh);
+        p.reply("phase",resume.id,{phase:"ready",progress:1});
+        p.advance(200);
+        get("Options").events.onactivate();
+        assert.equal(get("RetrySetup"),undefined);
+        assert.equal(get("Practice"),undefined);
+    }
+});
+
 test("real controls expose language choice on first setup and stop old views while switching",()=>{
     const p=fixture();p.advance(110);
     assert.equal(p.commands[0].action,"cached");assert.equal(p.commands[0].data,"und");
@@ -186,6 +223,187 @@ function previewFixture(language, width = 640) {
     return {p, root, text, select, show, visible, reads, controlPanel};
 }
 
+// Exercise both the fast preview watcher and the slower HUD scheduler.
+// All coordinates are window positions, as they are in Panorama.
+function scrollingPreview(){
+    const f=previewFixture("japanese");
+    const {p,root,text,reads}=f;
+    const area=text.parent, list=root.FindChildTraverse("HeroBuildList");
+    area.actuallayoutheight=100;
+    p.advance(600);
+    assert.equal(reads().length,2);
+    p.reply("lookup",reads().at(-1).id,{texts:["ブーツを装備する。"]});
+    p.advance(180);
+    const label=area.children.find(c=>c.text==="ブーツを装備する。");
+    assert.ok(label);
+    return {...f,area,list,label};
+}
+
+test("preview keeps the same translated overview during wheel motion and the first stationary sample",()=>{
+    const {p,text,area,list,label,controlPanel}=scrollingPreview();
+    const before=p.commands.length;
+    for(const y of [-2,-5,-8,-42,-42,-42,-7,-4,0,0,0,0]){
+        text.y=area.scrolloffset_y=y;
+        list.children[0].y=list.scrolloffset_y=y*2;
+        for(let i=0;i<7;i++){
+            p.advance(10);
+            assert.equal(text.style.opacity,"0");
+            assert.ok(!label.dead);
+        }
+    }
+    assert.equal(p.commands.length,before);
+    const toggle=controlPanel().FindChildTraverse("BTView");
+    text.y=area.scrolloffset_y=-4;
+    p.advance(70);
+    toggle.events.onactivate();
+    assert.ok(label.dead);
+    assert.notEqual(text.style.opacity,"0");
+    p.advance(250);
+    assert.notEqual(text.style.opacity,"0");
+});
+
+test("scroll cannot keep an overview after a selection, version, source, or viewport change",()=>{
+    for(const loss of ["row","version","source","invalid","loading","target"]){
+        const {p,root,select,text,area,label,controlPanel}=scrollingPreview();
+        text.y=area.scrolloffset_y=-5;
+        p.advance(70);
+        assert.ok(!label.dead);
+        text.y=area.scrolloffset_y=-8;
+        if(loss==="row")select("Other",false);
+        if(loss==="version")root.FindChildTraverse("BuildDetails").data.Version="3";
+        if(loss==="source")text.text="Different advice.";
+        if(loss==="invalid")area.scrolloffset_y=NaN;
+        if(loss==="loading")root.classes.add("BuildsLoading");
+        if(loss==="target"){
+            controlPanel().FindChildTraverse("BTOptions").events.onactivate();
+            p.hud.FindChildTraverse("BTChoose").events.onactivate();
+            p.hud.FindChildTraverse("BTLangru").events.onactivate();
+        }
+        p.advance(15);
+        assert.ok(label.dead,loss);
+        assert.notEqual(text.style.opacity,"0",loss);
+    }
+});
+
+function scrollingShop(){
+    const p=fixture("japanese");
+    p.hud.FindChildTraverse("TooltipManager").children[0].classes.delete("TooltipVisible");
+    const area=p.shop.FindChildTraverse("CategoryContainer");
+    const first=area.FindChildTraverse("BuildCategoryName");
+    const header=first.parent;
+    const second=panel(panel(panel(area),"BuildCategoryHeader"),"BuildCategoryName","",0,"Late items");
+    second.parent.actuallayoutwidth=300;
+    function move(y){
+        area.scrolloffset_y=y;
+        first.y=header.y=header.parent.y=y;
+        second.y=second.parent.y=second.parent.parent.y=y+85;
+    }
+    move(0);
+    p.advance(110);
+    p.reply("hello",0,{target:"ja",needsChoice:false});
+    p.reply("gate",0,{blocked:false,manual:false,trip:"",ticket:"11111111-1111-1111-1111-111111111111"});
+    p.advance(800);
+    const resume=p.commands.find(c=>c.action==="resume");
+    p.reply("phase",resume.id,{phase:"ready",progress:1});
+    p.advance(200);
+    const read=p.commands.find(c=>c.action==="equipped");
+    assert.equal(decodeURIComponent(read.data),"Early items:Late items");
+    p.reply("lookup",read.id,{texts:["序盤","終盤"]});
+    p.advance(180);
+    const label=header.children.find(c=>c.text==="序盤");
+    assert.ok(label);
+    return {p,first,second,move,label};
+}
+
+test("wheel motion retires the note and spinner without dropping the translated heading",()=>{
+    const {p,move,label}=scrollingShop();
+    p.note.x=35;
+    p.hud.FindChildTraverse("TooltipManager").children[0].classes.add("TooltipVisible");
+    p.advance(240);
+    const read=p.commands.at(-1);
+    assert.equal(decodeURIComponent(read.data),"Buy this first.");
+    p.reply("lookup",read.id,{texts:[null]});
+    p.advance(90);
+    const job=p.commands.at(-1);
+    assert.equal(job.action,"note");
+    p.reply("started",job.id);
+    p.advance(225);
+    const ring=p.note.parent.children.find(c=>c.style.animationName==="RotateIcon");
+    assert.ok(ring);
+    move(-6);
+    p.advance(90);
+    assert.equal(p.commands.at(-1).action,"cancel");
+    assert.ok(ring.dead);
+    p.reply("finished",job.id,{text:"遅れた応答",submit:1});
+    const count=p.commands.length;
+    for(const y of [-8,-10,-13,-9,-6]){
+        move(y);
+        p.advance(60);
+        assert.ok(!label.dead);
+        assert.notEqual(p.note.style.opacity,"0");
+        assert.equal(p.commands.length,count);
+    }
+    p.advance(240);
+    assert.equal(p.commands.at(-1).action,"note");
+    assert.notEqual(p.commands.at(-1).id,job.id);
+    assert.ok(!p.commands.some(c=>c.action==="store"));
+});
+
+test("equipped headings follow scrolling and a cached row can re-enter without another lookup",()=>{
+    const {p,first,second,move,label}=scrollingShop();
+    const before=p.commands.length;
+    label.events.onmouseover();
+    for(const y of [-3,-6,-8,-5,-5,-5,-5]){
+        move(y);
+        p.advance(65);
+        assert.ok(!label.dead);
+        assert.equal(first.style.opacity,"0");
+    }
+    assert.equal(p.tooltips.at(-1)[0],"UIHideTextTooltip");
+    const other=second.parent.children.find(c=>c.text==="終盤");
+    // Native clipping alone must not cause even a single frame of source
+    // text when the user reverses the wheel before the next sample.
+    move(-42);
+    p.advance(225);
+    move(-12);
+    for(let i=0;i<16;i++){
+        assert.equal(first.style.opacity,"0");
+        assert.ok(!label.dead);
+        p.advance(5);
+    }
+    move(-42);
+    first.visible=false;
+    p.advance(70);
+    assert.ok(label.dead);
+    assert.ok(!other.dead);
+    assert.equal(second.style.opacity,"0");
+    move(-12);
+    first.visible=true;
+    p.advance(75);
+    assert.equal(first.style.opacity,"0");
+    assert.equal(p.commands.length,before);
+    move(-6);
+    first.text="Replace this note.";
+    p.advance(65);
+    assert.notEqual(first.style.opacity,"0");
+    assert.equal(p.commands.length,before);
+});
+
+test("retained headings expire beyond one viewport and cannot survive a recycled source",()=>{
+    for(const reason of ["distant","recycled","removed"]){
+        const {p,first,move,label}=scrollingShop();
+        move(-42);
+        p.advance(70);
+        assert.ok(!label.dead);
+        if(reason==="distant")move(-145);
+        if(reason==="recycled")first.text="A new heading";
+        if(reason==="removed")first.parent.parent.parent.children.shift();
+        p.advance(70);
+        assert.ok(label.dead,reason);
+        assert.notEqual(first.style.opacity,"0",reason);
+    }
+});
+
 const locales = {
     english:"en", japanese:"ja", russian:"ru", schinese:"zh", tchinese:"zh-TR",
     thai:"th", korean:"ko", koreana:"ko", brazilian:"pt", portuguese:"pt",
@@ -245,8 +463,8 @@ test("both surfaces use one toggle and a separate settings arrow at each width",
         assert.equal(get("Paused").visible,true);
         assert.equal(get("OptionsLabel").text,"▼");
         arrow.events.onactivate();
-        assert.equal(get("Practice").events.onactivate,undefined);
-        assert.ok(get("Practice").children[0].text.endsWith("OFF"));
+        assert.equal(get("Practice"),undefined);
+        assert.equal(get("RetrySetup"),undefined);
         get("Close").events.onactivate();
         view.events.onactivate();
         assert.equal(get("Paused").visible,false);
@@ -275,7 +493,9 @@ test("settings and five usage notes follow each UI locale without an erase contr
         const card=get("LanguageCard");
         assert.equal(card.children[0].text,labels.settings);
         assert.equal(get("Choose").children[0].text,labels.target+"    日本語  ›");
-        assert.equal(get("Practice").children[0].text,labels.practice+"    "+labels.on);
+        assert.equal(get("Practice"),undefined);
+        assert.equal(get("RetrySetup"),undefined);
+        assert.equal(labels.practice,undefined);
         const notes=get("Help").children;
         assert.equal(notes.length,5);
         for(const [i,id] of ["performance","itemNote","hover","queue","matches"].entries()) {

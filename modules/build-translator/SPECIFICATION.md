@@ -112,7 +112,7 @@ over the normal switch once the control is available.
 | Mandatory setup, including a local reload, GPU initialization or a model change with no usable model yet | Show “Preparing translation” (翻訳ツールを準備中) over a thin bar as wide as the text. Leave misses readable. Skip the bar if already ready on opening. |
 | Setup interrupted by a match before installation finished | In the build area when opened, explain that play takes priority, new text stays original and preparation resumes in the main menu. No match-start notification. |
 | Setup ready but no supported target selected | Keep originals and show **Select translation language ⌄**. Give one unobtrusive hint. Open the picker directly on click, without forcing a dialog. Keep the button until a choice is made. |
-| Ready, or intentionally cache-only with setup complete | Show the switch, including in matches and with practice translation off. Serving cached text does not require a resident model. |
+| Ready, or intentionally cache-only with setup complete | Show the switch, including in matches. Serving cached text does not require a resident model. |
 | A compatible old model works during an update | Keep the switch usable. Put update text and progress in its hover tooltip. A failed or deferred update gets a discreet warning and the reason there. |
 | Setup cannot continue and no usable model is available | Keep valid cached text and originals. Explain the reason on hover. Missing files while the host is offline mean incomplete setup, even for supported languages. Offer Retry in the same slot after bounded automatic recovery, only when retry is possible. |
 
@@ -168,17 +168,18 @@ pass. Keep short fields and headings atomic.
 
 ### Settings and input
 
-The arrow opens a compact menu with **Translation language ›** and its
-current value and **Translate in the Hideout**. Use a second level in the
-same panel for language selection. Only the initial no-target case bypasses the menu.
+The arrow opens a compact menu that shows the current translation
+language. Selecting it opens a language picker in the same panel.
+Only the initial no-target case bypasses the menu.
 
 - Pin **Use game language** as the default and follow game language changes.
   If unsupported, offer the picker as above. Persist explicit targets across
   restarts. List endonyms without flags. Search locally by
   endonym, English name, localized name or language code. Require a click
   before taking keyboard focus for search.
-- **Translate in the Hideout** persists and defaults on after validation.
-  Turning it off keeps saved text available. Below it, show five notes.
+- New translations start automatically in the Hideout. Keep the original
+  and translated view switch independent. Show five notes below the target.
+  Only an earlier manual stop or a recoverable failure needs Retry setup.
   Explain automatic heading and description translation, the possible
   performance cost and how to translate an author's note by hovering over
   the item in the equipped build. Text that would move item buttons ends
@@ -220,8 +221,9 @@ ellipsize the last visible line and show the full text on hover. Wrap
 overviews and note tooltips naturally.
 Keep the reading position stable as text or indicators change.
 
-While scrolling, continue eligible work, caching and priority updates.
-Hold build layout changes until scrolling settles. Recheck what is visible,
-preserve the scroll position and spread large updates across frames.
-An independent item tooltip can still show a cache hit immediately.
+While scrolling within the same confirmed build, keep translated headings,
+descriptions and overview text attached to their native rows. Reuse visible
+in-memory hits. Leave unknown text in the original until scrolling settles.
+Dismiss hover-only text and progress indicators as the pointer passes items.
+The first stationary sample must not flash the original.
 See [hover and scheduling](RUNTIME.md#scheduling) for passing items.

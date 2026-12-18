@@ -1,4 +1,4 @@
-# Build Translator 0.1.0-beta.6
+# Build Translator 0.1.0-beta.7
 
 Read player-written Deadlock build notes in your chosen language. A compatible
 WebGPU device, recent embedded browser and sufficient free disk space are required.
@@ -46,12 +46,15 @@ Long translations wrap in the available space. Sections without items
 can also use the space below the heading. To keep item buttons in place,
 text that still does not fit ends with an ellipsis. Hover over the shortened
 heading or description to read the full translation.
+When scrolling in the same build, text already translated in this session
+can stay visible. New translations wait until you stop scrolling.
 
 Switch to the original to check details. Translation can reverse conditions, miss
 negations or confuse what to buy, sell or swap. Some long or ambiguous fields
 can stay in the original language. If setup fails, check your free space and
 network, then use Retry when available. Only the Hideout can start new
-translations. You can disable them in settings to reduce the load on your PC.
+translations. If you turned translation off in an earlier version, open the
+arrow menu in the Hideout and choose Retry setup once to resume.
 
 Before joining the queue, open the build, hover over the item notes you
 want to read and wait for translations to finish. Street Brawl, Standard,
@@ -62,9 +65,10 @@ also pause new work.
 
 ## Updating, storage and removal
 
-Disable the previous version in DMM before enabling this one. Beta 6
-needs internet access once for the updated engine. It can reuse a verified
-model and compatible saved translations from betas 3 through 5.
+Disable the previous version in DMM before enabling this one. Beta 7
+keeps the beta 6 engine, model and saved translations. If updating from
+beta 5 or earlier, connect once for the engine. Verified model files and
+compatible saved translations can be reused.
 
 The mod manages saved translations automatically. When space runs low,
 it removes older results while the shop is closed and the Hideout is idle.

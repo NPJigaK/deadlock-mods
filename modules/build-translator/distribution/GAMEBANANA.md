@@ -5,7 +5,7 @@ Read public builds in your language, right in the Deadlock shop. Open a build in
 ## BEFORE YOU INSTALL
 
 - Install one VPK. First use automatically downloads the engine and a model of about 1.91 GB. Allow extra space for setup and saved translations.
-- You need internet access for setup, a WebGPU-capable GPU and working storage in the game's embedded browser. The beta was tested on Windows.
+- You need internet access for setup, a WebGPU-capable GPU and working storage in the game's embedded browser. Earlier betas were tested on Windows.
 - Translation runs on your PC with Tencent Hy-MT3 1.8B Q8_0. The mod sends no build text to a translation service. The engine host and Hugging Face receive normal download requests.
 
 ## GET STARTED
@@ -18,7 +18,7 @@ Read public builds in your language, right in the Deadlock shop. Open a build in
 
 ## READ BEFORE A MATCH
 
-New translations run only in the Hideout. Open your build, hover over the items whose notes you need and wait for translation to finish before queuing. You can turn off new translations in settings if they affect performance.
+New translations run only in the Hideout. Open your build, hover over the items whose notes you need and wait for translation to finish before queuing. If you turned translation off in an earlier beta, use Retry setup in the Hideout settings once to resume.
 
 Street Brawl, Standard, Ranked, bot matches and the Sandbox only show saved translations. Everything else stays in the original language. The mod releases the model when you enter a match.
 
@@ -30,7 +30,7 @@ If the first Public Builds preview shows “Select another build” or the switc
 
 ## UPDATE OR REMOVE
 
-Disable any previous version before enabling this one. Beta 6 needs internet access once for the updated engine. It can reuse an existing verified model and compatible saved translations from betas 3 through 5. The mod automatically makes room for new translations when the shop is closed and the Hideout is idle. This leaves your model and settings intact.
+Disable any previous version before enabling this one. Beta 7 reuses the beta 6 engine, verified model and compatible translations. When upgrading from beta 5 or earlier, connect once for the updated engine. The mod automatically makes room for new translations when the shop is closed and the Hideout is idle. This leaves your model and settings intact.
 
 To uninstall, close Deadlock and remove the mod in DMM. Manual users can remove the VPK they installed. The browser is asked to expire the model 30 days after its storage was last opened. Cleanup timing depends on the browser. Other cached files, settings and translations can remain. After a long break or storage eviction, setup may run again.
 

@@ -195,8 +195,9 @@ On December 18, 2026 the [HUD tests](hud/integration.test.mjs) and
 settings menu, the closed-shop delay, stale grants, pending inference,
 reopening, dashboard cover and a safety veto. All 12 Python and 41 Node
 distribution tests passed. An offline settings preview checked all 18
-interface locales. Beta 6 has not been installed in DMM or tested in
-Deadlock. Earlier in-game results apply to their respective versions.
+interface locales. A later DMM installation matched the VPK below by
+size and SHA-256. A player reported that scrolling briefly revealed the
+original text. See the [beta 7 checks](#beta-7-checks).
 
 The [isolated Chrome check](runtime/verify-maintenance.mjs) used synthetic
 records in a temporary profile. At 3,839 entries the count stayed unchanged.
@@ -217,3 +218,27 @@ and digests. This candidate has not been published as a player release.
 | --- | ---: | --- |
 | Build-Translator-0.1.0-beta.6.zip | 228,123 | `6dd6854014a3aafd9bf46ce418d110225cd96271bc7f82713eabd6f8483dfa42` |
 | build_translator_dir.vpk | 283,578 | `103866d88c045a8b9d140c13502c53dec9a2b5c91d7c9fe16f14bfc2cfe2743f` |
+
+## Beta 7 checks
+
+On December 18, 2026 the [HUD tests](hud/integration.test.mjs) reproduced
+the switch back to original text in both the preview and equipped build
+using simulated panels and timers. The same labels now survive scrolling,
+a quick reversal just outside the viewport and the first stationary sample.
+The tests cover recycled rows, selection and language changes, stale replies,
+tooltip and spinner removal, and an explicit retry for a legacy manual stop.
+No new lookup or inference was issued during the simulated wheel motion.
+
+All 12 Python and 47 Node distribution tests passed. An offline settings
+preview covered 18 interface locales. The Hideout toggle was removed.
+The language picker, view switch and five help notes remain available.
+Beta 7 has not been installed in DMM or tested in Deadlock.
+
+The HTTPS check verified the same 19 engine files as beta 6. The candidate
+contains one VPK and 53 text files. All three VPK resources were extracted
+and matched by size and SHA-256.
+
+| Artifact | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Build-Translator-0.1.0-beta.7.zip | 230,753 | `e02fc295fa7a8c7d6b32e8bb963d92299d74f2c238dde985068a58cc5c7bac20` |
+| build_translator_dir.vpk | 286,274 | `220d0f15651af88e07205d4ad533e3122d1941952983cc4e3e3a49e36a47a6b8` |

@@ -109,7 +109,16 @@ function createDemandReader($, hud) {
                 !live(v.box) || !live(v.details) || !live(v.list)) return "closed";
         if (!has(v.row, "Selected") || v.row.GetParent() !== v.list ||
                 has(v.row, "ActiveBuild") !== v.marked) return "row";
-        if (position(v.area) + ":" + position(v.list, v.row) !== v.position) return "scroll";
+        var area = position(v.area), list = position(v.list, v.row);
+        if (!area || !list) return "layout";
+        if (area + ":" + list !== v.position) {
+            // A recycled selection can change details during the same wheel
+            // event. Only the original row and revision may ride the scroll.
+            if (pair(v.details, true) !== v.detail || pair(v.row, false) !== (v.paired ? v.detail : "") ||
+                    raw(one(v.row, "BuildName")) !== v.title || raw(one(v.details, "BuildName")) !== v.title ||
+                    loc(v.row, "BuildDescription") !== v.rowSummary) return "detail";
+            return "scroll";
+        }
         return "";
     }
     function tooltipGone() {
@@ -162,8 +171,9 @@ function createDemandReader($, hud) {
         }
         return all;
     }
+    function visibleFields(v) { return uiVisibleFields(v.area, v.box, v.owner === "preview", raw); }
     function fields(v, direction) {
-        var visible = uiVisibleFields(v.area, v.box, v.owner === "preview", raw);
+        var visible = visibleFields(v);
         var rest = [], near = [], top = uiPoint(v.area).y, bottom = top + v.area.actuallayoutheight;
         mounted(v.box).forEach(function (f) {
             if (!size(f.panel) || visible.some(function (x) { return x.panel === f.panel; })) return;
@@ -179,5 +189,5 @@ function createDemandReader($, hud) {
             rest.filter(function (f) { return near.indexOf(f) < 0; }) : []};
     }
     return {equipped:equipped, view:view, previewLoss:previewLoss, note:note, fields:fields, mounted:mounted,
-        tooltipGone:tooltipGone};
+        visibleFields:visibleFields, tooltipGone:tooltipGone};
 }

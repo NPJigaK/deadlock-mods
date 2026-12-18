@@ -8,7 +8,7 @@ title, and the game's own item descriptions stay intact.
 
 ## Current status
 
-**0.1.0-beta.6 · December 18, 2026 · player package pending publication.**
+**0.1.0-beta.7 · December 18, 2026 · player package pending publication.**
 [Install and use the mod](distribution/PLAYER.md) · [Build a ZIP](distribution/PACKAGE.md) ·
 [Report a bug](https://github.com/NPJigaK/deadlock-mods/issues) · [Contribute](../../CONTRIBUTING.md)
 
@@ -24,11 +24,10 @@ item tooltips. The title stays in the author's language. During a match,
 new work stops and saved translations remain available. Read the build
 before you play.
 
-- Use the arrow to change the target language or pause new translations
-  in the Hideout. The 102 translation targets are independent of the
-  [18 interface locales](distribution/ui). Controls follow the game's
-  language and default to English if unrecognized. Translation quality
-  and script support vary.
+- Use the arrow to change the target language. The 102 translation
+  targets are independent of the [18 interface locales](distribution/ui).
+  Controls follow the game's language and default to English if
+  unrecognized. Translation quality and script support vary.
 - If the first Public Builds preview has no switch or asks for a new
   selection, choose another row and return. You can keep the equipped build.
 - A completed translation can still reverse advice or mistake a name for
@@ -37,9 +36,10 @@ before you play.
   [ADR 0008](../../adrs/0008-bound-build-translator-beta-work-and-storage.md)
   explains the 30-day model expiry request and the beta's limits.
 
-[Beta 6 checks](distribution/PACKAGE.md#beta-6-checks) cover automatic storage
-management in a local browser. The first launch after updating needs internet
-access for the new engine. Verified models and compatible results can be reused.
+[Beta 7 checks](distribution/PACKAGE.md#beta-7-checks) cover scrolling and the
+simplified settings menu in a simulated shop. Beta 7 uses the same engine
+as beta 6. [Beta 6 checks](distribution/PACKAGE.md#beta-6-checks) cover
+automatic storage management in a local browser.
 [Beta 5 UI checks](distribution/PACKAGE.md#beta-5-checks) cover the switch
 and settings in both Japanese views and full text on hover in the shop.
 [Beta 4 layout checks](distribution/PACKAGE.md#beta-4-checks) cover four builds

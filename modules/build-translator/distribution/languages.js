@@ -116,10 +116,6 @@ function createLanguagePicker($, parent, currentCode, onTarget, actions) {
         });
         if(s.persisted===false && !s.needsChoice)
             label(card,ui.sessionOnly,14);
-        button(card,"BTPractice",ui.practice+"    "+
-            (s.cacheOnly ? ui.off : ui.on),"444px", s.locked || s.failed ? null : function(){
-                var state=actions.status(); close(); if(state && !state.locked && !state.failed)actions.cache(!state.cacheOnly);
-            },!s.cacheOnly&&!s.locked);
         var help=make("Panel",card,"BTHelp",{flowChildren:"down",width:"438px",
             horizontalAlign:"center",marginBottom:"10px"});
         help.hittest=help.hittestchildren=false;

@@ -332,6 +332,15 @@ function createPairedLayer($, hud) {
         return {panel:busy.panel, kind:busy.kind, source:busy.source, gutter:Math.floor(box.left-edge)};
     }
     function category(f) { return f.kind === "heading" || f.kind === "description"; }
+    function clippedRow(row, v) {
+        if (!uiClippedNearby(row.surface, v.area) || !shown(v.box) ||
+            rowPending(row) || !row.entries.some(function (e) { return e.label; }) ||
+            !row.entries.every(function (e) { return !e.probes && attached(e); })) return false;
+        var index = row.entries[0].field.order - 1;
+        var card = index >= 0 && index < v.box.GetChildCount() && v.box.GetChild(index);
+        return shown(card) && card.FindChildTraverse("BuildCategoryHeader") === row.parent &&
+            (row.surface === row.parent || row.surface === uiProseOverlay(row.parent));
+    }
     function paint(display, busy, v, visible, nextScope) {
         started = false;
         if (view && (nextScope !== scope || view.owner !== v.owner || view.detail !== v.detail ||
@@ -393,13 +402,25 @@ function createPairedLayer($, hud) {
             if (rowPending(row)) pending++;
             if (busy && busy.panel.GetParent() === parent) busy = busyField(busy, row);
         });
-        rows.forEach(function (row) { if (next.indexOf(row) < 0) drop(row); });
+        rows.forEach(function (row) {
+            if (next.indexOf(row) >= 0) return;
+            if (clippedRow(row, v)) next.push(row);
+            else drop(row);
+        });
         rows = next;
         if (!pending) { remove(canvas); canvas = null; }
-        base.paint(display.filter(function (f) { return !category(f); }), busy);
+        base.paint(display.filter(function (f) { return !category(f); }), busy, v.area);
         // Only a new set of probes needs a prompt follow-up. A missing
         // layout retries at the usual cadence, without a polling loop.
         return started;
     }
-    return {paint:paint, clear:clear, stale:stale, visible:function () { return rows.length > 0 || base.visible(); }};
+    function scroll() {
+        leave();
+        base.scroll();
+        // A clipped or recycled row must not invalidate its neighbors.
+        for (var i = rows.length - 1; i >= 0; i--) {
+            if (!rows[i].entries.every(attached)) drop(rows.splice(i, 1)[0]);
+        }
+    }
+    return {paint:paint, scroll:scroll, clear:clear, stale:stale, visible:function () { return rows.length > 0 || base.visible(); }};
 }

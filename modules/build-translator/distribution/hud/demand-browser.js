@@ -98,7 +98,7 @@ function createDemandBrowser($, hud, options, onTarget) {
         cancelPending = false;
         issued = ++seq;
         phaseAt = Date.now();
-        phase = action === "pause" || action === "manual" || action === "automatic" ? "stopping" : "loading";
+        phase = action === "pause" || action === "automatic" ? "stopping" : "loading";
         progress = 0;
         var proof = (action === "resume" || action === "automatic") ? "~" + ticket : "";
         ticket = "";
@@ -268,19 +268,20 @@ function createDemandBrowser($, hud, options, onTarget) {
             (current && Date.now() - current.at > 90000))) fail(!frame.IsValid() ? "frame" :
                 current ? "request-timeout" : phase === "loading" ? "load-timeout" : "connect-timeout");
     }
-    function pause(preference) {
+    function stopWith(action) {
         saving = 0;
-        var change = typeof preference === "boolean" && !targetPending;
-        if (phase === "loading" || phase === "ready" || (change && phase === "released")) {
-            current = null;
-            command(change ? preference ? "manual" : "automatic" : "pause");
-            // No further safe tick is guaranteed, including during panel disposal.
-            // An earlier deadline must never tear down a later session.
-            var stopId = issued, stopClient = client;
-            $.Schedule(5, function () {
-                if (issued === stopId && client === stopClient && phase === "stopping" && hud.IsValid()) fail("stop-timeout");
-            });
-        }
+        current = null;
+        command(action);
+        // No further safe tick is guaranteed, including during panel disposal.
+        // An earlier deadline must never tear down a later session.
+        var stopId = issued, stopClient = client;
+        $.Schedule(5, function () {
+            if (issued === stopId && client === stopClient && phase === "stopping" && hud.IsValid()) fail("stop-timeout");
+        });
+    }
+    function pause() {
+        if (phase === "loading" || phase === "ready") stopWith("pause");
+        else saving = 0;
     }
     function start(id, field, done, started) {
         if (phase !== "ready" || covered || current || targetPending || target === "und" || !uiInput(field.source)) { done(""); return; }
@@ -315,6 +316,14 @@ function createDemandBrowser($, hud, options, onTarget) {
         },
         setTarget:setTarget,
         retry:function () {
+            // An older OFF preference or an unclassified legacy stop needs
+            // an explicit retry. Automatic mode still needs a new gate and
+            // a separate, safe resume before any model work can start.
+            if (manual && phase === "released" && recovery !== "stopped") {
+                if (!ticket || blocked || covered || invalidate || targetPending || target === "und") return false;
+                stopWith("automatic");
+                return true;
+            }
             if (phase !== "failed" && recovery !== "stopped") return false;
             if (frame && frame.IsValid()) frame.SetURL("about:blank");
             client = String(Date.now()) + String(Math.floor(Math.random() * 1000000));

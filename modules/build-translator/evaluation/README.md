@@ -190,7 +190,7 @@ long interval distinct from a reproducible regression.
 | Search or shop opens during replacement | Defer before old model release. Continue after release unless blocked by game state. Prevent repeated unload and reload cycles. |
 | New model fails after a valid hash | Fail a real uncached call or storage reopen. Retain the old installation. On success confirm same-session cleanup and separately test an offline restart. |
 | Low storage or quota | No destructive fallback or retry loop. Preserve the old model, recover on menu return or next launch when space permits. |
-| Practice off or identification fails | Cache only in the affected environment. Verify the Hideout setting separately from normal main-menu preparation. |
+| Legacy manual stop or uncertain state | Use saved results only. Check that an explicit Retry setup needs a safe Hideout and a fresh resume ticket. |
 | Transient note failure versus device loss | Retry just the failed group on request or deliberate re-hover. Stop dispatch on engine failure. Do not fan out failed jobs or retry during matches. |
 | Native controls and layout | Check the two anchors across widths, UI scales and locales. Test both buttons, wheel, Escape, search, focus restoration, overlays and scene changes against native dropdowns. No unintended purchase, Quick Buy or favorite action. |
 
@@ -205,7 +205,7 @@ These are trials or conditional fallbacks. They do not change the
 | Practice shop close | Cancel promptly and keep the resident model | Finish the active unit if safer. Try a short grace period only for measured waste on repeated opens. |
 | Search | Allow low-impact download and verification | Suspend updates during search if they affect play. |
 | Long text | Start with overviews, then long fields | Whole field on unsafe splits. Compare splitting shorter text separately. |
-| Scrolling | Defer build repaints until settled | Compare deferring only geometry changes. Consider speed-sensitive hover handling only if needed. |
+| Scrolling | Retain bound translations and memory hits during motion and settling | Compare deferring only geometry changes. Consider speed-sensitive hover handling only if needed. |
 | Setup display | Bar at normal and compact widths, ring at minimum | Compare a circular indicator at every size in motion. |
 | Background model update | Progress in the switch tooltip | Compare a very thin lower edge on the switch. |
 | Removal | [Request 30-day model expiry](../RUNTIME.md#distribution-and-removal). | Test renewal, recovery after expiry and retention of unrelated data. Immediate DMM cleanup remains a future option. |

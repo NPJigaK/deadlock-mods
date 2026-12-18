@@ -5,6 +5,7 @@ function createDemandState() {
     var guard = createViewGuard(), last, rows = [], serial = 0;
     var since = 0, motion = 0, direction = 1, hovered, hoverAt, veto;
     var lastPreview = "", lastAcceptedAt = 0, rapid = false;
+    var canRetain = false, wasMoving = false;
     function rowKey(row) {
         if (!row) return "";
         var n = rows.indexOf(row);
@@ -19,7 +20,8 @@ function createDemandState() {
     }
     function sameSurface(a, b) {
         return a && b && a.owner === b.owner && a.root === b.root && a.box === b.box &&
-            a.area === b.area && a.row === b.row && a.details === b.details &&
+            a.area === b.area && a.list === b.list && a.row === b.row && a.details === b.details &&
+            a.rowSummary === b.rowSummary && a.rowConflict === b.rowConflict &&
             a.detail === b.detail && a.current === b.current && a.title === b.title &&
             a.marked === b.marked && a.paired === b.paired && a.loading === b.loading &&
             a.header === b.header && a.ready === b.ready;
@@ -61,6 +63,13 @@ function createDemandState() {
         } : {});
         var stable = !!(open && state.eligible && !changed && !moving && v.position &&
             v.detail && v.ready && !v.loading && (!preview || v.row));
+        // The guard needs a second stationary sample after motion. Bridge
+        // that gap only for a previously accepted, continuously bound view.
+        // This never authorizes a new selection, an item note or a reply.
+        var retain = !!(!stable && canRetain && !changed && (moving || wasMoving) &&
+            open && v.position && v.ready && !v.loading);
+        canRetain = stable || retain;
+        wasMoving = moving;
         // Only count accepted changes. An outgoing row, badge rebuild or
         // geometry update is not a new preview. Keep one prior timestamp.
         if (!preview || v.loading || !previousRoot || previousRoot !== v.root) {
@@ -78,7 +87,7 @@ function createDemandState() {
         // summary or green badge is insufficient. Zero is local to the active shop.
         var linked = stable && ownsDemandNote(preview, v.current, v.detail, v.header, v.marked, v.paired);
         var allowed = !!(linked && note && !veto && note.item && note.source);
-        return {stable:stable, ready:ready, linked:linked, changed:changed, direction:direction,
+        return {stable:stable, retain:retain, ready:ready, linked:linked, changed:changed, direction:direction,
             selectAnother:!!state.selectAnother && !changed && !moving && !!v.position,
             previewWait:delay, deferPreview:preview && now - since < delay,
             cachedNote:allowed && ready ? note : null,
@@ -137,6 +146,19 @@ function createDemandRunner(engine) {
         if (disk) return JSON.stringify([scope, field.source]);
         return JSON.stringify([scope, field.kind, field.source, field.item || ""]);
     }
+    function translatedField(f, text) {
+        return {panel:f.panel, source:f.source, kind:f.kind, order:f.order, translation:text};
+    }
+    // Scrolling may expose another already translated row. Consult only
+    // completed in-memory entries, without reads, writes or queue updates.
+    function recall(fields, scope) {
+        var display = [];
+        if (scope && scope === lastScope) fields.forEach(function (f) {
+            var text = memo[key(scope, f)];
+            if (text) display.push(translatedField(f, text));
+        });
+        return display;
+    }
     function step(frame, now) {
         var scope = frame.scope;
         if (!scope || scope !== lastScope) { stop(); lastScope = scope; failed = []; missed = []; }
@@ -191,7 +213,7 @@ function createDemandRunner(engine) {
                 if (rank === 1) hits++;
                 if (!translated || rank >= 2) return;
                 if (rank === 0) note = {field:f, text:value};
-                else visible.push({panel:f.panel, source:f.source, kind:f.kind, order:f.order, translation:value});
+                else visible.push(translatedField(f, value));
             } else if (frame.ready && permitted && (rank === 0 || !frame.deferPreview) &&
                     (translated || rank > 0) && failed.indexOf(k) < 0 &&
                     (!quiet || rank === 0 && !heldNote) && (rank !== 0 || frame.note)) {
@@ -264,5 +286,5 @@ function createDemandRunner(engine) {
             total:total, hits:hits, hidden:hidden, pending:work.length,
             deferred:deferred, busy:busy ? next.entry.field : null, priority:next ? next.entry.priority : -1};
     }
-    return {step:step, stop:stop, release:release, invalidate:invalidate};
+    return {step:step, recall:recall, stop:stop, release:release, invalidate:invalidate};
 }

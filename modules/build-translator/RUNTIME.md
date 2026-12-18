@@ -5,15 +5,17 @@ See the [five responsibilities](../../adrs/0003-separate-translation-work-from-g
 for ownership. These rules describe required behavior. Signal availability,
 cancellation, storage and UI integration still need [verification](evaluation/README.md#first-checks).
 
-## Beta 6 behavior
+## Beta 7 behavior
 
 Apply [ADR 0008](../../adrs/0008-bound-build-translator-beta-work-and-storage.md)
 and the [player guide](distribution/PLAYER.md) to this package. The
 remaining sections also describe design goals for subsequent versions.
-A stable Hideout can admit work. A match veto stops setup and inference
-and releases the model. Keep saved results accessible independently.
-A user can disable new translation during practice. An unknown state
-does not grant permission to start work.
+A verified Hideout allows automatic translation. A match veto stops setup
+and inference and releases the model. Keep saved results accessible
+independently. Unknown states never grant permission.
+Preserve a manual stop from an earlier release until the player
+chooses Retry setup in a safe Hideout. Wait for a new browser ticket and
+a separate resume grant before starting work.
 
 [Whole-field inference](distribution/runtime/overview.mjs) takes at most
 1,200 UTF-16 code units of input and limits output to 256 tokens, or
@@ -38,9 +40,9 @@ residency. Match acceptance overrides every other decision.
 | Confirmed context | Translation and residency | Model files and maintenance |
 | --- | --- | --- |
 | Main menu | Prepare the model early. Allow eligible foreground work and bounded prefetch. | Start or resume setup. Switch models and prune storage when the shop is closed and play is idle. |
-| Hideout with practice translation on | Normal reading and prefetch. | Preparation and file transfers may continue. Defer starting a model switch while the shop is open. |
-| Verified solo practice with the setting on | Only settled notes and visible text in the open shop. Keep the loaded model when the shop closes. | Defer model updates. In the Hideout only, allow automatic translation cleanup once the shop has closed and inference has drained. |
-| Hideout or solo practice with the setting off | Release the model. Serve cached text only. | Defer heavy work. This setting does not disable the main menu. |
+| Verified Hideout | Normal reading and prefetch. | Preparation and file transfers may continue. Defer starting a model switch while the shop is open. Allow automatic translation cleanup once the shop has closed and inference has drained. |
+| Other verified solo practice (future) | Only settled notes and visible text in the open shop. Keep the loaded model when the shop closes. | Defer model updates. |
+| Legacy manual stop | Release the model. Serve cached text only. | Wait for an explicit retry in the Hideout. |
 | Accepted match, loading, play or reconnect | Stop inference and release the model. Serve cached text only. | Interrupt transfers, verification, switching and maintenance. |
 | Bot or custom game, spectator or replay | Cache only. Release the model. | Defer heavy work. |
 | Unknown at startup or after signal loss | Cache only. No new load. Pause work immediately. Only a brief loss after a safe state may keep the model resident. Release it if uncertainty persists. | Wait for positive identification. Never infer safety from a timeout or a visible shop. |
@@ -67,8 +69,7 @@ Apply these rules when states overlap.
    finish just the current safe unit. Re-evaluate on reopen.
 5. **Practice safeguards.** Enable solo translation only after both reliable
    identification and acceptable performance. Otherwise use cache only.
-   If the Hideout cannot be distinguished from the main menu, respect the
-   player's off setting. The exact signals and brief-loss interval are open.
+   If the Hideout cannot be identified reliably, keep new work paused.
 
 ## Scheduling
 
@@ -102,6 +103,12 @@ priority and never displaces a reader waiting for a translation.
   it for the new surface. On another selection drop unstarted work for
   abandoned previews, unless still eligible above. Stop work with no
   remaining consumer when safe. Keep valid completions.
+- For a previously accepted view, reuse completed in-memory translations
+  during scrolling and the first stationary observation. Keep mounted labels
+  within one viewport beyond the edges out of the visible queue and counts.
+  Invalidate on a selection, revision, source, language or binding change.
+  Keep transient tooltips and busy indicators separate. Do not issue a
+  new lookup or commit a late reply while the view is moving.
 - Ignore targets passing under the pointer during scrolling. Track the item
   **and note** together. Run scroll-settle and hover timers concurrently.
   When both pass, prioritize the still-hovered note without new pointer

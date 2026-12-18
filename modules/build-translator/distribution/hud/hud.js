@@ -31,7 +31,14 @@ function startBuildTranslatorHud($, options) {
         checking = false;
         if (!drawn || !live(hud) || !layer.visible()) { drawn = null; return; }
         var reason;
-        try { reason = reader.previewLoss(drawn) || (layer.stale() ? "source" : ""); }
+        try {
+            reason = reader.previewLoss(drawn);
+            if (reason === "scroll") {
+                layer.scroll();
+                reason = "";
+            }
+            else if (!reason && layer.stale()) reason = "source";
+        }
         catch (_) { reason = "invalid"; }
         if (reason) clearDrawing();
         else watchDrawing(drawn);
@@ -70,26 +77,20 @@ function startBuildTranslatorHud($, options) {
         translated = on;
         clearDrawing();
     }
-    function pause(on) {
-        if (!access || !access.allow || !session() || browser.status().targetPending) return;
-        browser.pause(on);
-        runner.release();
-        clearDrawing();
-    }
     function target(code) { browser.setTarget(code); }
     function retry() {
-        if (!session()) return;
+        if (!session() || browser.status().manual && (!access || !access.allow)) return;
         browser.retry();
     }
     function controls(v) {
         if (v.owner === "active") {
-            if (!shopControls) shopControls = createTranslatorControls($, hud, "hud", mode, pause, target, retry);
+            if (!shopControls) shopControls = createTranslatorControls($, hud, "hud", mode, target, retry);
             return shopControls;
         }
         if (previewRoot !== v.root) {
             if (previewControls) previewControls.hide();
             previewRoot = v.root;
-            previewControls = createTranslatorControls($, previewRoot, "preview", mode, pause, target, retry);
+            previewControls = createTranslatorControls($, previewRoot, "preview", mode, target, retry);
         }
         return previewControls;
     }
@@ -100,6 +101,9 @@ function startBuildTranslatorHud($, options) {
         else { runner.release(); browser.pause(); }
         hide();
         owner = "";
+    }
+    function resultScope(status) {
+        return status.targetPending || status.target === "und" ? "" : "hy-q8/" + status.target + "/whole/1";
     }
     function sample(now) {
         var covered = browser.takeCover() || hudCover();
@@ -146,6 +150,15 @@ function startBuildTranslatorHud($, options) {
         var state = gate.observe(v, note, now);
         if (!state.stable) {
             runner.stop();
+            if (state.retain && translated && owner === v.owner && !showingHint && resultScope(status)) {
+                // Leave native scroll and clipping in charge. Never adopt a
+                // late reply or an item that just passed under the pointer.
+                layer.scroll();
+                var visibleText = reader.visibleFields(v), scope = resultScope(status);
+                var pending = layer.paint(runner.recall(visibleText, scope), null, v, visibleText, scope);
+                watchDrawing(v);
+                return pending ? 0.012 : 0.05;
+            }
             if (state.selectAnother && v.owner === "preview") {
                 if (hintSince === null) hintSince = now;
                 if (now - hintSince >= 500) {
@@ -183,7 +196,7 @@ function startBuildTranslatorHud($, options) {
         fields.ready = state.ready;
         fields.deferPreview = state.deferPreview;
         fields.translated = translated && languageReady;
-        fields.scope = languageReady ? "hy-q8/" + status.target + "/whole/1" : "";
+        fields.scope = resultScope(status);
         fields.equipped = v.owner === "active";
         fields.note = state.note;
         fields.cachedNote = state.cachedNote;
@@ -197,7 +210,7 @@ function startBuildTranslatorHud($, options) {
             cacheOnly:cacheOnly, failed:failed, locked:failed || access.cacheOnly || status.targetPending || !languageReady,
             count:r.hits, total:r.total, misses:r.total > r.hits, target:status.target, needsChoice:status.needsChoice,
             targetPending:status.targetPending, targetSelectable:status.targetSelectable, persisted:status.persisted, selectionUnsaved:!status.persisted,
-            canRetry:failed && session()});
+            canRetry:(failed || status.manual && status.phase === "released" && access.allow && languageReady) && session()});
         var measuring = layer.paint(display, r.busy, v, fields.visible, fields.scope);
         watchDrawing(v);
         return measuring ? 0.012 : 0.06;
