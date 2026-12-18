@@ -5,7 +5,7 @@ See the [five responsibilities](../../adrs/0003-separate-translation-work-from-g
 for ownership. These rules describe required behavior. Signal availability,
 cancellation, storage and UI integration still need [verification](evaluation/README.md#first-checks).
 
-## Beta 8 behavior
+## Beta 9 behavior
 
 Apply [ADR 0008](../../adrs/0008-bound-build-translator-beta-work-and-storage.md)
 and the [player guide](distribution/PLAYER.md) to this package. The
@@ -104,8 +104,12 @@ priority and never displaces a reader waiting for a translation.
   abandoned previews, unless still eligible above. Stop work with no
   remaining consumer when safe. Keep valid completions.
 - For a previously accepted view, reuse completed in-memory translations
-  during scrolling and the first stationary observation. Keep mounted labels
-  within one viewport beyond the edges out of the visible queue and counts.
+  during scrolling and the first stationary observation. Retain previously
+  painted rows up to one viewport beyond the edges. Keep the one bound
+  overview in its parent's local coordinates even outside that range.
+  Let the game clip it. Wait for stable geometry before placing it again,
+  since window position and scroll offset can change on separate ticks.
+  Exclude clipped text from the visible queue and counts.
   Invalidate on a selection, revision, source, language or binding change.
   Keep transient tooltips and busy indicators separate. Do not issue a
   new lookup or commit a late reply while the view is moving.
@@ -123,8 +127,12 @@ priority and never displaces a reader waiting for a translation.
 ## Official names
 
 The build selects active item definitions, heroes and their signature
-abilities and joins their resource tokens to English labels. Ship only
-the type, token and normalized name fingerprints. An ambiguous match
+abilities and joins their resource tokens to English labels. Resolve
+[reviewed spellings](distribution/name-aliases.json) directly against
+this stock index at build time. Reject ambiguous, missing or wrong-kind
+targets and any key that shadows a stock spelling or another alias.
+The HUD index contains the type, token and normalized name fingerprints.
+The source bundle also includes the editable alias file. An ambiguous match
 reserves its span and supplies no label. Keep reviewed common-word cues
 and the manual stat glossary separate from generated identifiers.
 

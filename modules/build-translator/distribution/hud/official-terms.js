@@ -13,6 +13,10 @@ function officialMatches(source) {
     var found = [];
     for (var i = 0; i < source.length; i++) {
         if (!officialBoundary(source.charAt(i-1)) || /\s/.test(source.charAt(i))) continue;
+        // The t in "don't pulse" belongs to the verb. Other apostrophes
+        // can mark an elision or quote before a legitimate name.
+        if (/[Tt]/.test(source.charAt(i)) && /['’]/.test(source.charAt(i-1)) &&
+            /[Nn]/.test(source.charAt(i-2))) continue;
         var best = null, count = 0, a = 2166136261, b = 5381;
         for (var j = i; j < source.length && count < officialNameLimit; j++) {
             if (/\s/.test(source.charAt(j))) continue;
@@ -48,7 +52,7 @@ var commonBuildWords = {
         "cheatdeath closequarters coldfront extendedmagazine extracharge extrahealth extraregen " +
         "extraspirit extrastamina glasscannon greaterexpansion healingbooster hollowpoint " +
         "improvedspirit infiniterounds longrange luckyshot magiccarpet openingrounds pointblank " +
-        "rapidrecharge reactivebarrier returnfire splitshot surgeofpower dispelmagic weightedshots").split(" ")
+        "rapidrecharge reactivebarrier returnfire splitshot surgeofpower dispelmagic weightedshots weaponshield").split(" ")
 };
 
 // Check each occurrence separately, even in "against Seven for seven seconds".
@@ -72,6 +76,8 @@ function officialContext(source, span, list) {
         return /\b(?:use|using|cast|casting|level|upgrade|max|max out|unlock|channel|press|activate|dodge|interrupt|counter|avoid|cancel|cooldown of|points? in)(?: your| their| his| her)?$/.test(before) ||
             /^(?:cooldown|cd|damage|range|duration|first|second|last|at level)\b/.test(after);
     }
+    if (name === "weaponshield" && (/\b(?:(?:break|destroy|grant)(?:s|ing)?|(?:deplet|remov|los|restor)(?:es?|ing))(?: (?:the|your|their|his|her))?$/.test(before) ||
+        /^(?:breaks?|expires?|runs? out|is (?:broken|gone|depleted))\b/.test(after))) return false;
     if (/^(?:range|distance|combat|fights?|shots?|weapons?|accuracy|bonus|playstyle|engagements?)\b/.test(after)) return false;
     var shop = before.replace(/\s+(?:an?|the|your|another|early|a second)$/, "");
     return /\b(?:buy|buying|bought|sell|selling|sold|purchase|pick up|pickup|get|getting|grab|rush|rushing|take|skip|delay|drop|swap|replace|upgrade|avoid|keep|equip|prioritize|build|use|pop|activate)$/.test(shop) ||

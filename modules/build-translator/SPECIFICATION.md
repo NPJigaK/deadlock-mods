@@ -58,8 +58,10 @@ remain subject to verification on each supported client.
   Do not invent instructions or expand an ambiguous reference.
 - Match the complete English names of items, heroes and abilities. Ignore
   case and whitespace, preserve punctuation and require outer word boundaries.
-  Reserve longer matches before shorter names. Skip abbreviations, partial
-  names, search aliases, spelling guesses and conflicting identities.
+  Reserve longer matches before shorter names. Also accept exact entries
+  in the [reviewed alias list](distribution/name-aliases.json). Each must
+  closely resemble one full name and resolve to the same game token.
+  Skip other shorthand, search aliases, guesses and conflicting identities.
   For ambiguous common words, look for local evidence of a purchase,
   opponent or ability use. Treat standalone names as labels.
 - Resolve recognized names in the game's display language. Use the selected
@@ -232,5 +234,7 @@ While scrolling within the same confirmed build, keep translated headings,
 descriptions and overview text attached to their native rows. Reuse visible
 in-memory hits. Leave unknown text in the original until scrolling settles.
 Dismiss hover-only text and progress indicators as the pointer passes items.
-The first stationary sample must not flash the original.
+The first stationary sample must not flash the original. Keep the overview
+at its established local position if the scroll offset and native text
+position update on separate ticks. Recheck the layout once motion stops.
 See [hover and scheduling](RUNTIME.md#scheduling) for passing items.

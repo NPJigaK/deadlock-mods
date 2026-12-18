@@ -333,7 +333,7 @@ function createPairedLayer($, hud) {
     }
     function category(f) { return f.kind === "heading" || f.kind === "description"; }
     function clippedRow(row, v) {
-        if (!uiClippedNearby(row.surface, v.area) || !shown(v.box) ||
+        if (!uiClipped(row.surface, v.area, false) || !shown(v.box) ||
             rowPending(row) || !row.entries.some(function (e) { return e.label; }) ||
             !row.entries.every(function (e) { return !e.probes && attached(e); })) return false;
         var index = row.entries[0].field.order - 1;
@@ -341,10 +341,10 @@ function createPairedLayer($, hud) {
         return shown(card) && card.FindChildTraverse("BuildCategoryHeader") === row.parent &&
             (row.surface === row.parent || row.surface === uiProseOverlay(row.parent));
     }
-    function paint(display, busy, v, visible, nextScope) {
+    function paint(display, busy, v, visible, nextScope, scrolling) {
         started = false;
         if (view && (nextScope !== scope || view.owner !== v.owner || view.detail !== v.detail ||
-            view.box !== v.box || view.root !== v.root || stale())) clear();
+            view.area !== v.area || view.box !== v.box || view.root !== v.root || stale())) clear();
         view = v;
         scope = nextScope;
         host = v.owner === "preview" ? v.root : hud.FindChildTraverse("CitadelHudHeroShop");
@@ -409,7 +409,7 @@ function createPairedLayer($, hud) {
         });
         rows = next;
         if (!pending) { remove(canvas); canvas = null; }
-        base.paint(display.filter(function (f) { return !category(f); }), busy, v.area);
+        base.paint(display.filter(function (f) { return !category(f); }), busy, v.area, scrolling);
         // Only a new set of probes needs a prompt follow-up. A missing
         // layout retries at the usual cadence, without a polling loop.
         return started;

@@ -263,6 +263,70 @@ test("preview keeps the same translated overview during wheel motion and the fir
     assert.notEqual(text.style.opacity,"0");
 });
 
+// The displayed row and the scroll offset can reach Panorama on different ticks.
+for(const first of ["offset","position"]){
+    test("preview keeps its local overview position when "+first+" updates first",()=>{
+        const {p,text,area,label}=scrollingPreview();
+        const before=p.commands.length, position=label.style.position;
+        function check(ms){
+            for(let i=0;i<ms;i+=2){
+                p.advance(2);
+                assert.equal(text.style.opacity,"0");
+                assert.equal(label.style.position,position);
+                assert.ok(area.children.find(c=>c.text===label.text)===label);
+                assert.ok(label.visible && !label.dead);
+                assert.equal(p.commands.length,before);
+            }
+        }
+        text.y=area.scrolloffset_y=-72;
+        check(180);
+        if(first==="offset")area.scrolloffset_y=-4;
+        else text.y=-4;
+        check(62);
+        text.y=area.scrolloffset_y=-4;
+        check(240);
+    });
+}
+
+test("a delayed offset cannot pin the overview off screen during the next wheel gesture",()=>{
+    const {p,text,area,label}=scrollingPreview();
+    const position=label.style.position;
+    text.y=area.scrolloffset_y=-340;
+    p.advance(380);
+    text.y=-3;
+    p.advance(140);
+    for(let i=0;i<20;i++){
+        text.y=area.scrolloffset_y=-3-i%6;
+        p.advance(60);
+        assert.ok(!label.dead && label.visible);
+        assert.equal(label.style.position,position);
+        assert.equal(text.style.opacity,"0");
+    }
+});
+
+test("a distant overview follows a quick reversal and still honors a settled layout change",()=>{
+    const {p,text,area,label}=scrollingPreview();
+    const before=p.commands.length;
+    text.y=area.scrolloffset_y=-340;
+    p.advance(380);
+    assert.ok(!label.dead);
+    text.y=-3;
+    p.advance(67);
+    assert.equal(label.style.position,"-10px -10px 0px");
+    assert.equal(text.style.opacity,"0");
+    area.scrolloffset_y=-3;
+    p.advance(230);
+    assert.ok(!label.dead);
+    assert.equal(p.commands.length,before);
+    // A permanent inset is a real layout change. It must not be frozen.
+    text.y+=12;
+    p.advance(320);
+    const translated=area.children.filter(c=>c.text===label.text);
+    assert.equal(translated.length,1);
+    assert.equal(translated[0].style.position,"-10px 2px 0px");
+    assert.equal(text.style.opacity,"0");
+});
+
 test("scroll cannot keep an overview after a selection, version, source, or viewport change",()=>{
     for(const loss of ["row","version","source","invalid","loading","target"]){
         const {p,root,select,text,area,label,controlPanel}=scrollingPreview();

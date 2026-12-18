@@ -70,13 +70,14 @@ function uiVisibleFields(area, box, preview, raw) {
     return result;
 }
 
-// Keep already drawn labels one viewport beyond either edge. Panorama
-// clips these natively. They do not join the visible work queue or counts.
-function uiClippedNearby(panel, area) {
+// Keep rows one viewport beyond either edge. The single overview can stay
+// mounted for the entire view. Clipped labels never add work or hit counts.
+function uiClipped(panel, area, keepDistant) {
     if (!area || !area.IsValid() || !area.visible || !panel || !panel.IsValid() || !panel.visible) return false;
     var point = uiPoint(panel), y = point.y - uiPoint(area).y, h = area.actuallayoutheight;
     var end = y + panel.actuallayoutheight;
-    return Math.abs(point.x) < 100000 && h > 0 && end > y && (end <= 0 && end > -h || y >= h && y < 2*h);
+    return Math.abs(point.x) < 100000 && h > 0 && end > y &&
+        (end <= 0 && (keepDistant || end > -h) || y >= h && (keepDistant || y < 2*h));
 }
 
 // The renderer can serialize zero with a fractional part. An empty inline
@@ -153,10 +154,19 @@ function uiPaintLayer($) {
         return bound(old.source, old.text) && valid(old.parent) && valid(old.label) &&
             old.source.GetParent() === old.parent && old.label.GetParent() === old.parent;
     }
-    function placed(old) {
+    function placed(old, scrolling) {
         if (!attached(old)) return false;
         var g = geometry(old.source, old.parent), prev = old.box;
-        return prev.left === g.left && prev.top === g.top && prev.w === g.w && prev.h === g.h;
+        // The native label and its sibling already scroll together. Its
+        // window Y and the parent's offset can update on different ticks.
+        if (prev.left !== g.left || prev.w !== g.w || prev.h !== g.h) return false;
+        if (old.kind !== "overview") return prev.top === g.top;
+        // Confirm a new inset twice after motion before replacing a good
+        // anchor. A delayed offset can outlast a stationary sample.
+        if (scrolling || prev.top === g.top) old.pendingTop = undefined;
+        else if (old.pendingTop === g.top) return false;
+        else old.pendingTop = g.top;
+        return true;
     }
     function stale() {
         if (ringField && (!valid(ring) || !valid(ringParent) || !bound(ringSource, ringField.source) ||
@@ -164,16 +174,18 @@ function uiPaintLayer($) {
         for (var i = 0; i < layers.length; i++) if (!attached(layers[i])) return true;
         return false;
     }
-    function paint(fields, busy, area) {
+    function paint(fields, busy, area, scrolling) {
         for (var i = layers.length - 1; i >= 0; i--) {
             var old = layers[i];
-            var keep = placed(old) && (fields.some(function (f) {
+            var keep = placed(old, scrolling) && (fields.some(function (f) {
                 return f.panel === old.source && f.kind === old.kind && f.source === old.text &&
                     f.translation === old.translation;
-            }) || old.kind === "overview" && uiClippedNearby(old.source, area));
+            }) || old.kind === "overview" && uiClipped(old.source, area, true));
             if (!keep) remove(layers.splice(i, 1)[0]);
         }
         fields.forEach(function (f) {
+            // A first placement also needs a consistent coordinate pair.
+            if (scrolling && f.kind === "overview") return;
             if (!layers.some(function (p) { return f.panel === p.source; })) draw(f);
         });
         if (!busy || !bound(busy.panel, busy.source) || !valid(busy.panel.GetParent()) ||

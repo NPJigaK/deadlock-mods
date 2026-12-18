@@ -38,6 +38,41 @@ through the running game. No extracted language tables enter the source
 tree or engine site. Review the `officialNames` counts in the manifest
 when updating the client. Rebuild after additions or English name changes.
 
+## Contribute a name alias
+
+Edit [name-aliases.json](name-aliases.json) and open a
+[pull request](../../../CONTRIBUTING.md). Keep one object per line, sorted
+by alias. A new spelling usually needs just that one line.
+
+```json
+{"kind": "item", "alias": "T Pulse", "official": "Torment Pulse"}
+```
+
+Use `item`, `hero` or `ability` and the complete English name from the
+game. Pick only close spellings with a clear identity. In the PR, include
+an example you wrote and a similar phrase that should stay unchanged.
+Leave out player text, build IDs, logs, localized labels and game files.
+
+Case and whitespace already match automatically. Punctuation matters.
+Avoid initials, isolated fragments, ordinary phrases and guesses. A
+reviewer checks the meaning. The builder rejects duplicate normalized
+keys, collisions with reserved or official names, missing or ambiguous
+targets, alias chains and kind mismatches. Check `nameAliases` in the
+manifest after rebuilding. The HUD resolves each accepted spelling
+through the same resource token as the full name. No server change is
+needed. Players get the update with the next VPK.
+
+From the module root, check the file and matcher without installing the
+game. A maintainer still needs to verify each target against the actual
+client before packaging.
+
+```powershell
+python -B -m unittest discover -s distribution -p 'test_official_index.py'
+node --test distribution/hud/hud.test.mjs
+```
+
+## Candidate checks
+
 For an offline inventory preview omit both `--origin` and `--verify-live`.
 The resulting UNCONFIGURED archive cannot run translations. Never distribute it.
 A verified candidate is still subject to live compatibility, removal and
@@ -271,10 +306,34 @@ sentence using an item, hero or ability cue. All 383 direct labels matched
 in 17 UI locales (6,511 checks). The installed Traditional Chinese files
 had no entries in these three tables. In-game fallbacks remain unverified.
 
-The mixed-field checks supplied simulated replies. They establish reference
-handling, not model accuracy. No game, DMM or model session was run for
-beta 8. Check the live tokens, translated commands and saved results after
-restart in a Hideout before release.
+The offline mixed-field checks used simulated replies. For the live check,
+DMM 2.3.0 installed the player ZIP below alongside three other mods. The
+installed VPK matched the archive by size and SHA-256, including after a
+normal exit and relaunch. We tested one equipped build and its browser
+preview on client 6913 at 1920 × 1080 with Japanese UI and English input.
+
+- Full item names matched the shop in headings, prose and a hovered note,
+  including a lowercase occurrence. Two shortened headings still used
+  literal translations. The author had dropped part of a word in one
+  name and the possessive ending in the other. An abbreviated item stayed
+  abbreviated. One hero name that can also be an ordinary noun had
+  inconsistent renderings without a nearby cue. No complete ability name
+  was verified live.
+- The view switch worked in the equipped shop. The settings showed five
+  help notes and the target picker, with no Hideout toggle. The same
+  translations were visible on first opening the shop and hovering the
+  same item after restart. These observations do not measure cache hits.
+- The equipped headings and paragraphs stayed translated in the wheel
+  samples. In the browser preview, scroll the translated overview above
+  the viewport, then reverse by two wheel steps. The overview briefly
+  overlapped the first item row before settling. A sliver of original text
+  also appeared at the upper edge on one reversal. Check this transition
+  during motion, since stationary screenshots miss both symptoms.
+
+A simulated preview reproduced both symptoms when the native label and
+its parent scroll offset updated on different ticks. The update order
+in the live client is still unknown. The [scroll regression tests](hud/integration.test.mjs)
+now include both update orders.
 
 The HTTPS check verified the same 19 engine files as beta 7. The player
 archive contains one VPK and 55 text files. All three VPK resources were
@@ -284,3 +343,39 @@ re-extracted and matched by size and SHA-256.
 | --- | ---: | --- |
 | Build-Translator-0.1.0-beta.8.zip | 261,267 | `d9429f14dd48e3fcb61e03aaa9898daa5d8c3293bbf755c296ad9358792dc526` |
 | build_translator_dir.vpk | 318,138 | `b87a882f4324a6cbc572107005b4c8cdc6f5252bacaf030321628c4a4f22dde2` |
+
+## Beta 9 checks
+
+On December 18, 2026, the [simulated preview](hud/integration.test.mjs)
+reproduced the beta 8 overlap and flash. The new HUD keeps the translated
+overview attached to its scroll parent and confirms a changed inset on
+two settled measurements. Tests covered either coordinate arriving first,
+a reversal from more than three viewports away and a 140 ms offset delay
+followed by 1.2 seconds of continuous scrolling. The label stayed at its
+original local position. A genuine inset change still moved it. Switching
+the build, source, version or language invalidated the old translation.
+
+The packaged script used all 383 stock identities from Deadlock 6913 and
+[four reviewed spellings](name-aliases.json). With a simulated localization
+callback backed by the installed tables, all 387 inputs matched in 17 UI
+locales. Four additional case and spacing variants per input in Japanese
+brought the total to 8,127 direct checks. Another 387 authored sentences
+round-tripped the expected Japanese labels with a different prose target.
+The installed Traditional Chinese tables were empty. English contraction
+and shield-damage examples stayed outside the alias matcher.
+
+All 19 Python and 60 Node distribution tests passed. An additional four
+Python and 30 Node checks passed for the shared reader, names, tooltips
+and translations. The HTTPS check verified the same 19 engine files as
+beta 8. The ZIP contains one VPK and 56 text files. All three VPK resources
+matched their sources by size and SHA-256 after extraction.
+
+These checks covered the packaged code and simulated panels. No live game,
+DMM or model session was run for beta 9. In the Hideout, verify the
+shortened names in headings and reverse the wheel while the overview is
+clipped. Watch the first item row during the transition.
+
+| Artifact | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Build-Translator-0.1.0-beta.9.zip | 263,767 | `bd38b139ff5a1aee91655864a6d14d980b9246dd040cec3f2c021099c2b93321` |
+| build_translator_dir.vpk | 319,829 | `88e7dfb01de91c640974705cc2819399c419a21b903d0e2b31a901131560fd3d` |

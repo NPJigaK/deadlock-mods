@@ -1,4 +1,4 @@
-# Build Translator 0.1.0-beta.8
+# Build Translator 0.1.0-beta.9
 
 Read player-written Deadlock build notes in your chosen language. A compatible
 WebGPU device, recent embedded browser and sufficient free disk space are required.
@@ -41,7 +41,9 @@ Not every language, script or translation direction has been checked in game.
 
 Full English item, hero and ability names use the game's display language
 even if you choose a different translation language. The matcher ignores
-case and spacing. It skips abbreviations, partial names and spelling guesses.
+case and spacing. It also recognizes four reviewed spellings, "T Pulse",
+"Weapon Shield", "Enchanter Emblem" and "Enchanters Emblem". It does
+not guess other abbreviations or correct spelling automatically.
 Ordinary words may need a nearby cue, such as a purchase or opponent.
 If the game cannot provide a name, the mod keeps the author's spelling.
 
@@ -71,8 +73,8 @@ also pause new work.
 
 ## Updating, storage and removal
 
-Disable the previous version in DMM before enabling this one. Beta 8 uses
-the same engine and model as betas 6 and 7. Text with newly recognized
+Disable the previous version in DMM before enabling this one. Beta 9 uses
+the same engine and model as betas 6 through 8. Text with newly recognized
 names may need translation again. Open those builds in the Hideout before
 queuing. Other compatible results stay available. If updating from beta 5
 or earlier, connect once for the engine.

@@ -82,12 +82,14 @@ function createDemandState() {
             lastAcceptedAt = now;
         }
         var delay = !preview ? 0 : rapid ? 500 : 200;
-        var ready = stable && (!preview || now - since >= 200) && now - motion >= 110;
+        var quiet = now - motion >= 110;
+        var ready = stable && (!preview || now - since >= 200) && quiet;
         // The row pair is independent of the visible detail. A matching name,
         // summary or green badge is insufficient. Zero is local to the active shop.
         var linked = stable && ownsDemandNote(preview, v.current, v.detail, v.header, v.marked, v.paired);
         var allowed = !!(linked && note && !veto && note.item && note.source);
-        return {stable:stable, retain:retain, ready:ready, linked:linked, changed:changed, direction:direction,
+        return {stable:stable, retain:retain, settling:motion !== since && !quiet,
+            ready:ready, linked:linked, changed:changed, direction:direction,
             selectAnother:!!state.selectAnother && !changed && !moving && !!v.position,
             previewWait:delay, deferPreview:preview && now - since < delay,
             cachedNote:allowed && ready ? note : null,

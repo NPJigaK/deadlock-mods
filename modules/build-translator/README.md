@@ -8,7 +8,7 @@ title, and the game's own item descriptions stay intact.
 
 ## Current status
 
-**0.1.0-beta.8 · December 18, 2026 · player package pending publication.**
+**0.1.0-beta.9 · December 18, 2026 · player package pending publication.**
 [Install and use the mod](distribution/PLAYER.md) · [Build a ZIP](distribution/PACKAGE.md) ·
 [Report a bug](https://github.com/NPJigaK/deadlock-mods/issues) · [Contribute](../../CONTRIBUTING.md)
 
@@ -36,10 +36,13 @@ before you play.
   [ADR 0008](../../adrs/0008-bound-build-translator-beta-work-and-storage.md)
   explains the 30-day model expiry request and the beta's limits.
 
-[Beta 8](distribution/PACKAGE.md#beta-8-checks) recognizes full English item,
-hero and ability names, ignoring case and whitespace. Recognized names
-follow the game UI even if you select another language for the prose.
-The matcher uses nearby words for ambiguous names and skips abbreviations.
+[Beta 9](distribution/PACKAGE.md#beta-9-checks) keeps the translated overview
+anchored while scrolling a build preview. Full English item, hero and
+ability names and [reviewed aliases](distribution/name-aliases.json) use
+the game UI language even when the prose uses another language. Matching
+ignores case and whitespace. Ambiguous words may need a nearby cue.
+[Propose a spelling](distribution/PACKAGE.md#contribute-a-name-alias)
+with one row in the alias file.
 The [name index](distribution/official_index.py) is built locally. Only the
 game needs to supply the localized labels.
 

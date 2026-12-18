@@ -15,7 +15,7 @@ Read public builds in your language, right in the Deadlock shop. Open a build in
 3. The translation language follows the game language when supported. Use the arrow beside the switch to choose a different language. Settings, the switch and tooltips follow the game's language. The mod includes 18 interface locales and uses English for unrecognized languages.
 4. The switch shows the current view. Click it to see the original, then click again to return to the translation.
 5. Long category text wraps in the existing space. To keep item buttons in place, longer translations may end in an ellipsis. Hover over the shortened text to read it in full.
-6. Recognized English item, hero and ability names follow the game's display language. The matcher ignores capitalization and spacing but requires full names. It skips abbreviations and uses nearby words to distinguish names from ordinary English.
+6. Recognized English item, hero and ability names follow the game's display language. Capitalization and spacing do not matter. The mod also recognizes four reviewed spellings, "T Pulse", "Weapon Shield", "Enchanter Emblem" and "Enchanters Emblem". It uses nearby words to distinguish names from ordinary English.
 
 ## READ BEFORE A MATCH
 
@@ -31,7 +31,7 @@ If the first Public Builds preview shows “Select another build” or the switc
 
 ## UPDATE OR REMOVE
 
-Disable any previous version before enabling this one. Beta 8 reuses the engine, verified model and compatible translations from betas 6 and 7. Text with newly recognized names may need translation again in the Hideout. When upgrading from beta 5 or earlier, connect once for the updated engine. The mod automatically makes room for new translations when the shop is closed and the Hideout is idle. This leaves your model and settings intact.
+Disable any previous version before enabling this one. Beta 9 reuses the engine, verified model and compatible translations from betas 6 through 8. Text with newly recognized names may need translation again in the Hideout. When upgrading from beta 5 or earlier, connect once for the updated engine. The mod automatically makes room for new translations when the shop is closed and the Hideout is idle. This leaves your model and settings intact.
 
 To uninstall, close Deadlock and remove the mod in DMM. Manual users can remove the VPK they installed. The browser is asked to expire the model 30 days after its storage was last opened. Cleanup timing depends on the browser. Other cached files, settings and translations can remain. After a long break or storage eviction, setup may run again.
 

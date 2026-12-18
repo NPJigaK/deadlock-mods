@@ -30,6 +30,11 @@ const names = {
     [key("Other Bold Step")]:null,
     [key("Step")]:["item","upgrade_step"],
 };
+const aliases = JSON.parse(readFileSync(new URL("../name-aliases.json", import.meta.url), "utf8"));
+for (const {alias,official,kind} of aliases) {
+    const entry = names[key(official)];
+    if (entry && entry[0] === kind) names[key(alias)] = entry;
+}
 const source = "var BUILD_TRANSLATOR_NAMES = "+JSON.stringify(names)+";\n"+
     ["view-guard", "demand-queue", "demand-state", "ui-fields", "official-terms", "demand-browser",
         "lifecycle", "dashboard"].map(n => readFileSync(new URL(n + ".js", import.meta.url), "utf8")).join("\n");
@@ -168,11 +173,29 @@ test("full item, hero and ability names use stock tokens, case and spacing are i
     assert.equal(localized(run("Use bold step/step.")),"Use 大前進/一歩.");
 });
 
-test("no aliases, partial names, spelling repairs, ambiguous longer spans or interior substrings",()=>{
+test("reviewed spellings resolve through the UI locale, independently of the target",()=>{
+    const {run}=prepareTerms();
+    for(const s of ["T Pulse","TPulse","t   PULSE","T　pulse"])
+        assert.equal(run(s,"ru").literal,"波動");
+    assert.equal(run("WeaponShield / Enchanter Emblem / EnchantersEmblem").literal,"盾装備 / 星章 / 星章");
+    assert.equal(localized(run("Buy 'T pulse'.")),"Buy '波動'.");
+    assert.equal(localized(run("Prendi l’Enchanter's Emblem.")),"Prendi l’星章.");
+    assert.equal(localized(run("Achète l'Enchanter Emblem.")),"Achète l'星章.");
+    const alias=run("Replace Weapon Shield with T Pulse.");
+    const full=run("Replace Weapon Shielding with Torment Pulse.");
+    assert.equal(alias.text,full.text);
+    assert.equal(alias.text,"Replace BTI1 with BTI2.");
+    assert.equal(alias.restore("BTI1をBTI2に交換。"),"盾装備を波動に交換。");
+    assert.equal(alias.restore("BTI1を交換。"),null);
+    assert.equal(prepareTerms("en",{"#upgrade_tech_damage_pulse":"Torment Pulse"}).run("TPulse").literal,"Torment Pulse");
+    assert.equal(prepareTerms("ja",{"#upgrade_tech_damage_pulse":"#missing"}).run("t  Pulse").literal,"t  Pulse");
+});
+
+test("no guessed abbreviations, contractions, partial names, spelling repairs or interior substrings",()=>{
     const {run,calls}=prepareTerms();
-    for(const t of ["T Pulse", "TPulse", "TP", "T-Pulse", "Pulse", "Geist", "Enchanters Emblem",
-        "Weapon Shield", "Weapon-Shielding", "SuperWeaponShielding", "TormentPulses", "tormentpulse2",
-        "my_ladygeist", "Other Bold Step", "torment pulse_extra", "ÉTorment Pulse", "Buy T Pulse."]){
+    for(const t of ["TP", "EE", "T-Pulse", "Pulse", "Geist", "Enchanter", "T Pulses", "not pulse",
+        "Don't pulse yet.", "It isn’t pulse damage.", "Weapon Shields", "Weapon-Shielding", "SuperWeaponShielding",
+        "TormentPulses", "tormentpulse2", "my_ladygeist", "Other Bold Step", "torment pulse_extra", "ÉTorment Pulse"]){
         assert.equal(run(t).text,t);
     }
     assert.deepEqual(calls,[]);
@@ -181,13 +204,18 @@ test("no aliases, partial names, spelling repairs, ambiguous longer spans or int
 test("ambiguous nouns require local evidence, independently at each occurrence",()=>{
     const {run}=prepareTerms();
     for(const t of ["Wait seven seconds.", "You are unstoppable.", "You are UNSTOPPABLE!",
-        "Buy seven items.", "In your pocket", "Fight at long range.", "This combo works."])
+        "Buy seven items.", "In your pocket", "Fight at long range.", "This combo works.",
+        "This grants 200 weapon shield for 4s.", "If your weapon shield breaks, retreat.",
+        "Break their weapon shield first.", "Wait until after your weapon shield breaks."])
         assert.equal(run(t).text,t);
     for(const [text,expected] of [
         ["Against seven for seven seconds.", "Against セブン for seven seconds."],
         ["Good against pocket","Good against ポケット"],
         ["Buy unstoppable","Buy 無敵"],["vs. POCKET and Seven","vs. ポケット and セブン"],
         ["Buy longrange first.", "Buy 遠距離装備 first."],
+        ["Weapon Shield swaps", "盾装備 swaps"],
+        ["WeaponShield replacements", "盾装備 replacements"],
+        ["Buy Weapon Shield if your weapon shield breaks.", "Buy 盾装備 if your weapon shield breaks."],
         ["Cast Combo, then try a combo.", "Cast 連撃, then try a combo."],
         ["Seven / Pocket", "セブン / ポケット"]
     ]) assert.equal(localized(run(text)),expected);
@@ -226,6 +254,8 @@ test("Japanese labels do not bypass trade checks or revive obsolete literal tran
     const {run}=prepareTerms();
     for(const [source,wrong] of [
         ["Buy Weapon Shielding.", "BTI1を売る。"],
+        ["Buy T Pulse.", "BTI1を売る。"],
+        ["Sell Weapon Shield.", "BTI1を買う。"],
         ["Sell Enchanter's Emblem.", "BTI1を買う。"],
         ["Never buy weaponshielding.", "BTI1を購入する。"],
         ["Swap Torment Pulse for Weapon Shielding.", "BTI2をBTI1に交換する。"]

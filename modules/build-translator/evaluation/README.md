@@ -10,7 +10,8 @@ below remain useful for future model or UI changes.
 
 ## Official names
 
-Check the [beta 8 results](../distribution/PACKAGE.md#beta-8-checks) before
+Check the [beta 8 results](../distribution/PACKAGE.md#beta-8-checks) and
+[beta 9 alias checks](../distribution/PACKAGE.md#beta-9-checks) before
 changing the [matcher](../distribution/hud/official-terms.js). Run both
 distribution suites. Check each kind with and without spaces, ambiguous
 nouns in ordinary prose, overlapping names, mismatched UI and target

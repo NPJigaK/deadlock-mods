@@ -94,6 +94,48 @@ class OfficialIndexTests(unittest.TestCase):
         reordered = self.build(dict(reversed(list(abilities.items()))), heroes, list(reversed(items)), spells, people)
         self.assertEqual(json.dumps(result), json.dumps(reordered))
 
+    def test_checked_in_aliases_can_be_reviewed_without_a_game_install(self):
+        # Simulate only the target identities. The package build checks the
+        # real tokens, kinds and collisions against the installed client.
+        path = Path(names.__file__).with_name("name-aliases.json")
+        rows = json.loads(path.read_text(encoding="utf-8"))
+        index = {}
+        for row in rows:
+            self.assertIn(row["kind"], ("item", "hero", "ability"))
+            key = names.fingerprint(row["official"])
+            index[key] = [row["kind"], key]
+        self.assertEqual(len(names.load_aliases(index)), len(rows))
+        self.assertEqual(rows, sorted(rows, key=lambda row: row["alias"].casefold()))
+
+    def test_aliases_reuse_only_the_requested_stock_identity(self):
+        rows = [
+            {"kind": "item", "alias": "V Parcel", "official": "Velvet Parcel"},
+            {"kind": "hero", "alias": "R Pigeon", "official": "Roving Pigeon"},
+            {"kind": "ability", "alias": "Pivots Arc", "official": "Pivot's Arc"},
+        ]
+        index = {names.fingerprint(r["official"]): [r["kind"], "token_" + str(i)]
+                 for i, r in enumerate(rows)}
+        aliases = names.compile_aliases(index, rows)
+        self.assertEqual(len(index), 3)
+        self.assertEqual(len(aliases), 3)
+        self.assertEqual(aliases, names.compile_aliases(index, rows[::-1]))
+        for row in rows:
+            key = names.fingerprint(row["alias"].upper().replace(" ", ""))
+            self.assertEqual(aliases[key], index[names.fingerprint(row["official"])])
+
+    def test_aliases_cannot_shadow_a_stock_name_chain_or_disambiguate_a_collision(self):
+        index = {names.fingerprint("Velvet Parcel"): ["item", "upgrade_a"],
+                 names.fingerprint("Shared Coin"): None}
+        row = {"kind": "item", "alias": "V Parcel", "official": "Velvet Parcel"}
+        for rows in (None, {}, [None], [{}], [dict(row, label="Custom")], [dict(row, alias=42)],
+                     [dict(row, alias="")], [dict(row, alias="VP")], [dict(row, alias="Parcel")],
+                     [dict(row, kind="hero")], [dict(row, official="Other Parcel")],
+                     [dict(row, official="Shared Coin")], [dict(row, alias="sharedCOIN")],
+                     [dict(row, alias="velvetPARCEL")], [row, dict(row, alias="vparcel")],
+                     [row, dict(row, alias="Ve Parcel", official="V Parcel")]):
+            with self.subTest(rows=rows), self.assertRaises(ValueError):
+                names.compile_aliases(index, rows)
+
     def test_missing_selected_group_and_invalid_token(self):
         with self.assertRaisesRegex(ValueError, "Missing English labels for hero"):
             self.build({"upgrade_a": ITEM, "cast_a": ""}, {"hero_a": HERO + slot("cast_a")},

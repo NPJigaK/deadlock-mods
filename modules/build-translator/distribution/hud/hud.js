@@ -156,7 +156,7 @@ function startBuildTranslatorHud($, options) {
                 // late reply or an item that just passed under the pointer.
                 layer.scroll();
                 var visibleText = reader.visibleFields(v), scope = resultScope(status);
-                var pending = layer.paint(runner.recall(visibleText, scope), null, v, visibleText, scope);
+                var pending = layer.paint(runner.recall(visibleText, scope), null, v, visibleText, scope, true);
                 watchDrawing(v);
                 return pending ? 0.012 : 0.05;
             }
@@ -212,7 +212,7 @@ function startBuildTranslatorHud($, options) {
             count:r.hits, total:r.total, misses:r.total > r.hits, target:status.target, needsChoice:status.needsChoice,
             targetPending:status.targetPending, targetSelectable:status.targetSelectable, persisted:status.persisted, selectionUnsaved:!status.persisted,
             canRetry:(failed || status.manual && status.phase === "released" && access.allow && languageReady) && session()});
-        var measuring = layer.paint(display, r.busy, v, fields.visible, fields.scope);
+        var measuring = layer.paint(display, r.busy, v, fields.visible, fields.scope, state.settling);
         watchDrawing(v);
         return measuring ? 0.012 : 0.06;
     }

@@ -2,6 +2,7 @@
 """Build a hashed English name index from the locally installed game."""
 
 from collections import defaultdict
+import json
 from pathlib import Path
 import re
 
@@ -87,3 +88,33 @@ def build_index(stock: Path, viewer: Path) -> dict[str, list[str] | None]:
                 else:
                     index[key] = entry
     return dict(sorted(index.items()))
+
+
+def compile_aliases(index, rows):
+    """Resolve reviewed spellings against the unmodified stock index only."""
+    if not isinstance(rows, list):
+        raise ValueError("Expected a list of name aliases")
+    aliases = {}
+    for n, row in enumerate(rows, 1):
+        if (not isinstance(row, dict) or set(row) != {"kind", "alias", "official"} or
+                not all(isinstance(v, str) and v.strip() and v.isprintable() for v in row.values())):
+            raise ValueError(f"Malformed name alias at row {n}")
+        alias, official = row["alias"], row["official"]
+        entry = index.get(fingerprint(official))
+        if not entry or entry[0] != row["kind"]:
+            raise ValueError(f"Unknown, ambiguous or wrong-kind official name at row {n}: {official}")
+        key = fingerprint(alias)
+        if key in index or key in aliases:
+            raise ValueError(f"Name alias collides with another spelling at row {n}: {alias}")
+        # Do not promote initials or a lone word from a longer name. Review
+        # the remaining spellings by hand, never infer additional variants.
+        if (len(re.findall("[A-Za-z]", alias)) < 3 or
+                key in {fingerprint(word) for word in re.findall("[A-Za-z]+", official)}):
+            raise ValueError(f"Name alias is too short or generic at row {n}: {alias}")
+        aliases[key] = entry
+    return dict(sorted(aliases.items()))
+
+
+def load_aliases(index):
+    path = Path(__file__).with_name("name-aliases.json")
+    return compile_aliases(index, json.loads(path.read_text(encoding="utf-8")))
