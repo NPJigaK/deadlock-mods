@@ -1,25 +1,26 @@
 # Tinfoil Hats for Everyone
 
-[Download on GameBanana](https://gamebanana.com/mods/756828)
+[Download 1.1.0 on GitHub](https://github.com/NPJigaK/deadlock-mods/releases/tag/tinfoil-hat-v1.1.0) · [GameBanana](https://gamebanana.com/mods/756828)
 
 ## Purpose
 
-Give each playable Deadlock hero a fitted foil hat and matching portraits in
-the in-match top bar. The mod changes what the player who installs it sees.
-It includes companion caps for Baba, Calico, Graves, Rat King and Rem.
+Give each playable Deadlock hero a fitted foil hat. Version 1.1.0 changes
+the models and leaves the top-bar portraits alone. Only you see the hats.
+The mod includes companion caps for Baba, Calico, Graves, Rat King and Rem.
 
 ## Choose your heroes
 
 The release ZIP contains 44 VPKs, one per hero. Mo & Krill share one file.
 Companions and summons come with their heroes.
 
-1. Close Deadlock. In the Deadlock Mod Manager (DMM) store, download **Tinfoil Hats for Everyone**.
+1. Close Deadlock. In Deadlock Mod Manager (DMM), choose **Mods Library → Add mods → Add Local Mod** and select `Tinfoil_Hats_for_Everyone_v1.1.0.zip`. You can also get the mod from the DMM store.
 2. Enable the mod in **Mods Library**. Leave all 44 files checked for the full roster, or uncheck **Select All** and pick your heroes.
 3. Click **Install Selected**, then **Launch modded**.
 
 To change your selection later, open **Manage files** in **Mods Library**
 and click **Apply** after making your changes. If another skin replaces a
-hero's model or top-bar portrait, leave that hero unchecked to keep the skin.
+hero's model, leave that hero unchecked to keep the skin. Disable older
+copies of the mod before enabling 1.1.0.
 
 ![DMM's Manage Files window with only Baba and Calico selected out of 44 heroes](docs/manage-files.png)
 
@@ -27,17 +28,16 @@ hero's model or top-bar portrait, leave that hero unchecked to keep the skin.
 
 ## Current status
 
-The release targets Steam build `27334807` and covers 44 playable heroes.
-Each hero package contains the model, any separate companion models,
-three portraits (normal, critical and gloat) and the shared foil material.
-The source build also produces a combined VPK with the same resources for
-all 44 heroes. Use it on its own.
+The 1.1.0 ZIP uses models built for Steam build `27334807`. Across its 44
+hero VPKs it contains 47 models and six shared material and texture files.
+It omits the portrait overrides from 1.0.0. The full roster build below
+still produces portraits and a combined VPK for development. Keep only
+the models and shared foil resources when packaging the 1.1.0 variant.
 
-The roster build has been checked offline. Earlier solo Hero Sandbox tests
-covered a subset of heroes. The latest portrait set and combinations of
-individual files still need in-game checks. Game updates can change model
-layouts, skeletons and portrait framing. Review the affected resources
-before updating a pinned model hash.
+The 44 release VPKs passed offline checks. Earlier solo Hero Sandbox
+tests covered a subset of heroes. Some combinations of individual files
+still need in-game checks. Game updates can change model layouts and
+skeletons. Review the affected resources before updating a pinned model hash.
 
 ## Dependencies
 
@@ -184,8 +184,10 @@ under the HUD mask. The pixel tests check only the marked features.
 - Check the brim, hair and companions in motion and at each level of detail.
   For a local test in [Deadlock Mod Manager](https://docs.deadlockmods.app/using-mod-manager/library),
   use either the combined file or selected individual files. Another skin
-  replacing the same model or portrait can conflict. Confirm the model and
-  top-bar card change together in a solo Hero Sandbox session.
+  replacing the same model can conflict. In a solo Hero Sandbox session,
+  check that the release changes the hat and leaves the top-bar card alone.
+  Check both the model and the card when testing a development build
+  with portrait overrides.
 - Keep extracted game assets, paintings, local measurements, captures and
   generated packages under the ignored `.local/` directory. Submit source,
   authored tests and a short verification summary.

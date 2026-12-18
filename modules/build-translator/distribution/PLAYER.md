@@ -1,4 +1,4 @@
-# Build Translator 0.1.0-beta.11
+# Build Translator 0.2.0-beta
 
 Read player-written Deadlock build notes in your chosen language. A compatible
 WebGPU device, recent embedded browser and sufficient free disk space are required.
@@ -77,7 +77,7 @@ also pause new work.
 ## Updating, storage and removal
 
 Disable the previous version in DMM before enabling this one. Connect once
-for the beta 10 engine. An existing verified model can be reused.
+for setup. The mod can reuse a verified copy of the same model.
 
 When the engine is ready and the shop stays closed in the Hideout, the mod
 checks the public dictionary on GitHub for approved aliases, terms and slang.

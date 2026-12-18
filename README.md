@@ -6,15 +6,18 @@ Community-made mods for Valve's Deadlock. Select a mod for setup and build instr
 
 ## Modules
 
+Open a GitHub release and download the ZIP linked at the top of the notes
+to install that mod in Deadlock Mod Manager (DMM).
+
 | Mod | What it does | Download |
 | --- | --- | --- |
-| [Doom Projector](modules/doom-projector/README.md) | Play Freedoom Phase 1 on the Hideout projector with sound and music. | [GameBanana](https://gamebanana.com/mods/745004) |
-| [Tinfoil Hats for Everyone](modules/tinfoil-hat/README.md) | Give your favorite heroes foil hats and matching top-bar portraits. | [GameBanana](https://gamebanana.com/mods/756828) |
-| [Build Translator](modules/build-translator/README.md) | Read build descriptions, headings and item notes in your language. Translation runs locally. | [Beta candidate](modules/build-translator/distribution/PLAYER.md) · pending publication |
+| [Doom Projector](modules/doom-projector/README.md) | Play Freedoom Phase 1 on the Hideout projector with sound and music. | [GitHub 1.0.0](https://github.com/NPJigaK/deadlock-mods/releases/tag/doom-projector-v1.0.0) · [GameBanana](https://gamebanana.com/mods/745004) |
+| [Tinfoil Hats for Everyone](modules/tinfoil-hat/README.md) | Give your favorite heroes foil hats while keeping their top-bar portraits. | [GitHub 1.1.0](https://github.com/NPJigaK/deadlock-mods/releases/tag/tinfoil-hat-v1.1.0) · [GameBanana](https://gamebanana.com/mods/756828) |
+| [Build Translator](modules/build-translator/README.md) | Read build descriptions, headings and item notes in your language. Translation runs locally. | [GitHub 0.2.0-beta](https://github.com/NPJigaK/deadlock-mods/releases/tag/build-translator-v0.2.0-beta) · [Player guide](modules/build-translator/distribution/PLAYER.md) |
 
 ## Contributing
 
-Contributions to existing mods are welcome. [How to contribute](CONTRIBUTING.md).
+Contributions to existing mods are welcome. [How to contribute](CONTRIBUTING.md) · [Development guide](DEVELOPMENT.md)
 
 [License and terms](LICENSE.md) · [Design decisions](adrs/README.md) · [Agent guide](AGENTS.md) · [Review guide](.agents/skills/diff-review/SKILL.md)
 

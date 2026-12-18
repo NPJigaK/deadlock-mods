@@ -33,7 +33,11 @@ Executable changes still need a new release.
 
 ## Current status
 
-**0.1.0-beta.11 · December 18, 2026 · player package pending publication.**
+**[Download 0.2.0-beta](https://github.com/NPJigaK/deadlock-mods/releases/tag/build-translator-v0.2.0-beta)** · GitHub prerelease
+
+Choose `build-translator-0.2.0-beta.zip` under Assets. This release
+includes dictionary revision 2 and uses the same engine as beta 11.
+
 [Install and use the mod](distribution/PLAYER.md) · [Build a ZIP](distribution/PACKAGE.md) ·
 [Report a bug](https://github.com/NPJigaK/deadlock-mods/issues) · [Contribute](#contribute)
 
@@ -71,7 +75,8 @@ heading stays empty.
 [Beta 10](distribution/PACKAGE.md#beta-10-checks) adds [independent dictionary updates](../../adrs/0009-update-build-translator-dictionaries-independently.md).
 It ships with four aliases and English-to-Japanese entries for a weapon
 stat and two spellings of a slang phrase. It can restore a saved revision
-offline. A live check of a new dictionary revision on main is pending.
+offline. A [Hideout check](distribution/PACKAGE.md#beta-11-checks) confirmed
+that a dictionary change on main reached beta 11 without a VPK update.
 
 [Beta 9](distribution/PACKAGE.md#beta-9-checks) keeps the translated overview
 anchored while scrolling a build preview. Full English item, hero and
