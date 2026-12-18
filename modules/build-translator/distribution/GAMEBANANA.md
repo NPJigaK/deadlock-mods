@@ -1,5 +1,9 @@
 # Build Translator
 
+[Live GameBanana listing](https://gamebanana.com/mods/758972) · [Player guide](PLAYER.md)
+
+The following is reference copy for maintainers. The live listing focuses on in-game controls and may differ.
+
 Read public builds in your language, right in the Deadlock shop. Open a build in the Hideout and its overview, section headings and descriptions translate in place. Hover over an item in your equipped build to translate the author's note. The build title, item icons and purchase controls stay where you expect them.
 
 ## BEFORE YOU INSTALL
