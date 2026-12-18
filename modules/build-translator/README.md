@@ -6,11 +6,29 @@ Read a public build in a chosen language, directly in the shop. Players install
 one VPK. Translation runs on their PC. The author keeps control of the build
 title, and the game's own item descriptions stay intact.
 
+## Contribute
+
+Small contributions and feedback are welcome, even if you do not write code.
+
+| Area | How to help |
+| --- | --- |
+| Name aliases | Suggest a common spelling of an item, hero or ability in [name-aliases.json](distribution/name-aliases.json). See the [alias guide](distribution/PACKAGE.md#contribute-a-name-alias). |
+| Interface translations | Correct or improve the wording in your language in the [UI locale files](distribution/ui). |
+| Translation quality | Write a short example of confusing or incorrect advice and include the actual translation and intended meaning. |
+| Shop UI and bugs | Describe what is difficult to read or use, or how to reproduce a problem in the shop. |
+| Tests and fixes | Improve coverage or correct a problem using the [package checks](distribution/PACKAGE.md). |
+
+Open an [issue](https://github.com/NPJigaK/deadlock-mods/issues) with feedback
+or follow the [contribution guide](../../CONTRIBUTING.md) to submit a pull
+request. For reports, include the game and mod versions, language pair and
+shop view when relevant. Use examples you wrote yourself and keep player
+text, real build names, IDs and logs private.
+
 ## Current status
 
 **0.1.0-beta.9 · December 18, 2026 · player package pending publication.**
 [Install and use the mod](distribution/PLAYER.md) · [Build a ZIP](distribution/PACKAGE.md) ·
-[Report a bug](https://github.com/NPJigaK/deadlock-mods/issues) · [Contribute](../../CONTRIBUTING.md)
+[Report a bug](https://github.com/NPJigaK/deadlock-mods/issues) · [Contribute](#contribute)
 
 Install one VPK. The first launch retrieves the engine and a verified
 **1.91 GB** Tencent Hy-MT3 1.8B Q8_0 model. Allow extra disk space. A
@@ -41,8 +59,6 @@ anchored while scrolling a build preview. Full English item, hero and
 ability names and [reviewed aliases](distribution/name-aliases.json) use
 the game UI language even when the prose uses another language. Matching
 ignores case and whitespace. Ambiguous words may need a nearby cue.
-[Propose a spelling](distribution/PACKAGE.md#contribute-a-name-alias)
-with one row in the alias file.
 The [name index](distribution/official_index.py) is built locally. Only the
 game needs to supply the localized labels.
 
@@ -57,8 +73,6 @@ in the Hideout. [Beta 3 checks](distribution/PACKAGE.md#beta-3-checks) cover
 restarting and a private CPU match on the same Windows PC. See the
 [listing copy](distribution/GAMEBANANA.md), [engine guide](distribution/runtime/README.md)
 and [follow-up tasks](https://github.com/NPJigaK/deadlock-mods/issues/17).
-For bug reports, use an example you wrote and include the game and mod
-versions, language pair and shop view. Keep player text, IDs and logs private.
 
 ### Short English inputs on a warm model
 
