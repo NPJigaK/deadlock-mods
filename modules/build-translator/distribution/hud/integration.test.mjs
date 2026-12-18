@@ -261,3 +261,291 @@ test("a new selection after an automatic row redraw can read only its own source
     assert.equal(decodeURIComponent(reads().at(-1).data), "Keep boots.");
     assert.notEqual(text.style.opacity, "0");
 });
+
+// Synthetic Panorama measurements. The same script paints both surfaces.
+// The renderer supplies line breaks, including script-specific word breaks.
+function headerFixture({owner="active",width=400,height=120,scale=1,badge=false,second=0}={}) {
+    const hud=panel(null,"Hud"), shop=panel(hud,"CitadelHudHeroShop"), header=panel(shop,"BuildCategoryHeader");
+    const sizes=new Map(), tips=[], created=[];
+    const view={owner,root:shop,detail:"example",box:header};
+    function rect(p,x,w,h) {
+        Object.assign(p,{x:x*scale,y:0,actualuiscale_x:scale,actualuiscale_y:scale,
+            actuallayoutwidth:w*scale,actuallayoutheight:h*scale});
+        return p;
+    }
+    rect(header,0,width,height);
+    const fields=[];
+    function add(kind,x,w) {
+        const native=rect(panel(header),x,w,18);
+        native.text="Example "+kind;
+        const f={kind,order:1,panel:native,source:native.text,translation:"Rendered "+kind};
+        fields.push(f);
+        return f;
+    }
+    const h=add("heading",8,second ? second-20 : badge ? 108 : 120);
+    const d=second ? add("description",second,Math.min(80,width-second-6)) : null;
+    const tag=badge ? rect(panel(header,"tag"),120,30,20) : null;
+    const item=rect(panel(shop,"card"),12,86,104);
+    item.y=height*scale;
+    const $={DispatchEvent:(...args)=>tips.push(args),CreatePanel(type,parent,id) {
+        const p=panel(parent,id);
+        created.push(p);
+        p.actualuiscale_x=p.actualuiscale_y=scale;
+        if(type==="Label") {
+            const metrics=()=>sizes.get(p.text);
+            const size=()=>parseFloat(p.style.fontSize);
+            Object.defineProperties(p,{
+                actuallayoutwidth:{get(){return scale*(parseFloat(this.style.width)||metrics().line(size()));}},
+                actuallayoutheight:{get(){
+                    return scale*(parseFloat(this.style.height)||(this.style.whiteSpace==="normal"
+                        ? metrics().wrap(parseFloat(this.style.width),size()) : 18));
+                }}
+            });
+            p.GetPositionWithinWindow=()=>String(p.style.position||"0 0").split(" ").map(n=>parseFloat(n)*scale);
+        }
+        return p;
+    }};
+    const layer=runInNewContext(script+"\ncreatePairedLayer($,hud)",{$,hud});
+    const one=(hits=fields)=>layer.paint(hits,null,view,fields,"test");
+    function settle(hits) { for(let i=0;i<6;i++)one(hits); }
+    function metric(f,full,wrap=()=>18) {
+        sizes.set(f.translation,{line:typeof full==="number"?()=>full:full,wrap});
+    }
+    function output(f) { return header.children.find(p=>p.text===f.translation); }
+    function emptyCard(cardHeight) {
+        const category=rect(panel(shop),0,width,cardHeight);
+        shop.children.splice(shop.children.indexOf(header),1);
+        category.children.push(header);
+        header.parent=category;
+        const mods=rect(panel(category,"ModsContainer"),0,width,cardHeight-height);
+        const overlay=rect(panel(category,"Overlay"),0,width,cardHeight);
+        return {mods,overlay};
+    }
+    return {h,d,tag,item,header,fields,created,view,layer,one,settle,metric,output,tips,emptyCard};
+}
+
+test("prose can use an empty category but gives its space back as soon as a card appears",()=>{
+    for(const owner of ["active","preview"]) {
+        const p=headerFixture({width:700,height:68,owner,scale:owner==="active"?1:0.63});
+        const {mods,overlay}=p.emptyCard(148);
+        p.metric(p.h,3300,(w,size)=>size>=15?160:132);
+        p.settle();
+        const text=overlay.children[0];
+        assert.equal(text.style.height,"132px");
+        assert.equal(text.style.fontSize,"14px");
+        assert.equal(text.style.position,"8px 2px 0px");
+        text.events.onmouseover();
+        assert.equal(p.tips.length,owner==="active"?0:1);
+        panel(mods);
+        p.settle();
+        assert.ok(text.dead);
+        assert.equal(p.output(p.h).style.textOverflow,"ellipsis");
+        assert.equal(overlay.children.length,0);
+        p.layer.clear();
+        assert.ok(p.created.every(q=>q.dead));
+    }
+});
+
+test("an occupied or shifted overlay never extends the allowed text area",()=>{
+    for(const mode of ["button","shifted","badge"]) {
+        const p=headerFixture({width:620,height:84,badge:mode==="badge"});
+        const {overlay}=p.emptyCard(154);
+        if(mode==="button")panel(overlay,"control");
+        if(mode==="shifted")overlay.x=5;
+        p.metric(p.h,2500,(w,size)=>size>13?144:80);
+        p.settle();
+        const label=p.output(p.h);
+        assert.equal(label.style.fontSize,"13px");
+        assert.equal(label.style.height,"80px");
+        assert.equal(label.style.textOverflow,"clip");
+    }
+});
+
+test("the visible tail of a translated paragraph survives scrolling past the source",()=>{
+    for(const owner of ["active","preview"]) {
+        const p=headerFixture({width:700,height:68,owner});
+        const {overlay,mods}=p.emptyCard(148);
+        const box=panel(null),area=panel(null),category=overlay.parent;
+        box.children=[category];
+        area.actuallayoutheight=250;
+        p.h.panel.id="BuildCategoryName";
+        p.metric(p.h,3300,()=>132);
+        p.settle();
+        const label=overlay.children[0];
+        const visible=runInNewContext(script+"\nuiVisibleFields");
+        function scroll(y) {
+            for(const q of [p.h.panel,p.header,category,overlay])q.y=-y;
+            const fields=visible(area,box,owner==="preview",q=>q.text);
+            p.layer.paint(p.fields,null,p.view,fields,"test");
+            return fields.length;
+        }
+        assert.equal(scroll(70),1);
+        assert.equal(overlay.children[0],label);
+        assert.equal(scroll(149),0);
+        assert.ok(label.dead);
+        panel(mods);
+        assert.equal(scroll(70),0);
+    }
+});
+
+test("only a complete lone heading may use the empty side of a stationary optional badge",()=>{
+    for(const compact of [false,true]) {
+        const p=headerFixture({badge:true,width:compact?300:520,height:31});
+        p.tag.classes.add("OptionalLabel");
+        p.metric(p.h,242,()=>60);
+        p.settle();
+        const label=p.output(p.h);
+        assert.equal(label.style.textOverflow,compact?"ellipsis":"clip");
+        assert.equal(parseInt(label.style.position),compact?8:158);
+        assert.equal(p.tag.x,120);
+        assert.deepEqual(p.tag.style,{});
+    }
+});
+
+test("a tight heading may reclaim its leading margin only to remove the ellipsis",()=>{
+    for(const width of [110,124]) {
+        const p=headerFixture({badge:true,width:180,height:32});
+        p.metric(p.h,size=>size===13?width:136,()=>44);
+        p.settle();
+        const label=p.output(p.h),left=parseInt(label.style.position);
+        assert.equal(label.style.textOverflow,width===110?"clip":"ellipsis");
+        assert.equal(label.style.fontSize,width===110?"13px":"14px");
+        assert.ok(left>=4);
+        assert.ok(left+parseInt(label.style.width)<=p.tag.x-4);
+        assert.equal(p.tag.x,120);
+    }
+});
+
+test("prefer two complete lines inside the original strip when a side column would spill below it",()=>{
+    const p=headerFixture({width:700,height:51,second:430});
+    const {overlay}=p.emptyCard(125);
+    p.metric(p.h,390);
+    p.metric(p.d,560,w=>w<560?60:18);
+    p.settle();
+    const [h,d]=overlay.children;
+    assert.equal(h.style.position,"8px 6px 0px");
+    assert.equal(d.style.position,"8px 26px 0px");
+    assert.equal(d.style.textOverflow,"clip");
+    assert.equal(p.header.actuallayoutheight,51);
+});
+
+test("tall category prose uses actual wrapped height, with no item movement or repeated probes",()=>{
+    for(const owner of ["active","preview"]) {
+        const p=headerFixture({owner,width:1038,height:136,scale:owner==="active"?1:0.63});
+        const original=[p.item.y,p.item.actuallayoutheight,p.header.actuallayoutheight];
+        p.metric(p.h,3900,(w,size)=>w<1024 || size>16 ? 144 : size===16 ? 108 : 92);
+        p.settle();
+        const label=p.output(p.h);
+        assert.equal(label.style.whiteSpace,"normal");
+        assert.equal(label.style.textOverflow,"clip");
+        assert.equal(label.style.height,"108px");
+        assert.equal(label.style.width,"1024px");
+        assert.equal(label.style.fontSize,"16px");
+        assert.equal(label.style.position,"8px 14px 0px");
+        assert.deepEqual([p.item.y,p.item.actuallayoutheight,p.header.actuallayoutheight],original);
+        const count=p.created.length;
+        p.settle();
+        assert.equal(p.created.length,count);
+        assert.deepEqual(p.created.filter(q=>!q.dead),[label]);
+        p.layer.clear();
+        assert.notEqual(p.h.panel.style.opacity,"0");
+        assert.ok(p.created.every(q=>q.dead));
+    }
+});
+
+test("wrap at the final width, keep the badge intact and retain full hover text on overflow",()=>{
+    const p=headerFixture({badge:true,height:62});
+    p.metric(p.h,400,w=>w===108 ? 90 : 36);
+    p.settle();
+    const label=p.output(p.h);
+    assert.equal(label.style.width,"108px");
+    assert.equal(label.style.whiteSpace,"normal");
+    assert.equal(label.style.textOverflow,"ellipsis");
+    assert.equal(label.style.height,"54px");
+    label.events.onmouseover();
+    assert.equal(p.tips.at(-1)[2],p.h.translation);
+    label.events.onmouseout();
+    assert.equal(p.tips.at(-1)[0],"UIHideTextTooltip");
+    assert.equal(p.tag.style.opacity,undefined);
+    p.tag.x=220;
+    p.settle();
+    const wider=p.output(p.h);
+    assert.ok(label.dead);
+    assert.equal(wider.style.width,"208px");
+    assert.equal(wider.style.height,"36px");
+    assert.equal(wider.style.textOverflow,"clip");
+});
+
+test("use the free gap next to a short heading and remeasure the longer description",()=>{
+    const p=headerFixture({height:42,second:180});
+    p.metric(p.h,60);
+    p.metric(p.d,503,w=>w>=300 && w<350 ? 36 : 72);
+    p.settle();
+    const h=p.output(p.h),d=p.output(p.d);
+    assert.equal(d.style.width,"310px");
+    assert.equal(d.style.position,"84px 3px 0px");
+    assert.equal(d.style.height,"36px");
+    assert.equal(d.style.textOverflow,"clip");
+    assert.equal(h.style.position,"8px 12px 0px");
+    assert.equal(parseInt(h.style.width)+8+12,84);
+});
+
+test("stack complete fields only within an uninterrupted strip and defer while hovered",()=>{
+    const p=headerFixture({height:62,second:190});
+    p.metric(p.h,245,w=>w>=386 ? 18 : 80);
+    p.metric(p.d,660,w=>w>=386 ? 36 : 100);
+    p.settle([p.h]);
+    const label=p.output(p.h),before={...label.style};
+    label.events.onmouseover();
+    p.settle();
+    assert.deepEqual(label.style,before);
+    label.events.onmouseout();
+    p.settle();
+    const d=p.output(p.d);
+    assert.equal(label.style.position,"8px 3px 0px");
+    assert.equal(d.style.position,"8px 23px 0px");
+    assert.equal(d.style.height,"36px");
+    assert.equal(d.style.width,"386px");
+    assert.equal(d.style.textOverflow,"clip");
+    assert.equal(label.style.textOverflow,"clip");
+});
+
+test("a shallow strip stays on one line and stale wrap probes cannot paint a new view",()=>{
+    const p=headerFixture({height:26});
+    p.metric(p.h,600,()=>36);
+    p.settle();
+    const label=p.output(p.h);
+    assert.equal(label.style.whiteSpace,"nowrap");
+    assert.equal(label.style.textOverflow,"ellipsis");
+    p.header.actuallayoutheight=80;
+    p.one();
+    p.one();
+    assert.ok(label.dead);
+    assert.ok(p.created.some(q=>!q.dead && q.style.whiteSpace==="normal"));
+    p.view.detail="other";
+    p.h.panel.text="Different source";
+    p.one([]);
+    assert.equal(p.output(p.h),undefined);
+    assert.ok(p.created.every(q=>q.dead));
+    assert.notEqual(p.h.panel.style.opacity,"0");
+});
+
+test("crossing from a held description to a late heading keeps both hit boxes apart",()=>{
+    const p=headerFixture({width:600,height:62,second:80});
+    p.metric(p.h,300,w=>w>150?36:100);
+    p.metric(p.d,70);
+    p.settle([p.d]);
+    const d=p.output(p.d);
+    d.events.onmouseover();
+    p.settle();
+    const h=p.output(p.h);
+    const layout=[h.style.position,d.style.position];
+    d.events.onmouseout();
+    h.events.onmouseover();
+    p.settle();
+    assert.deepEqual([h.style.position,d.style.position],layout);
+    assert.ok(parseInt(h.style.position)+parseInt(h.style.width)<=parseInt(d.style.position));
+    h.events.onmouseout();
+    p.settle();
+    assert.ok(parseInt(h.style.position)+parseInt(h.style.width)<=parseInt(d.style.position));
+});

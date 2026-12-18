@@ -43,7 +43,7 @@ function anchorHeld(t, point) {
 // stay farther right when it still fits there with its final font.
 function anchorFinal(t) {
     var h = t.pair[0], d = t.pair[1], desired = t.initialAdvance;
-    if (t.first !== d || !desired ||
+    if (h.top !== undefined || t.first !== d || !desired ||
         h.plan.mode !== "single" || d.plan.mode !== "single" || desired <= d.shift) return;
     // The original slots can already fit both strings. In that case
     // the allocator deliberately does nothing. The checked offset still
@@ -73,7 +73,7 @@ function pairedHint(h, d, target) {
     function ready(e) {
         var p = e.field.panel, q = e.label;
         return e.field.translation && p && p.IsValid() && p.visible && p.GetParent() === e.parent &&
-            p.text === e.field.source && q && q.IsValid() && q.visible && q.GetParent() === e.parent;
+            p.text === e.field.source && q && q.IsValid() && q.visible && q.GetParent() === (e.row ? e.row.surface : e.parent);
     }
     if (!ready(h) || !ready(d)) return "";
     return stripTooltip(h.field.translation, d.field.translation);

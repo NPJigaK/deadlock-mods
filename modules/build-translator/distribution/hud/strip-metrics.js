@@ -20,11 +20,12 @@ function readingHeight(kind, sourceHeight, headerHeight, nextRow) {
     return free > sourceHeight && free < 2000 ? Math.floor(free) : sourceHeight;
 }
 
-// Each measurement comes from Panorama, in the same logical units as the
-// available rectangle. A zero measurement is pending, never a successful fit.
+// Wrapped heights are valid only at the width used by the measuring label.
+// A category with several lines of native prose can be much taller than
+// an ordinary item header. Use that space without growing the strip.
 function readableTextPlan(kind, w, h, samples) {
     if (!(w > 0 && h > 0) || !samples.length || samples.some(function (s) {
-        return !(s.width > 0 && s.single > 0 && s.wrap > 0);
+        return !(s.width > 0 && s.single > 0);
     })) return null;
     function plan(s, mode, height) { return {size:s.size, mode:mode, height:height}; }
     var last = samples[samples.length - 1], i;
@@ -34,9 +35,14 @@ function readableTextPlan(kind, w, h, samples) {
     }
     for (i = 0; i < samples.length; i++) {
         var row = samples[i];
-        if (row.wrap > row.single && row.wrap <= h && (kind === "overview" || row.wrap <= row.single * 2))
+        if (row.wrapWidth === w && row.wrap > row.single && row.wrap <= h)
             return plan(row, "wrap", row.wrap);
     }
     if (last.single > h || w < last.size * 2) return plan(last, "original", h);
+    // Leave the final visible line ellipsized when even the smallest
+    // measured size overflows. Keep the full result in the hover tooltip.
+    if (last.wrapWidth === w && last.wrap > h && h >= last.single * 2) {
+        return {size:last.size, mode:"more", multiline:true, height:Math.floor(h / last.single) * last.single};
+    }
     return plan(last, "more", last.single);
 }

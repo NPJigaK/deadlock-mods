@@ -143,7 +143,7 @@ Do not report completion while loading or verification is pending.
 
 ### Long text
 
-**Future work.** Beta 3 shows a complete field or its original.
+**Future work.** The beta shows a complete field or its original.
 
 Start with whole-field measurements, then try progressive display in the
 overview. The target extends to long category descriptions and long item
@@ -205,9 +205,13 @@ Keep one-click toggling, settings and status available at each ready size.
 Reserve stable widths for both modes and status icons. Avoid oscillating at
 breakpoints or measuring the entire layout every frame.
 
-For headings, try native text size first, then modest shrinkage, then up
-to two lines within existing room. Ellipsize only as a last resort and
-expose full text on hover. Wrap overviews and note tooltips naturally.
+Measure translated headings and descriptions at their final width. Use
+spare width, wrapping and modest font adjustments before truncating. A
+heading and its description may stack when the full pair fits. A section
+without items may use the empty area below its header. Keep native item
+positions, controls and badges intact. If the text still overflows,
+ellipsize the last visible line and show the full text on hover. Wrap
+overviews and note tooltips naturally.
 Keep the reading position stable as text or indicators change.
 
 While scrolling, continue eligible work, caching and priority updates.

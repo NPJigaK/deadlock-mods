@@ -8,7 +8,7 @@ title, and the game's own item descriptions stay intact.
 
 ## Current status
 
-**0.1.0-beta.3 · December 18, 2026 · player package pending publication.**
+**0.1.0-beta.4 · December 18, 2026 · player package pending publication.**
 [Install and use the mod](distribution/PLAYER.md) · [Build a ZIP](distribution/PACKAGE.md) ·
 [Report a bug](https://github.com/NPJigaK/deadlock-mods/issues) · [Contribute](../../CONTRIBUTING.md)
 
@@ -35,8 +35,9 @@ before you play.
   [ADR 0008](../../adrs/0008-bound-build-translator-beta-work-and-storage.md)
   explains the 30-day model expiry request and the beta's limits.
 
-[In-game checks](distribution/PACKAGE.md#beta-3-checks) cover two launches
-and one private CPU match on a single Windows setup. See the
+[Beta 4 layout checks](distribution/PACKAGE.md#beta-4-checks) cover four builds
+in the Hideout. [Beta 3 checks](distribution/PACKAGE.md#beta-3-checks) cover
+restarting and a private CPU match on the same Windows PC. See the
 [listing copy](distribution/GAMEBANANA.md), [engine guide](distribution/runtime/README.md)
 and [follow-up tasks](https://github.com/NPJigaK/deadlock-mods/issues/17).
 For bug reports, use an example you wrote and include the game and mod

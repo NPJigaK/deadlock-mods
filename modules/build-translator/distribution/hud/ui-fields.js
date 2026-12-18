@@ -10,6 +10,22 @@ function uiInput(text) {
     try { return encodeURIComponent(text).length <= 10800; } catch (_) { return false; }
 }
 
+// Only a card with no items can display text past its native header.
+// Look at direct children so a nested item cannot supply either panel.
+function uiProseOverlay(header) {
+    var category = header.GetParent(), mods, overlay;
+    if (!category || !category.IsValid() || !category.visible ||
+        category.actuallayoutheight <= header.actuallayoutheight) return;
+    for (var i = 0; i < category.GetChildCount(); i++) {
+        var p = category.GetChild(i);
+        if (p.id === "ModsContainer") mods = p;
+        else if (p.id === "Overlay") overlay = p;
+        else if (p !== header && p.visible && p.actuallayoutwidth > 0 && p.actuallayoutheight > 0) return;
+    }
+    if (mods && mods.IsValid() && !mods.GetChildCount() && overlay && overlay.IsValid() &&
+        overlay.visible && overlay.actuallayoutheight > 0 && overlay.actuallayoutwidth > 0) return overlay;
+}
+
 function uiVisibleFields(area, box, preview, raw) {
     var result = [], groups = [];
     function valid(p) { return p && p.IsValid() && p.visible && p.actuallayoutheight > 0; }
@@ -19,10 +35,11 @@ function uiVisibleFields(area, box, preview, raw) {
         var labels = parent.FindChildrenWithClassTraverse(cls);
         return labels && labels.length === 1 ? labels[0] : null;
     }
-    function add(panel, kind, order) {
+    function add(panel, kind, order, strip) {
         if (!valid(panel)) return;
         var pos = uiPoint(panel);
-        if (!(pos.y < bottom && pos.y + panel.actuallayoutheight > top && Math.abs(pos.x) < 100000)) return;
+        if (Math.abs(pos.x) >= 100000 ||
+            !strip && !(pos.y < bottom && pos.y + panel.actuallayoutheight > top)) return;
         var source = raw(panel);
         if (uiInput(source)) result.push({panel:panel, kind:kind, source:source, order:order});
     }
@@ -34,14 +51,21 @@ function uiVisibleFields(area, box, preview, raw) {
             var header = parent.FindChildTraverse("BuildCategoryHeader");
             if (!valid(header)) continue;
             var pos = uiPoint(header);
-            if (pos.y >= bottom || pos.y + header.actuallayoutheight <= top) continue;
+            if (pos.y >= bottom) continue;
+            // A wrapped translation can still be on screen after the
+            // source baseline or even the whole heading has scrolled off.
+            if (pos.y + header.actuallayoutheight <= top) {
+                if (pos.y + parent.actuallayoutheight <= top) continue;
+                var overlay = uiProseOverlay(header);
+                if (!overlay || uiPoint(overlay).y + overlay.actuallayoutheight <= top) continue;
+            }
             groups.push({x:Math.round(pos.x), y:Math.round(pos.y), header:header, index:i + 1});
         }
     }
     groups.sort(function (a,b) { return a.y - b.y || a.x - b.x || a.index - b.index; });
     groups.forEach(function (group) {
-        add(group.header.FindChildTraverse("BuildCategoryName"), "heading", group.index);
-        add(one(group.header, "CategoryDescription"), "description", group.index);
+        add(group.header.FindChildTraverse("BuildCategoryName"), "heading", group.index, true);
+        add(one(group.header, "CategoryDescription"), "description", group.index, true);
     });
     return result;
 }

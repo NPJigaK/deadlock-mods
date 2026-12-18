@@ -125,3 +125,34 @@ a full offline game restart, an exact expiry time, a frame-time improvement
 or translation quality across languages. The [timing screen](../evaluation/webgpu/PRIORITY-LATENCY.md)
 uses authored examples with the game closed. Keep uncertain previews,
 translation errors and timing limitations visible in the [listing](GAMEBANANA.md).
+
+## Beta 4 checks
+
+On December 18, 2026 the `0.1.0-beta.4` ZIP contained one 235,186-byte
+VPK and 35 text files. The engine, model and translation cache format
+are unchanged from beta 3.
+
+| Artifact | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Build-Translator-0.1.0-beta.4.zip | 184,811 | `cb612bd121f151b02dbdb3db37dafeba3f8e35e0ab7f238f40f687915e528f28` |
+| build_translator_dir.vpk | 235,186 | `ea032ba0262c234823f1d3000d1ed3885ee78fdacd14f63f8e9f1974489c1ac9` |
+
+The VPK extracted from this ZIP ran in a temporary slot in Deadlock 6913
+on Windows at 1920 × 1080 with a Japanese UI, a 144 FPS cap and three
+other mods. The following checks covered four builds in the Hideout,
+both in the build browser and the equipped shop view.
+
+- Scroll to long, text-only sections. Two builds showed all three
+  paragraphs without hover. The shop used 7, 6 and 4 lines in one build
+  and 7, 7 and 4 in the other. The surrounding item rows stayed in place.
+- Switch to a build with optional categories. A heading used the free
+  space beside the badge. A narrow heading and description above items
+  still required hover to read both in full. Switching to Original and
+  back preserved the item positions.
+- Switch to a build with empty headings, then return to the first build.
+  The empty rows stayed empty and the original paragraphs reappeared.
+
+The game exited normally. The previous VPK was restored and verified by
+size and SHA-256. Beta 4 was not installed through DMM. The private CPU
+match and restart results above apply to beta 3. This layout check does
+not establish fit for every resolution, build or language.

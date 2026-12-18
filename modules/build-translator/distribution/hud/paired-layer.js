@@ -16,6 +16,7 @@ function pairedSlot(g, others) {
 
 function createPairedLayer($, hud) {
     var base = uiPaintLayer($), rows = [], view, scope, popup, canvas;
+    var started, host;
     function valid(p) { return p && p.IsValid(); }
     function shown(p) { return valid(p) && p.visible && p.actuallayoutwidth > 0 && p.actuallayoutheight > 0; }
     function remove(p) { if (valid(p)) { p.visible = false; p.DeleteAsync(0); } }
@@ -35,6 +36,7 @@ function createPairedLayer($, hud) {
     function drop(row) {
         row.entries.forEach(function (e) {
             if (e.probes) e.probes.forEach(function (p) { remove(p.line); });
+            e.wraps.forEach(function (fit) { fit.lines.forEach(remove); });
             dropLabel(e);
         });
     }
@@ -49,7 +51,7 @@ function createPairedLayer($, hud) {
     function attached(e) {
         var p = e.field.panel;
         return shown(p) && shown(e.parent) && p.GetParent() === e.parent && p.text === e.field.source &&
-            (!e.label || valid(e.label) && e.label.visible && e.label.GetParent() === e.parent);
+            (!e.label || valid(e.label) && e.label.visible && e.label.GetParent() === e.row.surface);
     }
     function stale() {
         return base.stale() || rows.some(function (row) {
@@ -79,11 +81,27 @@ function createPairedLayer($, hud) {
             return box.panel === b[i].panel && g.x === other.x && g.y === other.y && g.w === other.w && g.h === other.h;
         });
     }
+    // A prose-only category can have an empty item area below the header.
+    // Use its aligned overlay only while it contains no cards or controls.
+    // Never change the flow, clipping or hit regions of the native panels.
+    function proseSpace(header, size, boxes, fields, old) {
+        if (boxes.length !== fields.length) return;
+        var overlay = uiProseOverlay(header);
+        if (!overlay ||
+            overlay.actualuiscale_x !== header.actualuiscale_x || overlay.actualuiscale_y !== header.actualuiscale_y) return;
+        for (var j = 0; j < overlay.GetChildCount(); j++) {
+            var child = overlay.GetChild(j);
+            if (shown(child) && !(old && old.entries.some(function (e) { return e.label === child; }))) return;
+        }
+        var g = local(overlay, header);
+        if (Math.abs(g.x) > 1 || Math.abs(g.y) > 1 || Math.abs(g.w-size.w) > 1 || g.h <= size.h+4) return;
+        return {panel:overlay, height:g.h-4};
+    }
     // Read siblings once per header. Badges and untranslated fields retain
     // their entire native hit areas, even if the queue has skipped them.
-    function makeRow(parent, fields, boxes, size) {
+    function makeRow(parent, fields, boxes, size, spare) {
         var row = {parent:parent, boxes:boxes, size:size, scale:parent.actualuiscale_x || 1,
-            entries:[], dirty:true, advance:0};
+            surface:spare ? spare.panel : parent, extra:spare && spare.height, entries:[], dirty:true, advance:0};
         fields.forEach(function (field) {
             var box = boxes.filter(function (b) { return b.panel === field.panel; })[0];
             if (!box) return;
@@ -94,8 +112,8 @@ function createPairedLayer($, hud) {
             g = pairedSlot(g, others);
             if (g.w < 1) return;
             var w = Math.min(size.w - g.x, readingWidth(g.x, g.w, size.w, others));
-            row.entries.push({field:field, parent:parent, g:g, row:row, before:w, limit:size.w-6,
-                room:Math.min(size.h, readingHeight(field.kind, g.h, size.h, 0)), siblings:others});
+            row.entries.push({field:field, parent:parent, g:g, row:row, before:w, limit:size.w-6, wraps:[],
+                room:row.extra || Math.min(size.h, readingHeight(field.kind, g.h, size.h, 0)), siblings:others});
         });
         // Partial geometry can otherwise leave one translated entry borrowing
         // space from an invalid sibling, or keep retrying probes every tick.
@@ -114,7 +132,7 @@ function createPairedLayer($, hud) {
         p.text = e.field.translation;
         return p;
     }
-    function measure(e, host) {
+    function probe(e, size, width) {
         if (!canvas) {
             canvas = $.CreatePanel("Panel", host, "");
             canvas.hittest = canvas.hittestchildren = false;
@@ -122,11 +140,21 @@ function createPairedLayer($, hud) {
             canvas.style.width = "1840px";
             canvas.style.height = "960px";
         }
-        e.probes = stripSizes(e.field.kind, e.row.scale).map(function (size) {
-            var p = label(canvas, e, size);
-            p.style.color = "#00000000";
-            p.style.width = p.style.height = "fit-children";
-            return {line:p, size:size};
+        var p = label(canvas, e, size);
+        p.style.color = "#00000000";
+        p.style.whiteSpace = width ? "normal" : "nowrap";
+        p.style.width = width ? width + "px" : "fit-children";
+        p.style.height = "fit-children";
+        started = true;
+        return p;
+    }
+    function measure(e) {
+        var sizes = stripSizes(e.field.kind, e.row.scale);
+        // Keep the last size out of ordinary one-line allocation. Only
+        // adopt it if it can replace an ellipsis with the entire string.
+        sizes.push(13);
+        e.probes = sizes.map(function (size) {
+            return {line:probe(e, size), size:size};
         });
         e.at = Date.now();
         e.tries = 0;
@@ -136,8 +164,9 @@ function createPairedLayer($, hud) {
         var samples = e.probes.map(function (probe) {
             if (!shown(probe.line)) return {size:probe.size};
             var g = local(probe.line, canvas);
-            return {size:probe.size, width:g.w, single:g.h, wrap:g.h};
+            return {size:probe.size, width:g.w, single:g.h};
         });
+        if (e.room < 72 || e.row.entries.length > 1) e.compact = samples.pop();
         var plan = readableTextPlan(e.field.kind, e.before, e.room, samples);
         if (!plan && ++e.tries < 4) return;
         e.probes.forEach(function (p) { remove(p.line); });
@@ -147,26 +176,62 @@ function createPairedLayer($, hud) {
         e.original = plan;
         e.row.dirty = true;
     }
+    // Only measure wrapping when the single line actually overflows. Keep
+    // the measurements on this mounted row, never in the translation cache.
+    function samplesAt(e, width) {
+        var samples = e.samples;
+        if (width < 1 || !samples.some(function (s) {
+            return s.width > width && e.room > s.single + 2;
+        })) return samples;
+        var fit = e.wraps.filter(function (f) { return f.width === width; })[0];
+        if (!fit) {
+            fit = {width:width, tries:0, lines:samples.map(function (s) {
+                return s.width > width && e.room > s.single + 2 ? probe(e, s.size, width) : null;
+            })};
+            e.wraps.push(fit);
+        }
+        return fit.samples || samples;
+    }
+    function collectWrap(e, fit) {
+        if (!fit.lines.length) return;
+        if (fit.lines.some(function (p) { return p && !shown(p); }) && ++fit.tries < 4) return;
+        fit.samples = e.samples.map(function (s, i) {
+            var p = fit.lines[i];
+            if (!shown(p)) return s;
+            var g = local(p, canvas);
+            if (Math.abs(g.w - fit.width) > 1) return s;
+            return {size:s.size, width:s.width, single:s.single, wrap:g.h, wrapWidth:fit.width};
+        });
+        fit.lines.forEach(remove);
+        fit.lines = [];
+        e.row.dirty = true;
+    }
+    function fitEntry(e) {
+        if (!e.plan || e.plan.mode !== "more") return;
+        var w = e.w - e.leadOffset;
+        e.plan = readableTextPlan(e.field.kind, w, e.room, samplesAt(e, w));
+    }
     function hint(e) { return e.combined || stripLiteral(e.field.translation); }
     function draw(e) {
         if (!e.plan || e.plan.mode === "original") { dropLabel(e); return; }
         var plan = e.plan, native = e.field.panel;
-        var x = e.g.x + e.shift + e.leadOffset, y = Math.max(0, Math.floor((e.row.size.h-plan.height)/2));
+        var x = e.g.x + e.shift + e.leadOffset;
+        var y = e.top === undefined ? Math.max(e.row.extra ? 2 : 0, Math.floor((e.row.size.h-plan.height)/2)) : e.top;
         var width = Math.min(e.w - e.leadOffset, plan.mode === "single" ? e.samples[0].width + 5 : e.w);
         if (!e.label) {
-            var target = e.label = label(e.parent, e, plan.size);
+            var target = e.label = label(e.row.surface, e, plan.size);
             target.hittest = true;
             target.SetPanelEvent("onmouseover", function () {
                 if (target !== e.label || popup === e || rows.indexOf(e.row) < 0 || stale()) return;
+                if (view.owner === "active" && e.row.extra && e.plan.mode === "wrap" &&
+                    !e.combined && e.row.entries.length === 1) return;
                 leave();
                 popup = e;
                 $.DispatchEvent("UIShowTextTooltip", target, hint(e));
-
             });
             target.SetPanelEvent("onmouseout", function () { if (popup === e && target === e.label) leave(); });
             e.opacity = native.style.opacity || (e.field.kind === "heading" ? "1" : "0.6");
             native.style.opacity = "0";
-
         }
         var s = e.label.style;
         s.position = x + "px " + y + "px 0px";
@@ -174,41 +239,56 @@ function createPairedLayer($, hud) {
         s.height = plan.height + "px";
         s.fontSize = plan.size + "px";
         s.color = e.field.kind === "heading" ? "#FFEFD7" : "#E7DCCA";
+        if (e.row.extra) s.textShadow = "0px 1px 2px #00000094";
+        s.whiteSpace = plan.mode === "wrap" || plan.multiline ? "normal" : "nowrap";
         s.textOverflow = plan.mode === "more" ? "ellipsis" : "clip";
         e.end = x + width;
     }
     function layout(row) {
         if (!row.dirty) return;
-        row.dirty = row.held = false;
+        row.dirty = false;
         var entries = row.entries, h = entries[0], d = entries[1];
         var pair = h && d && h.field.kind === "heading" && d.field.kind === "description" &&
             h.field.order === d.field.order;
         var held = popup && popup.row === row ? popup : null;
+        // Crossing directly from one translated label to its neighbor
+        // must not snap the first one back underneath the new hover.
+        if (pair && held && row.held && row.held !== held && h.label && d.label) {
+            row.held = held;
+            return;
+        }
+        row.held = null;
         entries.forEach(function (e) {
             if (e === held) return;
             e.shift = e.leadOffset = 0;
+            e.top = undefined;
             e.shared = e.shortened = false;
             e.combined = null;
             e.w = e.before;
             e.plan = e.original;
+            fitEntry(e);
         });
         if (pair && h.plan && d.plan) {
             var t = {pair:entries, first:row.first, initialAdvance:row.advance};
             if (held) {
                 // Do not resize, replace, or move the field under the pointer.
-                row.held = true;
+                row.held = held;
                 if (held === d) anchorHeld(t, point);
-                draw(held === h ? d : h);
+                var arriving = held === h ? d : h;
+                fitEntry(arriving);
+                if (rowPending(row)) return;
+                draw(arriving);
                 var text = pairedHint(h, d, held.label);
                 if (text && text !== held.combined) {
                     h.combined = d.combined = text;
                     $.DispatchEvent("UIShowTextTooltip", held.label, text);
-
                 }
                 return;
             }
-            pairStripEntries(entries);
+            pairStripEntries(entries, samplesAt);
             anchorFinal(t);
+        } else if (entries.length === 1 && h !== held && h.plan && h.plan.mode === "more") {
+            fitAfterOptional(h, samplesAt);
         } else if (pair) {
             if (d.plan) {
                 row.first = d;
@@ -217,11 +297,28 @@ function createPairedLayer($, hud) {
                 row.first = h;
                 if (h.plan.mode === "more") {
                     var w = Math.min(h.w, d.g.x-h.g.x-11);
-                    if (w >= 2*h.plan.size) h.w = w;
+                    if (w >= 2*h.plan.size && w !== h.w) {
+                        h.w = w;
+                        fitEntry(h);
+                    }
                 }
             }
         }
-        entries.forEach(draw);
+        // A follow-up frame will use the real line breaks. Do not briefly
+        // show an ellipsis or move a completed label while probes settle.
+        if (!rowPending(row)) {
+            if (!held) {
+                entries.forEach(fitCompactLine);
+                if (pair && h.plan && d.plan && h.plan.mode !== "more" && d.plan.mode !== "more")
+                    h.combined = d.combined = null;
+            }
+            entries.forEach(draw);
+        }
+    }
+    function rowPending(row) {
+        return row.entries.some(function (e) {
+            return e.wraps.some(function (fit) { return fit.lines.length; });
+        });
     }
     function busyField(busy, row) {
         var box = row.boxes.filter(function (b) { return b.panel === busy.panel; })[0];
@@ -236,12 +333,12 @@ function createPairedLayer($, hud) {
     }
     function category(f) { return f.kind === "heading" || f.kind === "description"; }
     function paint(display, busy, v, visible, nextScope) {
-        var measured = false;
+        started = false;
         if (view && (nextScope !== scope || view.owner !== v.owner || view.detail !== v.detail ||
             view.box !== v.box || view.root !== v.root || stale())) clear();
         view = v;
         scope = nextScope;
-        var host = v.owner === "preview" ? v.root : hud.FindChildTraverse("CitadelHudHeroShop");
+        host = v.owner === "preview" ? v.root : hud.FindChildTraverse("CitadelHudHeroShop");
         var groups = [], next = [], pending = 0;
         function result(f) {
             return display.filter(function (item) {
@@ -261,7 +358,9 @@ function createPairedLayer($, hud) {
             var parent = group.parent, fields = group.fields, size = local(parent, parent);
             var row = rows.filter(function (r) { return r.parent === parent; })[0];
             var boxes = nativeBoxes(parent, row);
+            var spare = proseSpace(parent, size, boxes, fields, row);
             if (row && (row.size.w !== size.w || row.size.h !== size.h || row.scale !== (parent.actualuiscale_x || 1) ||
+                row.surface !== (spare ? spare.panel : parent) || row.extra !== (spare && spare.height) ||
                 !sameBoxes(row.boxes, boxes) || row.entries.length !== fields.length ||
                 row.entries.some(function (e, i) {
                     var a = e.field, b = fields[i];
@@ -274,7 +373,7 @@ function createPairedLayer($, hud) {
             }
             if (!fields.some(function (f) { return f.translation; }) &&
                 !(busy && busy.panel.GetParent() === parent)) return;
-            if (!row) row = makeRow(parent, fields, boxes, size);
+            if (!row) row = makeRow(parent, fields, boxes, size, spare);
             if (!row) {
                 if (busy && busy.panel.GetParent() === parent) busy = null;
                 return;
@@ -285,12 +384,13 @@ function createPairedLayer($, hud) {
                 if (!hit) return;
                 if (e.at === undefined) {
                     e.field = hit;
-                    measure(e, host);
-                    measured = true;
+                    measure(e);
                 } else collect(e);
+                e.wraps.forEach(function (fit) { collectWrap(e, fit); });
                 if (e.probes) pending++;
             });
             layout(row);
+            if (rowPending(row)) pending++;
             if (busy && busy.panel.GetParent() === parent) busy = busyField(busy, row);
         });
         rows.forEach(function (row) { if (next.indexOf(row) < 0) drop(row); });
@@ -299,7 +399,7 @@ function createPairedLayer($, hud) {
         base.paint(display.filter(function (f) { return !category(f); }), busy);
         // Only a new set of probes needs a prompt follow-up. A missing
         // layout retries at the usual cadence, without a polling loop.
-        return measured;
+        return started;
     }
     return {paint:paint, clear:clear, stale:stale, visible:function () { return rows.length > 0 || base.visible(); }};
 }

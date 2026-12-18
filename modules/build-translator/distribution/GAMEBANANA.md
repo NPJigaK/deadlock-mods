@@ -14,6 +14,7 @@ Read public builds in your language, right in the Deadlock shop. Open a build in
 2. Open the shop in the Hideout. The original stays readable while the small progress bar fills. Setup can take a while and may affect frame times.
 3. The translation language follows the game language when supported. Use the arrow beside the switch to choose a different language. Controls appear in English or Japanese.
 4. Switch to Original whenever you want to check a detail. Choose Translated to return to the saved text.
+5. Long category text wraps in the existing space. Hover over any shortened heading or description to read the rest.
 
 ## READ BEFORE A MATCH
 
@@ -27,7 +28,7 @@ If the first Public Builds preview shows “Select another build” or the switc
 
 ## UPDATE OR REMOVE
 
-Disable any previous version before enabling this one. Go online once for updated engine files. An unchanged verified model can be reused. Earlier saved translations may need to be generated again.
+Disable any previous version before enabling this one. Beta 4 can reuse beta 3's engine, verified model and saved translations. Earlier versions may need to retrieve updated engine files and regenerate old translations.
 
 To uninstall, close Deadlock and remove the mod in DMM. Manual users can remove the VPK they installed. The browser is asked to expire the model 30 days after its storage was last opened. Cleanup timing depends on the browser. Other cached files, settings and translations can remain. After a long break or storage eviction, setup may run again.
 

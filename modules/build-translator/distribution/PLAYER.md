@@ -1,4 +1,4 @@
-# Build Translator 0.1.0-beta.3
+# Build Translator 0.1.0-beta.4
 
 Read player-written Deadlock build notes in your chosen language. A compatible
 WebGPU device, recent embedded browser and sufficient free disk space are required.
@@ -38,7 +38,9 @@ Not every language, script or translation direction has been checked in game.
 If you see "Select another build" or a missing switch on the first Public
 Builds preview, select a different row, then return to the row you want.
 You can keep your equipped build. If the list is still loading, wait for it to settle.
-Hover a shortened heading to see its full text.
+Long translations wrap in the available space. Sections without items
+can also use the space below the heading. If a heading or description
+still ends in an ellipsis, hover over it to read the full text.
 
 Use Original to check details. Translation can reverse conditions, miss
 negations or confuse what to buy, sell or swap. Some long or ambiguous fields
@@ -49,9 +51,10 @@ and show only translations it already has. Unrecognized states can pause work.
 
 ## Updating, storage and removal
 
-Disable the previous version in DMM before enabling this one. Launch the
-new version online once for its engine files. The verified model can be
-reused. Older translations will be recomputed under the new checks.
+Disable the previous version in DMM before enabling this one. Beta 4
+uses the same engine, model and translation cache as beta 3. Earlier
+versions may need internet access for updated engine files and may
+regenerate old translations.
 
 The browser saves the model in a dedicated storage bucket. This build requests
 expiry 30 days after the last time it opens that storage. Your browser controls
