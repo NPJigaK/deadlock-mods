@@ -370,10 +370,25 @@ and translations. The HTTPS check verified the same 19 engine files as
 beta 8. The ZIP contains one VPK and 56 text files. All three VPK resources
 matched their sources by size and SHA-256 after extraction.
 
-These checks covered the packaged code and simulated panels. No live game,
-DMM or model session was run for beta 9. In the Hideout, verify the
-shortened names in headings and reverse the wheel while the overview is
-clipped. Watch the first item row during the transition.
+The player ZIP below was also installed through DMM on Windows with
+Deadlock 6913, three other mods, a 1920 × 1080 display and a 144 FPS cap.
+The installed VPK matched the ZIP entry by size and SHA-256. In the
+Hideout, we checked English, Japanese, Russian and Simplified Chinese
+with the game UI and translation target set to the same language for
+each check. A manually selected target survived a restart with a
+different UI language.
+
+In Japanese, we switched a public preview and an equipped item's note
+between the original and the translation. One negative purchase instruction
+and one conditional alternative retained their meaning. Hovering over a
+shortened heading revealed the full localized item name. The overview
+stayed above the first item row in the frames we checked after reversing
+the scroll direction. We did not record every frame.
+
+The first public preview sometimes needed another selection. We also
+saw mistranslated advice, including a missed instruction to sell.
+These Hideout checks used an existing model and do not establish overall
+translation quality, clean-install behavior or match performance.
 
 | Artifact | Bytes | SHA-256 |
 | --- | ---: | --- |

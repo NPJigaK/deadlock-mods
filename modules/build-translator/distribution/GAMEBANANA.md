@@ -5,14 +5,14 @@ Read public builds in your language, right in the Deadlock shop. Open a build in
 ## BEFORE YOU INSTALL
 
 - Install one VPK. First use automatically downloads the engine and a model of about 1.91 GB. Allow extra space for setup and saved translations.
-- You need internet access for setup, a WebGPU-capable GPU and working storage in the game's embedded browser. Earlier betas were tested on Windows.
+- You need internet access for setup, a WebGPU-capable GPU and working storage in the game's embedded browser. We tested beta 9 in the Hideout on Windows.
 - Translation runs on your PC with Tencent Hy-MT3 1.8B Q8_0. The mod sends no build text to a translation service. The engine host and Hugging Face receive normal download requests.
 
 ## GET STARTED
 
 1. Close Deadlock. In Deadlock Mod Manager, go to Mods Library → Add mods → Add Local Mod. Select the ZIP, choose HUD and enable Build Translator. Use Launch modded.
 2. Open the shop in the Hideout. The original stays readable while the small progress bar fills. Setup can take a while and may affect frame times.
-3. The translation language follows the game language when supported. Use the arrow beside the switch to choose a different language. Settings, the switch and tooltips follow the game's language. The mod includes 18 interface locales and uses English for unrecognized languages.
+3. The translation language defaults to the game's language when supported. Use the arrow beside the switch to choose another language. Your choice survives restarts, even if you change the game's language. The switch, settings and tooltips follow the game UI, with 18 interface languages and English as the fallback.
 4. The switch shows the current view. Click it to see the original, then click again to return to the translation.
 5. Long category text wraps in the existing space. To keep item buttons in place, longer translations may end in an ellipsis. Hover over the shortened text to read it in full.
 6. Recognized English item, hero and ability names follow the game's display language. Capitalization and spacing do not matter. The mod also recognizes four reviewed spellings, "T Pulse", "Weapon Shield", "Enchanter Emblem" and "Enchanters Emblem". It uses nearby words to distinguish names from ordinary English.
@@ -37,7 +37,8 @@ To uninstall, close Deadlock and remove the mod in DMM. Manual users can remove 
 
 ## FEEDBACK AND CREDITS
 
-Report issues or contribute at https://github.com/NPJigaK/deadlock-mods
-Include your game version, mod version, target language and a short example you wrote. Please leave out player names, build IDs, private text and logs.
+Tell us about a translation that changed what to buy, sell or skip. You can also suggest a common spelling of an item name, improve the interface in your language or report a layout issue. Use a short example you wrote and include the mod and game versions, language pair and shop view. Leave out player names, build IDs, private text and logs.
+
+[Report an issue](https://github.com/NPJigaK/deadlock-mods/issues) · [Contribute to Build Translator](../README.md#contribute)
 
 Model by Tencent. Powered by wllama, llama.cpp and hash-wasm. Source and notices are included in the ZIP. This is an unofficial mod and is not affiliated with Valve.
