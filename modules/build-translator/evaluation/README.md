@@ -8,6 +8,23 @@ and [seven-language timing screen](webgpu/PRIORITY-LATENCY.md). These checks
 do not certify a language pair. Earlier experiments and proposed comparisons
 below remain useful for future model or UI changes.
 
+## Check capture gaps
+
+Use [frame_intervals.py](frame_intervals.py) with two simultaneous PresentMon
+CSV captures of the same Deadlock DXGI swap chain recorded with `--qpc_time_ms`.
+Keep traces local. From this directory, run the synthetic tests and substitute
+a QPC start time covered by both files in the example below.
+
+```sh
+python -B -m unittest test_frame_intervals
+python -B frame_intervals.py first.csv second.csv --start-qpc-ms 100000 --duration-ms 20000
+```
+
+Compare each trace with the combined intervals. A gap that disappears can
+indicate a missed event in one capture. A shared gap alone cannot establish
+a visible stutter or attribute it to a mod. Compare separate runs with and
+without the mod at the same FPS cap and the same point in the first Hideout visit.
+
 ## Official names
 
 Check the [beta 8 results](../distribution/PACKAGE.md#beta-8-checks) and
