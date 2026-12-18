@@ -206,3 +206,14 @@ the scan or before commit preserved all 3,840 entries. At 4,096 the next
 write was deferred, saved after cleanup, then read after reopening. The
 offline check also read a saved translation with the model unloaded.
 These checks do not measure frame times or confirm in-game storage timing.
+
+The beta 6 engine has a new immutable path. The HTTPS checks verified the
+size, SHA-256, response type and scope for all 19 assets on each of the
+three retained paths. The local player archive contains one VPK and 53
+text files. Re-extracting the three VPK resources reproduced their sizes
+and digests. This candidate has not been published as a player release.
+
+| Artifact | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Build-Translator-0.1.0-beta.6.zip | 228,123 | `6dd6854014a3aafd9bf46ce418d110225cd96271bc7f82713eabd6f8483dfa42` |
+| build_translator_dir.vpk | 283,578 | `103866d88c045a8b9d140c13502c53dec9a2b5c91d7c9fe16f14bfc2cfe2743f` |
