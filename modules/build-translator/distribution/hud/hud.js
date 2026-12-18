@@ -5,7 +5,7 @@ function startBuildTranslatorHud($, options) {
     var life = createMatchLifecycle(), layer = createPairedLayer($, hud);
     var browser = createDemandBrowser($, hud, options, changedTarget);
     var runner = createDemandRunner(browser), access, safe = false;
-    var idle = false;
+    var idle = false, painted = false, healthySince = null;
     var slot, previewRoot, previewControls, shopControls, currentMode = "";
     var translated = true, interacted = false, owner = "";
     var hintSince = null, showingHint = false;
@@ -15,10 +15,11 @@ function startBuildTranslatorHud($, options) {
     function has(p, name) { return live(p) && p.BHasClass(name); }
     function clearDrawing() { drawn = null; layer.clear(); }
     function hide() {
-        if (slot) slot.hide();
+        var previous = slot;
         slot = null;
         showingHint = false;
         clearDrawing();
+        if (previous) previous.hide();
     }
     function changedTarget() {
         // A reply or click cannot carry a result to a different target, on
@@ -134,7 +135,8 @@ function startBuildTranslatorHud($, options) {
             browser.tick(false);
         } else {
             browser.tick(true);
-            browser.resume();
+            // A failing panel must not cause repeated model unload/reload cycles.
+            if (!errors) browser.resume();
         }
         if (!access.display) { inactive(now, "unknown"); return 0.1; }
         var shop = hud.FindChildTraverse("CitadelHudHeroShop");
@@ -149,6 +151,7 @@ function startBuildTranslatorHud($, options) {
         var v = reader.view(shop, reader.equipped(shop)), note = reader.note();
         if (!v) { inactive(now, "covered", note); return 0.08; }
         var state = gate.observe(v, note, now);
+        var replay = null;
         if (!state.stable) {
             runner.stop();
             if (state.retain && translated && owner === v.owner && !showingHint && resultScope(status)) {
@@ -160,7 +163,12 @@ function startBuildTranslatorHud($, options) {
                 watchDrawing(v);
                 return pending ? 0.012 : 0.05;
             }
-            if (state.selectAnother && v.owner === "preview") {
+            if (state.replay && owner === "preview" && currentMode === v.detail && resultScope(status)) {
+                var seen = reader.visibleFields(v);
+                var saved = runner.recall(seen, resultScope(status));
+                if (saved.length) replay = {fields:seen, saved:saved};
+            }
+            if (state.selectAnother || state.replay && !replay) {
                 if (hintSince === null) hintSince = now;
                 if (now - hintSince >= 500) {
                     var hintControl = controls(v);
@@ -168,14 +176,16 @@ function startBuildTranslatorHud($, options) {
                     clearDrawing();
                     owner = v.owner;
                     showingHint = true;
-                    slot.update({selectAnother:true});
+                    slot.update({selectAnother:true}, v);
                 } else hide();
                 return 0.05;
             }
             hintSince = null;
-            if (showingHint || v.loading || !v.ready || state.changed || owner !== v.owner) hide();
-            else clearDrawing();
-            return 0.05;
+            if (!replay) {
+                if (showingHint || v.loading || !v.ready || state.changed || owner !== v.owner) hide();
+                else clearDrawing();
+                return 0.05;
+            }
         }
         hintSince = null;
         showingHint = false;
@@ -183,16 +193,16 @@ function startBuildTranslatorHud($, options) {
         var control = controls(v);
         if (slot !== control) { hide(); slot = control; }
         owner = v.owner;
-        var fields = reader.fields(v, state.direction);
+        var fields = replay ? {visible:replay.fields} : reader.fields(v, state.direction);
         status = browser.status();
         if (status.phase === "ready") everReady = true;
         var failed = status.phase === "failed" || !!status.exhausted;
-        var cacheOnly = failed || status.manual || access.cacheOnly;
+        var cacheOnly = !!replay || failed || status.manual || access.cacheOnly;
         var preparing = status.phase !== "ready" && !cacheOnly;
         var languageReady = !status.targetPending && status.target !== "und";
         if (cacheOnly || !languageReady) fields.near = fields.background = [];
         fields.lookaheadMaxChars = 120;
-        fields.enabled = safe && !cacheOnly && languageReady && status.phase === "ready";
+        fields.enabled = safe && !errors && !cacheOnly && languageReady && status.phase === "ready";
         fields.preparing = (preparing && !cacheOnly) || status.targetPending;
         fields.ready = state.ready;
         fields.deferPreview = state.deferPreview;
@@ -203,7 +213,11 @@ function startBuildTranslatorHud($, options) {
         fields.cachedNote = state.cachedNote;
         fields.interacted = interacted;
         interacted = false;
-        var r = runner.step(fields, now), display = r.visible.slice();
+        // A relisted preview gets exact, in-memory text only. No pending
+        // replies, tooltip ownership, disk lookups or inference cross tabs.
+        var r = replay ? {visible:fields.translated ? replay.saved : [], hits:replay.saved.length,
+            total:replay.fields.length} : runner.step(fields, now);
+        var display = r.visible.slice();
         if (r.note) display.push({panel:r.note.field.panel, source:r.note.field.source,
             kind:"note", order:0, translation:r.note.text});
         slot.update({ready:status.phase === "ready" || cacheOnly && (everReady ||
@@ -211,23 +225,39 @@ function startBuildTranslatorHud($, options) {
             cacheOnly:cacheOnly, failed:failed, locked:failed || access.cacheOnly || status.targetPending || !languageReady,
             count:r.hits, total:r.total, misses:r.total > r.hits, target:status.target, needsChoice:status.needsChoice,
             targetPending:status.targetPending, targetSelectable:status.targetSelectable, persisted:status.persisted, selectionUnsaved:!status.persisted,
-            canRetry:(failed || status.manual && status.phase === "released" && access.allow && languageReady) && session()});
+            canRetry:(failed || status.manual && status.phase === "released" && access.allow && languageReady) && session()}, v);
         var measuring = layer.paint(display, r.busy, v, fields.visible, fields.scope, state.settling);
         watchDrawing(v);
+        painted = true;
         return measuring ? 0.012 : 0.06;
     }
     function tick() {
-        if (!live(hud)) return;
         var now = Date.now(), delay = 0.2;
-        idle = false;
+        idle = painted = false;
         try {
+            if (!live(hud)) return;
             delay = sample(now);
             browser.observeIdle(idle, now);
-            errors = 0;
+            // Selection settling can succeed on every pass before a bad
+            // toolbar throws. Only a full draw or a closed shop proves recovery.
+            if (errors && (idle || painted)) {
+                if (healthySince === null || now < healthySince) healthySince = now;
+                if (now - healthySince >= 300) errors = 0;
+            } else healthySince = null;
         }
         catch (_) {
-            try { inactive(now, "error"); } catch (_) { browser.pause(); }
-            if (++errors >= 5) return;
+            // A rebuilt shop can invalidate a handle in the middle of a
+            // sample. Revoke the old selection even if its UI cannot close.
+            safe = false;
+            access = hintSince = healthySince = null;
+            owner = "";
+            try { gate.observe(null, undefined, now); } catch (_) { gate = createDemandState(); }
+            try { hide(); } catch (_) {}
+            try { runner.stop(); } catch (_) {}
+            try { browser.pause(); } catch (_) {}
+            // Retain one poller, with a capped backoff until a clean sample.
+            errors = Math.min(5, errors + 1);
+            delay = Math.min(2, 0.2 * Math.pow(2, errors - 1));
         }
         $.Schedule(delay, tick);
     }

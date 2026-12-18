@@ -168,8 +168,7 @@ test("real controls expose language choice on first setup and stop old views whi
     assert.notEqual(p.note.style.opacity,"0");
 });
 
-function previewFixture(language, width = 640) {
-    const p = fixture(language);
+function attachPreview(p, width = 640) {
     const popup = panel(p.hud.FindChildTraverse("PopupManager"), "", "PopupPanel");
     popup.paneltype = "PopupBuildBrowser";
     const root = panel(popup, "HeroBuildSelector");
@@ -206,6 +205,12 @@ function previewFixture(language, width = 640) {
     function reads() { return p.commands.filter(c => c.action === "lookup"); }
     function controlPanel() { return bar.FindChildTraverse("BTTranslatorControls"); }
 
+    return {p, root, popup, text, select, show, visible, reads, controlPanel};
+}
+
+function previewFixture(language, width = 640) {
+    const f = attachPreview(fixture(language), width);
+    const {p, root, select, show, reads, controlPanel} = f;
     select("Test build", true);
     show("41", "Test build", "Equip boots.");
     p.advance(110);
@@ -223,7 +228,7 @@ function previewFixture(language, width = 640) {
     p.advance(220);
     p.reply("lookup", first.id, {texts:["ブーツを装備する。"]});
     root.classes.delete("BuildsLoading");
-    return {p, root, text, select, show, visible, reads, controlPanel};
+    return f;
 }
 
 // Exercise both the fast preview watcher and the slower HUD scheduler.
@@ -381,6 +386,306 @@ function scrollingShop(){
     assert.ok(label);
     return {p,first,second,move,label};
 }
+
+function switchVisible(root) {
+    const controls = root.FindChildTraverse("BTTranslatorControls");
+    return !!(controls?.visible && controls.FindChildTraverse("BTView").visible);
+}
+
+function assertHeading(native, translation) {
+    const labels = native.parent.children.filter(c=>c.text===translation && !c.dead && c.visible);
+    assert.equal(native.style.opacity, "0");
+    assert.equal(labels.length, 1);
+}
+
+// A pause caused by a HUD fault can be acknowledged independently of the
+// shop recovering. Supply the same gate and ready events as during setup.
+function advanceWithEngine(p) {
+    let cursor = p.commands.length;
+    return dt=>{
+        for(let elapsed=0;elapsed<dt;elapsed+=50){
+            p.advance(Math.min(50,dt-elapsed));
+            while(cursor<p.commands.length){
+                const command=p.commands[cursor++];
+                if(command.action==="pause")p.reply("gate",command.id,{blocked:false,manual:false,trip:"",
+                    ticket:"22222222-2222-2222-2222-222222222222"});
+                if(command.action==="resume")p.reply("phase",command.id,{phase:"ready",progress:1});
+            }
+        }
+    };
+}
+
+test("repeated reader faults leave originals visible and the equipped switch recovers with one poller",()=>{
+    const {p,first,second}=scrollingShop();
+    assertHeading(first,"序盤");
+    assertHeading(second,"終盤");
+    assert.ok(switchVisible(p.shop));
+    const find=p.hud.FindChildTraverse;
+    let failing=false, reads=0, faults=0;
+    p.hud.FindChildTraverse=function(id){
+        if(id==="BTIdentityOnly"){
+            reads++;
+            if(failing){faults++;throw Error("temporary reader failure");}
+        }
+        return find.call(this,id);
+    };
+    const advance=advanceWithEngine(p);
+    advance(600);
+    const normalReads=reads;
+    assert.ok(normalReads>0);
+    for(let cycle=0;cycle<2;cycle++){
+        failing=true;
+        for(let i=0;i<120 && faults<6;i++){
+            advance(100);
+            assert.notEqual(first.style.opacity,"0");
+            assert.notEqual(second.style.opacity,"0");
+            assert.equal(switchVisible(p.shop),false);
+        }
+        assert.ok(faults>=6,`polling stopped after ${faults} consecutive faults`);
+        failing=false;
+        faults=0;
+        advance(5000);
+        assert.ok(switchVisible(p.shop));
+        assertHeading(first,"序盤");
+        assertHeading(second,"終盤");
+        const before=reads;
+        advance(600);
+        assert.ok(reads-before>0 && reads-before<=normalReads+1,"one HUD poller after recovery");
+    }
+});
+
+test("a hidden browser and mismatched build identities cannot retain translations across shop handoffs",()=>{
+    const {p,first,second}=scrollingShop();
+    const {popup,text,select,show,visible,reads}=attachPreview(p);
+    const row=select("Preview",false);
+    row.data={BuildID:"63",Version:"2"};
+    show("74","Preview","Keep boots.");
+    p.shop.classes.add("gBrowsingBuilds");
+    p.advance(600);
+    assert.notEqual(first.style.opacity,"0");
+    assert.notEqual(second.style.opacity,"0");
+    assert.notEqual(text.style.opacity,"0");
+    assert.equal(visible(),false);
+    assert.equal(switchVisible(p.shop),false);
+    assert.equal(reads().length,0);
+    show("63","Preview","Upgrade armor.");
+    p.advance(600);
+    assert.equal(visible(),true);
+    assert.equal(decodeURIComponent(reads().at(-1).data),"Upgrade armor.");
+    p.reply("lookup",reads().at(-1).id,{texts:["防具を強化する。"]});
+    p.advance(250);
+    assertHeading(text,"防具を強化する。");
+    const translated=text.parent.children.find(c=>c.text==="防具を強化する。");
+    popup.visible=false;
+    p.advance(600);
+    assert.equal(visible(),false);
+    assert.equal(switchVisible(p.shop),false);
+    assert.notEqual(text.style.opacity,"0");
+    assert.ok(translated.dead || !translated.visible);
+    assert.notEqual(first.style.opacity,"0");
+    assert.notEqual(second.style.opacity,"0");
+    // The browser has closed but the game has not destroyed the popup.
+    p.shop.classes.delete("gBrowsingBuilds");
+    const mirror=p.hud.FindChildTraverse("BTIdentityOnly");
+    mirror.data.BuildID="74";
+    p.advance(600);
+    assert.equal(switchVisible(p.shop),false);
+    assert.notEqual(first.style.opacity,"0");
+    assert.notEqual(second.style.opacity,"0");
+    mirror.data.BuildID="41";
+    p.advance(800);
+    assert.ok(switchVisible(p.shop));
+    assertHeading(first,"序盤");
+    assertHeading(second,"終盤");
+});
+
+for(const operation of ["read","write"])test("a transient opacity "+operation+" fault cannot strand other headings during teardown",()=>{
+    const {p,first,second,label}=scrollingShop();
+    assertHeading(first,"序盤");
+    assertHeading(second,"終盤");
+    const other=second.parent.children.find(c=>c.text==="終盤");
+    const advance=advanceWithEngine(p);
+    let failing=true, opacity=first.style.opacity, faults=0;
+    Object.defineProperty(first.style,"opacity",{
+        get(){if(failing && operation==="read"){faults++;throw Error("temporary style read failure");}return opacity;},
+        set(value){if(failing && operation==="write"){faults++;throw Error("temporary style write failure");}opacity=value;}
+    });
+    // A native redraw may dispose of generated labels while the original
+    // fields are still mounted and retain their script-assigned opacity.
+    label.DeleteAsync();
+    other.DeleteAsync();
+    p.shop.classes.add("gEditingBuilds");
+    for(let i=0;i<12;i++){
+        advance(100);
+        assert.notEqual(second.style.opacity,"0");
+        assert.equal(switchVisible(p.shop),false);
+    }
+    assert.ok(faults>0);
+    failing=false;
+    advance(2000);
+    assert.notEqual(first.style.opacity,"0");
+    assert.notEqual(second.style.opacity,"0");
+    p.shop.classes.delete("gEditingBuilds");
+    advance(2000);
+    assert.ok(switchVisible(p.shop));
+    assertHeading(first,"序盤");
+    assertHeading(second,"終盤");
+});
+
+test("a replacement preview wins over a hidden sibling without borrowing its saved text",()=>{
+    const {p,popup,text}=scrollingPreview();
+    popup.classes.add("Hidden");
+    const next=attachPreview(p);
+    next.select("Another",false).data={BuildID:"52",Version:"2"};
+    next.show("52","Another","Buy armor.");
+    p.advance(800);
+    assert.equal(next.visible(),true);
+    assert.notEqual(text.style.opacity,"0");
+    assert.notEqual(next.text.style.opacity,"0");
+    assert.equal(decodeURIComponent(next.reads().at(-1).data),"Buy armor.");
+    next.popup.visible=false;
+    p.advance(800);
+    assert.equal(next.visible(),false);
+    assert.equal(switchVisible(p.shop),true);
+});
+
+test("native redraws cannot leave a hidden switch or empty overlays over the equipped build",()=>{
+    const {p,first,second,label}=scrollingShop();
+    const count=p.commands.length;
+    const buttons=p.shop.FindChildTraverse("ControlButtons");
+    const controls=buttons.FindChildTraverse("BTTranslatorControls");
+    controls.visible=false;
+    label.text="";
+    second.parent.children.find(c=>c.text==="終盤").actuallayoutwidth=0;
+    p.advance(350);
+    assert.ok(switchVisible(p.shop));
+    assertHeading(first,"序盤");
+    assertHeading(second,"終盤");
+    buttons.visible=false;
+    const replacement=panel(buttons.parent,"ControlButtons");
+    panel(replacement,"","InfoIcon");
+    p.advance(300);
+    assert.ok(controls.dead || !controls.visible);
+    assert.ok(switchVisible(replacement));
+    const old=buttons.parent.FindChildrenWithClassTraverse("BuildHeaderContainer")[0];
+    old.actuallayoutwidth=0;
+    old.parent.children.splice(old.parent.children.indexOf(old),1);
+    panel(buttons.parent,"","BuildHeaderContainer").actuallayoutwidth=900;
+    p.advance(300);
+    assert.ok(switchVisible(replacement));
+    assert.equal(p.commands.length,count);
+});
+
+test("a missing switch child can be replaced without losing the current translation",()=>{
+    const {p,first}=scrollingShop();
+    const old=p.shop.FindChildTraverse("BTTranslatorControls");
+    old.FindChildTraverse("BTThumb").DeleteAsync();
+    p.advance(400);
+    const row=p.shop.FindChildTraverse("BTTranslatorControls");
+    assert.notEqual(old,row);
+    assert.ok(old.dead && row.FindChildTraverse("BTThumb").visible);
+    assert.ok(switchVisible(p.shop));
+    assertHeading(first,"序盤");
+    row.FindChildTraverse("BTView").events.onactivate();
+    p.advance(400);
+    assert.notEqual(first.style.opacity,"0");
+});
+
+test("a persistent toolbar failure cannot cycle the model on partial samples",()=>{
+    const {p,first}=scrollingShop(), advance=advanceWithEngine(p);
+    const buttons=p.shop.FindChildTraverse("ControlButtons");
+    let failing=true, faults=0;
+    Object.defineProperty(buttons,"actuallayoutwidth",{get(){
+        if(failing){faults++;throw Error("invalid toolbar");}
+        return 150;
+    }});
+    const before=p.commands.length;
+    const count=key=>p.commands.slice(before).filter(c=>c.action===key).length;
+    advance(8500);
+    assert.equal(count("resume"),0);
+    assert.equal(count("pause"),1);
+    assert.ok(faults>=5 && faults<12);
+    assert.notEqual(first.style.opacity,"0");
+    failing=false;
+    advance(5000);
+    assert.equal(count("resume"),1);
+    assert.ok(switchVisible(p.shop));
+    assertHeading(first,"序盤");
+});
+
+test("a native opacity reset cannot leave two copies of a heading or overview",()=>{
+    const {p,first}=scrollingShop();
+    first.style.opacity="1";
+    p.advance(300);
+    assertHeading(first,"序盤");
+    const preview=scrollingPreview();
+    preview.text.style.opacity="0.7";
+    preview.p.advance(300);
+    assertHeading(preview.text,"ブーツを装備する。");
+    preview.controlPanel().FindChildTraverse("BTView").events.onactivate();
+    assert.equal(preview.text.style.opacity,"0.7");
+});
+
+for(const failDelete of [false,true])test("old labels retire even if hiding fails, delete fault "+failDelete,()=>{
+    const {p,first,label}=scrollingShop();
+    let visible=true, attempts=0;
+    Object.defineProperty(label,"visible",{get:()=>visible,set(v){
+        if(!v && ++attempts===1)throw Error("stale visibility");
+        visible=v;
+    }});
+    const del=label.DeleteAsync;
+    let calls=0;
+    label.DeleteAsync=function(){
+        if(++calls===1 && failDelete)throw Error("busy deleting");
+        del.call(this);
+    };
+    p.shop.FindChildTraverse("BTView").events.onactivate();
+    first.text="Changed source";
+    p.advance(1000);
+    assert.ok(label.dead);
+    assert.notEqual(first.style.opacity,"0");
+});
+
+test("a preview label with no area leaves its source readable until layout completes",()=>{
+    const {p,text,area,label}=scrollingPreview();
+    const count=p.commands.length;
+    label.style.opacity="0";
+    const children=area.children, append=children.push;
+    children.push=function(child){
+        child.actuallayoutheight=0;
+        return append.call(this,child);
+    };
+    p.advance(300);
+    assert.ok(label.dead);
+    const replacement=children.find(c=>c.text==="ブーツを装備する。");
+    assert.ok(replacement);
+    assert.notEqual(text.style.opacity,"0");
+    assert.equal(replacement.style.opacity,"0");
+    replacement.actuallayoutheight=25;
+    p.advance(180);
+    assertHeading(text,"ブーツを装備する。");
+    assert.notEqual(replacement.style.opacity,"0");
+    assert.equal(p.commands.length,count);
+});
+
+test("a match during fault recovery can display saved text but cannot resume the engine",()=>{
+    const {p,first}=scrollingShop();
+    const find=p.hud.FindChildTraverse;
+    const advance=advanceWithEngine(p);
+    p.hud.FindChildTraverse=function(id){
+        if(id==="BTIdentityOnly")throw Error("temporary reader failure");
+        return find.call(this,id);
+    };
+    advance(4000);
+    const count=p.commands.length;
+    p.hud.classes.delete("InHideout");
+    p.hud.classes.delete("connectedToHideout");
+    p.hud.FindChildTraverse=find;
+    advance(4000);
+    assert.ok(switchVisible(p.shop));
+    assertHeading(first,"序盤");
+    assert.ok(!p.commands.slice(count).some(c=>["resume","heading","note","idle"].includes(c.action)));
+});
 
 test("wheel motion retires the note and spinner without dropping the translated heading",()=>{
     const {p,move,label}=scrollingShop();
@@ -616,6 +921,122 @@ test("public previews drop stale replies, quarantine a false active badge and re
     assert.equal(hint.visible, false);
     assert.equal(decodeURIComponent(reads().at(-1).data), "Wait for cover.");
     assert.notEqual(text.style.opacity, "0");
+});
+
+function publicPreviewWithText() {
+    const view=afterRedraw();
+    const {p,select,show,reads,text}=view;
+    const original=select("Chosen",false);
+    show("63","Chosen","Upgrade armor.");
+    p.advance(700);
+    const read=reads().at(-1);
+    assert.equal(decodeURIComponent(read.data),"Upgrade armor.");
+    p.reply("lookup",read.id,{texts:["防具を強化する。"]});
+    p.advance(200);
+    assertHeading(text,"防具を強化する。");
+    return {...view,original};
+}
+
+for(const paired of [false,true])test("a relisted preview replays exact hits and accepts a new selection, paired "+paired,()=>{
+    const {p,select,show,reads,text,visible,controlPanel}=publicPreviewWithText();
+    const before=p.commands.length;
+    select("Chosen",true);
+    p.advance(1000);
+    assert.ok(visible());
+    assertHeading(text,"防具を強化する。");
+    const button=controlPanel().FindChildTraverse("BTView");
+    button.events.onactivate();
+    p.advance(280);
+    assert.notEqual(text.style.opacity,"0");
+    button.events.onactivate();
+    p.advance(280);
+    assertHeading(text,"防具を強化する。");
+    assert.equal(p.commands.length,before);
+    const different=select("Different",false);
+    if(paired)different.data={BuildID:"74",Version:"2"};
+    show("74","Different","Keep boots.");
+    p.advance(800);
+    assert.ok(visible());
+    assert.notEqual(text.style.opacity,"0");
+    assert.equal(decodeURIComponent(reads().at(-1).data),"Keep boots.");
+    p.reply("lookup",reads().at(-1).id,{texts:["ブーツを残す。"]});
+    p.advance(200);
+    assertHeading(text,"ブーツを残す。");
+});
+
+test("a relisted preview without a saved translation ignores a late reply and offers a way out", () => {
+    const {p, select, show, reads, visible, controlPanel, text} = afterRedraw();
+    select("Chosen", false);
+    show("63", "Chosen", "Upgrade armor.");
+    p.advance(600);
+    const read = reads().at(-1);
+    assert.equal(decodeURIComponent(read.data), "Upgrade armor.");
+    const before = reads().length;
+    select("Chosen", true);
+    p.advance(200);
+    p.reply("lookup", read.id, {texts:["防具を強化する。"]});
+    p.advance(1000);
+    assert.equal(visible(), false);
+    assert.ok(controlPanel().visible && controlPanel().FindChildTraverse("BTSelectAnother").visible);
+    assert.notEqual(text.style.opacity, "0");
+    assert.equal(reads().length, before);
+    select("Different", false);
+    show("74", "Different", "Keep boots.");
+    p.advance(750);
+    assert.equal(visible(), true);
+    assert.equal(decodeURIComponent(reads().at(-1).data), "Keep boots.");
+});
+
+test("a relisted preview may return to its previously confirmed selection",()=>{
+    const {p,select,original,text,visible}=publicPreviewWithText();
+    select("Chosen",true);
+    p.advance(600);
+    select("Chosen",false,original);
+    p.advance(600);
+    assert.ok(visible());
+    assertHeading(text,"防具を強化する。");
+});
+
+for (const data of [{BuildDescription:"Keep boots."},{BuildID:"85",Version:"2"}])
+test("a manual selection after relisting cannot lose its "+Object.keys(data)[0],()=>{
+    const {p,select,show,text,visible}=publicPreviewWithText();
+    select("Chosen",true);
+    p.advance(600);
+    const before=p.commands.length;
+    const row=select("Different",false);
+    row.data=data;
+    p.advance(170);
+    row.data={};
+    show("74","Different","Wrong advice.");
+    p.advance(900);
+    assert.equal(p.commands.length,before);
+    assert.equal(visible(),false);
+    assert.notEqual(text.style.opacity,"0");
+});
+
+for(const fault of ["different source","row conflict","late revision","recycled row","different equipment","loading"])
+test("relisting does not authorize stale or unverified text after "+fault,()=>{
+    const {p,root,select,show,text}=publicPreviewWithText();
+    const before=p.commands.length;
+    if(fault==="loading"){
+        root.classes.add("BuildsLoading");
+        p.advance(300);
+        root.classes.delete("BuildsLoading");
+    }
+    const row=select("Chosen",true);
+    if(fault==="row conflict")row.data={BuildID:"74",Version:"2"};
+    if(fault==="different equipment")p.hud.FindChildTraverse("BTIdentityOnly").data.BuildID="85";
+    p.advance(600);
+    if(fault==="late revision")show("74","Chosen","Do not buy.");
+    if(fault==="different source")text.text="Do not buy.";
+    if(fault==="recycled row"){
+        row.FindChildrenWithClassTraverse("BuildName")[0].text="Wrong";
+        show("74","Wrong","Do not buy.");
+    }
+    p.advance(1000);
+    assert.equal(p.commands.length,before);
+    assert.notEqual(text.style.opacity,"0");
+    assert.ok(!text.parent.children.some(c=>c.text==="防具を強化する。" && !c.dead && c.visible));
 });
 
 test("compact Japanese recovery hint disappears during loading and performs no lookup", () => {

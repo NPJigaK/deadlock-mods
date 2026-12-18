@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 function createTranslatorControls($, root, role, onMode, onTarget, onRetry) {
     var preview = role === "preview", host, anchor, left, row, setup, caption, fill;
-    var toggle, rail, thumb, pauseMark, arrow, state, hovered, picker, choice, recovery;
+    var toggle, rail, thumb, pauseMark, arrow, state, hovered, picker, choice, recovery, parts;
     var ui = translatorUI($);
     var lastPaint = "", lastHint = "", width = 0, gap = 0;
     var ink = "#10130D", paper = "#FFEFD7", green = "#69E799";
@@ -14,39 +14,52 @@ function createTranslatorControls($, root, role, onMode, onTarget, onRetry) {
     function child(p, name) {
         if (!live(p)) return null;
         var matches = p.FindChildrenWithClassTraverse(name);
+        if (matches && matches.length > 1)
+            matches = matches.filter(function (q) { return live(q) && q.visible && measure(q); });
         return matches && matches.length === 1 ? matches[0] : null;
+    }
+    function toolbar(build, id) {
+        var first = find(build, id), container = live(first) && first.GetParent();
+        if (!live(container)) return null;
+        // Redraws can leave the old sibling attached under the same ID.
+        var found = null;
+        for (var i = 0; i < container.GetChildCount(); i++) {
+            var p = container.GetChild(i);
+            if (!live(p) || p.id !== id || !p.visible || !measure(p)) continue;
+            if (found) return null;
+            found = p;
+        }
+        return found;
     }
     function measure(p) {
         var w = p.actuallayoutwidth, scale = p.actualuiscale_x || 1;
         return w > 0 && w < 100000 && scale > 0 ? Math.round(w / scale) : 0;
     }
-    function locate() {
-        if (preview) {
-            host = find(find(root, "BuildDetails"), "ControlArea");
-            anchor = find(host, "BuildOptionButton");
-            left = child(host, "ExtraInfo");
-        } else if (role === "hud") {
-            var shop = find(root, "CitadelHudHeroShop");
-            var build = find(shop, "ShopModsSelectedBuild");
-            host = find(build, "ControlButtons");
-            anchor = child(host, "InfoIcon");
-            left = child(build, "BuildHeaderContainer");
-        }
+    function locate(view) {
+        // A retired toolbar can still pass IsValid while a new one owns
+        // the shop. Bind to the same subtree the reader just verified.
+        var build = preview ? view && view.details || find(root, "BuildDetails") :
+            view && view.selected || find(find(root, "CitadelHudHeroShop"), "ShopModsSelectedBuild");
+        host = toolbar(build, preview ? "ControlArea" : "ControlButtons");
+        anchor = preview ? find(host, "BuildOptionButton") : child(host, "InfoIcon");
+        left = preview ? child(host, "ExtraInfo") : child(live(host) && host.GetParent(), "BuildHeaderContainer");
+        if (!preview && !left) left = child(build, "BuildHeaderContainer");
     }
     function leave() {
-        if (live(hovered)) {
-            hovered.style.brightness = "1";
-            if ($.DispatchEvent) $.DispatchEvent("UIHideTextTooltip", hovered);
-        }
+        var old = hovered;
         hovered = null;
         lastHint = "";
+        if (live(old)) {
+            old.style.brightness = "1";
+            if ($.DispatchEvent) $.DispatchEvent("UIHideTextTooltip", old);
+        }
     }
     function hide() {
-        leave();
         state = null;
-        if (picker) picker.close();
         lastPaint = "";
         if (live(row) && row.visible) row.visible = false;
+        if (picker) picker.close();
+        leave();
     }
     function hint(button) {
         if (button === arrow.button) return ui.settings;
@@ -134,6 +147,7 @@ function createTranslatorControls($, root, role, onMode, onTarget, onRetry) {
         }
     }
     function mount() {
+        parts = null;
         row = $.CreatePanel("Panel", host, "BTTranslatorControls");
         row.visible = false;
         if (!preview) host.MoveChildBefore(row, anchor);
@@ -198,6 +212,8 @@ function createTranslatorControls($, root, role, onMode, onTarget, onRetry) {
         fill.hittest = false;
         fill.style.height = "100%";
         fill.style.backgroundColor = green;
+        parts = [toggle.button, toggle.label, rail, thumb, pauseMark, choice.button, choice.label,
+            arrow.button, arrow.label, recovery, setup, caption, track, fill];
     }
     function paint() {
         var ready = state.ready && !state.targetPending && !state.needsChoice;
@@ -205,8 +221,9 @@ function createTranslatorControls($, root, role, onMode, onTarget, onRetry) {
         var compact = width === compactWidth, progress = Math.round(Math.max(0,Math.min(1,state.progress || 0))*100);
         var paused = state.cacheOnly && state.translated && state.misses;
         var key=[width,gap,ready,selectable,progress,state.translated,state.locked,state.failed,state.canRetry,paused,state.targetPending,state.selectAnother].join("/");
-        if(key===lastPaint)return;
-        lastPaint=key;
+        if(key===lastPaint && row.visible && (state.selectAnother ? recovery.visible :
+                ready ? toggle.button.visible && arrow.button.visible :
+                selectable ? choice.button.visible : setup.visible)) return;
         row.style.width=width+"px";
         row.style.marginRight=gap+"px";
         row.hittest = row.hittestchildren = !state.selectAnother;
@@ -216,6 +233,7 @@ function createTranslatorControls($, root, role, onMode, onTarget, onRetry) {
             recovery.style.fontSize = compact ? "11px" : width === fullWidth ? "14px" : "12px";
             recovery.text = width === fullWidth ? ui.another : ui.anotherShort;
             row.visible = true;
+            lastPaint=key;
             return;
         }
         setup.visible=!ready && !selectable;
@@ -237,12 +255,13 @@ function createTranslatorControls($, root, role, onMode, onTarget, onRetry) {
             choice.label.text = state.canRetry ? ui.retry : ui.language;
         }
         row.visible=true;
+        lastPaint=key;
     }
-    function update(next) {
-        if (!live(host) || !live(anchor) || !live(left)) locate();
+    function update(next, view) {
+        locate(view);
         if (!live(host) || !live(anchor) || !live(left) || !anchor.visible ||
                 !measure(anchor) || !measure(host)) return hide();
-        var mounted = live(row) && row.GetParent() === host;
+        var mounted = live(row) && row.GetParent() === host && parts && parts.every(live);
         // The preview has overlapping left/right aligned panels. The active
         // build has a flexible title followed by a right-flowing button group.
         var available;
@@ -263,6 +282,7 @@ function createTranslatorControls($, root, role, onMode, onTarget, onRetry) {
         width = available >= fullWidth + slack ? fullWidth : available >= narrowWidth + slack ? narrowWidth : compactWidth;
         if (!mounted) {
             hide();
+            if (live(row)) row.DeleteAsync(0);
             mount();
         }
         state = next;

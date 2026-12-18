@@ -23,7 +23,7 @@ function createViewGuard() {
     var pendingSelections = 0;
     var activeReload = false;
     var pinnedReload = false, skipped = null, firstAutomatic = null, replacedRow = "";
-    var handoff = null;
+    var handoff = null, relisted = null;
 
     function sameAutomatic(view, first) {
         return !view.loading && view.ready && !view.moving && !view.paired && !!view.selected &&
@@ -115,7 +115,7 @@ function createViewGuard() {
         if (!activeReload || view.loading) replacedRow = "";
         if (!view.open || view.owner !== "preview" || view.loading) firstAutomatic = null;
         if (!view.open || view.owner === "active") {
-            confirmed = null;
+            confirmed = relisted = null;
             lastSelection = "";
             lastDetail = "";
             carriedDetail = "";
@@ -152,6 +152,17 @@ function createViewGuard() {
                 pinnedReload = true;
             }
             if (view.selected && view.selected !== lastSelection) {
+                // My Builds can rebuild the public row and give it an active
+                // badge while the exact same published preview stays open.
+                // Keep that replacement out of the normal work/response path.
+                if (eligible && confirmed && !activeReload && sample.samePane && !confirmed.activePreview &&
+                        view.activePreview && !view.paired && view.ready && view.rowTitle &&
+                        view.rowTitle === confirmed.rowTitle && view.rowSummary === confirmed.rowSummary &&
+                        view.detail === confirmed.detail && view.equipped === confirmed.equipped &&
+                        /^[1-9][0-9]*\/(0|[1-9][0-9]*)$/.test(view.equipped) &&
+                        distinctPublished(view.detail, view.equipped)) {
+                    relisted = {row:view, settled:false, invalid:false};
+                }
                 if (activeReload && !pinnedReload && !lastSelection && !pendingSelections &&
                         !view.loading && !view.activePreview && view.ready && !view.moving && !view.paired &&
                         view.selected !== confirmed.selected && view.rowTitle && confirmed.rowTitle &&
@@ -170,6 +181,26 @@ function createViewGuard() {
             if (view.detail) lastDetail = view.detail;
         }
 
+        if (relisted) {
+            var copy = relisted.row;
+            if (!sample.samePane || view.loading || view.rowConflict || !view.selected ||
+                    view.equipped !== copy.equipped) relisted.invalid = true;
+            if (view.selected === copy.selected) {
+                if (pendingSelections !== 1 || !view.ready || !view.activePreview || view.detail !== copy.detail ||
+                        view.rowTitle !== copy.rowTitle || view.rowSummary !== copy.rowSummary) relisted.invalid = true;
+                else if (unchanged && !view.moving) relisted.settled = true;
+            } else {
+                // A late detail cannot erase a contradictory selection
+                // simply because the new row has lost some metadata.
+                var prior = relisted.next;
+                if (prior && (prior.selected !== view.selected || prior.rowTitle !== view.rowTitle ||
+                        prior.rowSummary && prior.rowSummary !== view.rowSummary ||
+                        prior.ready && prior.detail !== view.detail || prior.paired && !view.paired))
+                    relisted.invalid = true;
+                relisted.next = view;
+            }
+        }
+
         // A second load or inconsistent evidence invalidates the automatic row.
         // false prevents another candidate from arming the same recovery.
         if (!activeReload || view.loading) skipped = null;
@@ -181,6 +212,7 @@ function createViewGuard() {
             view.selected && view.detail && view.owner &&
             (view.owner === "active" || previewDetailIsCurrent(view)));
         if (eligible && view.owner === "preview") {
+            relisted = null;
             activeReload = pinnedReload = false;
             confirmed = view;
             pendingSelections = 0;
@@ -192,7 +224,9 @@ function createViewGuard() {
         var selectAnother = !eligible && activeReload && pinnedReload && confirmed &&
             unchanged && view.ready && !view.loading && !view.moving && !view.paired &&
             !view.rowConflict && view.equipped === confirmed.equipped && !!automatic;
-        return { generation: generation, eligible: eligible,
+        var replay = relisted && !relisted.invalid && relisted.settled && unchanged &&
+            !view.paired && !view.moving && view.selected === relisted.row.selected;
+        return { generation: generation, eligible: eligible, replay: !!replay,
             selectAnother: !!selectAnother,
             reload: activeReload ? (pinnedReload ? "equipped" : "pending") : undefined };
     }
@@ -202,6 +236,19 @@ function createViewGuard() {
     }
 
     function previewDetailIsCurrent(view) {
+        if (relisted) {
+            if (view.selected === confirmed.selected && view.detail === confirmed.detail)
+                return !view.rowConflict && view.equipped === confirmed.equipped &&
+                    view.rowTitle === confirmed.rowTitle && view.rowSummary === confirmed.rowSummary;
+            if (view.paired && !relisted.invalid && view.detail === confirmed.detail &&
+                    view.rowTitle === confirmed.rowTitle) return true;
+            // Do not count a settled relist as two unresolved clicks. Only
+            // a separate, unmarked selection with its own detail can resume.
+            return !relisted.invalid && relisted.settled && pendingSelections === 2 &&
+                !view.activePreview && view.selected !== relisted.row.selected &&
+                view.selected !== confirmed.selected && view.rowTitle && view.rowTitle !== confirmed.rowTitle &&
+                distinctPublished(view.detail, confirmed.detail) && distinctPublished(view.detail, view.equipped);
+        }
         // A tab can rebuild the equipped row or recycle its panel for the
         // first public entry. Never discard selection history based on size.
         // After seeing the old pair (even during motion), a late detail on
@@ -233,7 +280,9 @@ function createViewGuard() {
                 view.rowTitle !== confirmed.rowTitle && view.detail !== confirmed.detail &&
                 view.detail !== carriedDetail;
         }
-        if (confirmed && view.detail === confirmed.detail) return view.selected === confirmed.selected;
+        if (confirmed && view.detail === confirmed.detail) return view.selected === confirmed.selected ||
+            (view.paired && !view.rowConflict && !!view.rowTitle && view.rowTitle === confirmed.rowTitle &&
+             !!view.equipped && view.equipped === confirmed.equipped && distinctPublished(view.detail, view.equipped));
         // After A -> B -> A, an unanswered B can replace the details while
         // the same A row stays selected. Require an independent matching pair
         // for a new detail on that row, even if the titles match.

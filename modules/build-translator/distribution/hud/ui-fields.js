@@ -86,8 +86,67 @@ function uiOpacityHidden(value) {
     return value === 0 || (typeof value === "string" && value.trim() !== "" && Number(value) === 0);
 }
 
+// Retain only an unrestored native handle and its old opacity across
+// teardown. A temporarily unreadable panel must not strand other rows.
+function uiTextCovers() {
+    var pending = [], retiring = [];
+    function restore(mask) {
+        try {
+            if (mask.source.IsValid() && uiOpacityHidden(mask.source.style.opacity))
+                mask.source.style.opacity = mask.opacity;
+            return true;
+        } catch (_) { return false; }
+    }
+    function retry() {
+        if (pending.length) pending = pending.filter(function (mask) { return !restore(mask); });
+        if (retiring.length) retiring = retiring.filter(function (p) { return !uiDiscardPanel(p); });
+    }
+    function discard(p) {
+        if (!uiDiscardPanel(p) && retiring.indexOf(p) < 0) retiring.push(p);
+    }
+    function release(entry) {
+        var mask = entry.mask;
+        entry.mask = null;
+        if (mask && !restore(mask)) pending.push(mask);
+    }
+    function show(entry, source, fallback, opacity) {
+        if (!entry.label || entry.mask && uiOpacityHidden(source.style.opacity)) return;
+        var label = entry.label;
+        // Panorama lays out a newly created label on a later frame.
+        // Leave the original readable until the replacement has an area.
+        if (!label.visible || !label.text.trim() || !(label.actuallayoutwidth > 0 && label.actuallayoutheight > 0) ||
+                pending.some(function (mask) { return mask.source === source; })) {
+            label.style.opacity = "0";
+            return;
+        }
+        var old = source.style.opacity;
+        label.style.opacity = opacity;
+        entry.mask = {source:source, opacity:old || fallback};
+        source.style.opacity = "0";
+    }
+    return {show:show, release:release, retry:retry, discard:discard};
+}
+
+function uiTranslationIntact(entry) {
+    var label = entry.label;
+    return label && label.IsValid() && label.visible && !!label.text.trim() &&
+        (!entry.mask || (label.actuallayoutwidth > 0 && label.actuallayoutheight > 0 &&
+            !uiOpacityHidden(label.style.opacity)));
+}
+
+function uiDiscardPanel(p) {
+    // Panorama may reject either operation during a popup change.
+    if (!p) return true;
+    try { if (!p.IsValid()) return true; } catch (_) {}
+    try { p.visible = false; } catch (_) {}
+    try { p.DeleteAsync(0); return true; } catch (_) {}
+    try { p.style.opacity = "0"; p.hittest = false; } catch (_) {}
+    return false;
+}
+
 // Native labels stay in flow, preserving hit targets and scroll height.
 function uiPaintLayer($) {
+    var covers = uiTextCovers();
     var layers = [], ring, ringParent, ringSource, ringPosition, ringField, ringSize;
     function valid(p) { return p && p.IsValid(); }
     function bound(panel, source) {
@@ -95,17 +154,18 @@ function uiPaintLayer($) {
             (source === undefined || panel.text === source);
     }
     function remove(layer) {
-        // A reused native label may already have been restyled by the game.
-        if (valid(layer.source) && uiOpacityHidden(layer.source.style.opacity))
-            layer.source.style.opacity = layer.opacity;
-        if (valid(layer.label)) {
-            layer.label.visible = false;
-            layer.label.DeleteAsync(0);
-        }
+        covers.release(layer);
+        covers.discard(layer.label);
     }
     function stop() {
-        if (valid(ring)) { ring.visible = false; ring.DeleteAsync(0); }
+        covers.discard(ring);
         ring = ringParent = ringSource = ringPosition = ringField = ringSize = null;
+    }
+    function clear() {
+        covers.retry();
+        layers.forEach(remove);
+        layers = [];
+        stop();
     }
     function mount(type, parent) {
         var p = $.CreatePanel(type, parent, "");
@@ -142,16 +202,15 @@ function uiPaintLayer($) {
         p.style.fontSize = (note ? 13 : overview ? 18 : heading ? 16 : 15) + "px";
         p.style.fontWeight = heading ? "bold" : "semi-bold";
         p.style.color = "#FFEFD7";
-        p.style.opacity = heading || note ? "1" : overview ? "0.78" : "0.65";
         p.style.textOverflow = "shrink";
         p.text = field.translation;
-        var opacity = native.style.opacity || (heading || note ? "1" : overview ? "0.7" : "0.6");
-        layers.push({ source:native, label:p, parent:parent, box:g, opacity:opacity, text:field.source,
+        layers.push({ source:native, label:p, parent:parent, box:g, text:field.source,
+            fallback:heading || note ? "1" : overview ? "0.7" : "0.6",
+            opacity:heading || note ? "1" : overview ? "0.78" : "0.65",
             kind:field.kind, translation:field.translation });
-        native.style.opacity = "0";
     }
     function attached(old) {
-        return bound(old.source, old.text) && valid(old.parent) && valid(old.label) &&
+        return bound(old.source, old.text) && valid(old.parent) && uiTranslationIntact(old) &&
             old.source.GetParent() === old.parent && old.label.GetParent() === old.parent;
     }
     function placed(old, scrolling) {
@@ -175,6 +234,7 @@ function uiPaintLayer($) {
         return false;
     }
     function paint(fields, busy, area, scrolling) {
+        covers.retry();
         for (var i = layers.length - 1; i >= 0; i--) {
             var old = layers[i];
             var keep = placed(old, scrolling) && (fields.some(function (f) {
@@ -187,6 +247,9 @@ function uiPaintLayer($) {
             // A first placement also needs a consistent coordinate pair.
             if (scrolling && f.kind === "overview") return;
             if (!layers.some(function (p) { return f.panel === p.source; })) draw(f);
+        });
+        layers.forEach(function (entry) {
+            covers.show(entry, entry.source, entry.fallback, entry.opacity);
         });
         if (!busy || !bound(busy.panel, busy.source) || !valid(busy.panel.GetParent()) ||
                 layers.some(function (old) { return old.source === busy.panel; })) { stop(); return; }
@@ -245,6 +308,6 @@ function uiPaintLayer($) {
             if (layers[i].kind === "note" || !attached(layers[i])) remove(layers.splice(i, 1)[0]);
         }
     }
-    return {paint:paint, scroll:scroll, clear:function () { paint([], null); }, stale:stale, cuePanel:function () { return valid(ring) ? ring : null; },
+    return {paint:paint, scroll:scroll, clear:clear, stale:stale, cuePanel:function () { return valid(ring) ? ring : null; },
         visible:function () { return !!ring || layers.length > 0; }};
 }

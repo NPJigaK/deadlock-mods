@@ -54,12 +54,14 @@ function createDemandState() {
             rows = [];
             guard = createViewGuard();
         }
+        var samePane = preview && last && last.root === v.root && last.details === v.details &&
+            last.area === v.area && !!v.details && !!v.area;
         last = v;
         var state = guard.observe(open ? {
             owner:v.owner, open:true, ready:v.ready, selected:preview ? rowKey(v.row) : v.current,
             detail:v.detail, loading:v.loading, paired:v.paired, activePreview:v.marked,
             equipped:v.header ? v.current : "", carriesEquipped:v.carriesEquipped, rowConflict:v.rowConflict,
-            rowTitle:v.title, rowSummary:v.rowSummary, moving:!!moving
+            rowTitle:v.title, rowSummary:v.rowSummary, moving:!!moving, samePane:!!samePane
         } : {});
         var stable = !!(open && state.eligible && !changed && !moving && v.position &&
             v.detail && v.ready && !v.loading && (!preview || v.row));
@@ -91,6 +93,7 @@ function createDemandState() {
         return {stable:stable, retain:retain, settling:motion !== since && !quiet,
             ready:ready, linked:linked, changed:changed, direction:direction,
             selectAnother:!!state.selectAnother && !changed && !moving && !!v.position,
+            replay:!!state.replay && !changed && !moving && !!v.position,
             previewWait:delay, deferPreview:preview && now - since < delay,
             cachedNote:allowed && ready ? note : null,
             note:allowed && ready && now - hoverAt >= 160 ? note : null,

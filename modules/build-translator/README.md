@@ -33,7 +33,7 @@ Executable changes still need a new release.
 
 ## Current status
 
-**0.1.0-beta.10 · December 18, 2026 · player package pending publication.**
+**0.1.0-beta.11 · December 18, 2026 · player package pending publication.**
 [Install and use the mod](distribution/PLAYER.md) · [Build a ZIP](distribution/PACKAGE.md) ·
 [Report a bug](https://github.com/NPJigaK/deadlock-mods/issues) · [Contribute](#contribute)
 
@@ -62,10 +62,16 @@ before you play.
   [ADR 0008](../../adrs/0008-bound-build-translator-beta-work-and-storage.md)
   explains the 30-day model expiry request and the beta's limits.
 
+[Beta 11](distribution/PACKAGE.md#beta-11-checks) restores the switch after a
+shop redraw and retries interrupted updates. If a tab rebuilds the list
+around the same published preview, the mod can redisplay exact matches
+from memory while it waits for a distinct selection. An empty section
+heading stays empty.
+
 [Beta 10](distribution/PACKAGE.md#beta-10-checks) adds [independent dictionary updates](../../adrs/0009-update-build-translator-dictionaries-independently.md).
 It ships with four aliases and English-to-Japanese entries for a weapon
 stat and two spellings of a slang phrase. It can restore a saved revision
-offline. In-game validation of this version is pending.
+offline. A live check of a new dictionary revision on main is pending.
 
 [Beta 9](distribution/PACKAGE.md#beta-9-checks) keeps the translated overview
 anchored while scrolling a build preview. Full English item, hero and

@@ -16,31 +16,32 @@ function pairedSlot(g, others) {
 
 function createPairedLayer($, hud) {
     var base = uiPaintLayer($), rows = [], view, scope, popup, canvas;
+    var covers = uiTextCovers();
     var started, host;
     function valid(p) { return p && p.IsValid(); }
     function shown(p) { return valid(p) && p.visible && p.actuallayoutwidth > 0 && p.actuallayoutheight > 0; }
-    function remove(p) { if (valid(p)) { p.visible = false; p.DeleteAsync(0); } }
+    var remove = covers.discard;
     function leave() {
         var old = popup;
         popup = null;
-        if (old && valid(old.label)) $.DispatchEvent("UIHideTextTooltip", old.label);
         if (old && old.row.held) old.row.dirty = true;
+        try { if (old && valid(old.label)) $.DispatchEvent("UIHideTextTooltip", old.label); } catch (_) {}
     }
     function dropLabel(e) {
+        covers.release(e);
         if (popup === e) leave();
-        if (e.label && valid(e.field.panel) && uiOpacityHidden(e.field.panel.style.opacity))
-            e.field.panel.style.opacity = e.opacity;
         remove(e.label);
         e.label = null;
     }
     function drop(row) {
         row.entries.forEach(function (e) {
+            dropLabel(e);
             if (e.probes) e.probes.forEach(function (p) { remove(p.line); });
             e.wraps.forEach(function (fit) { fit.lines.forEach(remove); });
-            dropLabel(e);
         });
     }
     function clear() {
+        covers.retry();
         leave();
         rows.forEach(drop);
         rows = [];
@@ -51,7 +52,7 @@ function createPairedLayer($, hud) {
     function attached(e) {
         var p = e.field.panel;
         return shown(p) && shown(e.parent) && p.GetParent() === e.parent && p.text === e.field.source &&
-            (!e.label || valid(e.label) && e.label.visible && e.label.GetParent() === e.row.surface);
+            (!e.label || uiTranslationIntact(e) && e.label.GetParent() === e.row.surface);
     }
     function stale() {
         return base.stale() || rows.some(function (row) {
@@ -214,7 +215,7 @@ function createPairedLayer($, hud) {
     function hint(e) { return e.combined || stripLiteral(e.field.translation); }
     function draw(e) {
         if (!e.plan || e.plan.mode === "original") { dropLabel(e); return; }
-        var plan = e.plan, native = e.field.panel;
+        var plan = e.plan;
         var x = e.g.x + e.shift + e.leadOffset;
         var y = e.top === undefined ? Math.max(e.row.extra ? 2 : 0, Math.floor((e.row.size.h-plan.height)/2)) : e.top;
         var width = Math.min(e.w - e.leadOffset, plan.mode === "single" ? e.samples[0].width + 5 : e.w);
@@ -230,8 +231,6 @@ function createPairedLayer($, hud) {
                 $.DispatchEvent("UIShowTextTooltip", target, hint(e));
             });
             target.SetPanelEvent("onmouseout", function () { if (popup === e && target === e.label) leave(); });
-            e.opacity = native.style.opacity || (e.field.kind === "heading" ? "1" : "0.6");
-            native.style.opacity = "0";
         }
         var s = e.label.style;
         s.position = x + "px " + y + "px 0px";
@@ -342,6 +341,7 @@ function createPairedLayer($, hud) {
             (row.surface === row.parent || row.surface === uiProseOverlay(row.parent));
     }
     function paint(display, busy, v, visible, nextScope, scrolling) {
+        covers.retry();
         started = false;
         if (view && (nextScope !== scope || view.owner !== v.owner || view.detail !== v.detail ||
             view.area !== v.area || view.box !== v.box || view.root !== v.root || stale())) clear();
@@ -382,7 +382,12 @@ function createPairedLayer($, hud) {
             }
             if (!fields.some(function (f) { return f.translation; }) &&
                 !(busy && busy.panel.GetParent() === parent)) return;
-            if (!row) row = makeRow(parent, fields, boxes, size, spare);
+            if (!row) {
+                row = makeRow(parent, fields, boxes, size, spare);
+                // Track new rows before touching the first native panel. A
+                // later group may throw before the whole pass is complete.
+                if (row) rows.push(row);
+            }
             if (!row) {
                 if (busy && busy.panel.GetParent() === parent) busy = null;
                 return;
@@ -399,6 +404,9 @@ function createPairedLayer($, hud) {
                 if (e.probes) pending++;
             });
             layout(row);
+            row.entries.forEach(function (entry) {
+                covers.show(entry, entry.field.panel, entry.field.kind === "heading" ? "1" : "0.6", "1");
+            });
             if (rowPending(row)) pending++;
             if (busy && busy.panel.GetParent() === parent) busy = busyField(busy, row);
         });

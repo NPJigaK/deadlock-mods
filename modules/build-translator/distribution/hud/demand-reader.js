@@ -54,23 +54,30 @@ function createDemandReader($, hud) {
         if (!size(shop) || !has(shop, "gShopOpen") || has(shop, "gEditingBuilds")) return null;
         var manager = find(hud, "PopupManager");
         if (!live(manager)) return null;
-        var root = find(manager, "HeroBuildSelector"), popups = manager.FindChildrenWithClassTraverse("PopupPanel");
+        var popups = manager.FindChildrenWithClassTraverse("PopupPanel");
         if (!popups) return null;
         var shown = popups.filter(function (p) { return live(p) && p.visible && !has(p, "Hidden"); });
-        if (!live(root)) {
-            if (shown.length || has(shop, "gBrowsingBuilds") || !has(shop, "showingFavorites")) return null;
+        // A closed browser can remain mounted before or alongside its
+        // replacement. A hidden selector cannot own the current selection.
+        if (!shown.length) {
+            if (has(shop, "gBrowsingBuilds") || !has(shop, "showingFavorites")) return null;
+            var leftover = find(manager, "HeroBuildSelector");
+            if (live(leftover)) {
+                var parent = leftover, depth = 0;
+                while (live(parent) && parent !== manager && parent.paneltype !== "PopupBuildBrowser" && depth++ < 8)
+                    parent = parent.GetParent();
+                if (!live(parent) || parent.paneltype !== "PopupBuildBrowser" || popups.indexOf(parent) < 0) return null;
+            }
             var pos = position(a.box);
-            return {owner:"active", root:hud, area:a.box, box:a.box, details:a.mirror,
+            return {owner:"active", root:hud, selected:a.selected, area:a.box, box:a.box, details:a.mirror,
                 current:a.current, detail:a.current, header:a.header, title:a.title,
                 position:pos, offset:pos ? a.box.scrolloffset_y : 0, loading:false,
                 ready:!!(pos && a.current && a.header && live(a.selected) && a.selected.visible)};
         }
-        var popup = root;
-        for (var i = 0; live(popup) && i < 5 && popup.paneltype !== "PopupBuildBrowser"; i++) {
-            popup = popup.GetParent();
-        }
-        if (!live(popup) || !root.visible || shown.length !== 1 || shown[0] !== popup) return null;
-        var v = {owner:"preview", root:root, loading:has(root, "BuildsLoading"), ready:false,
+        if (shown.length !== 1 || shown[0].paneltype !== "PopupBuildBrowser") return null;
+        var root = find(shown[0], "HeroBuildSelector");
+        if (!live(root) || !root.visible) return null;
+        var v = {owner:"preview", root:root, popup:shown[0], loading:has(root, "BuildsLoading"), ready:false,
             current:a.current, header:a.header};
         if (v.loading) return v;
         var list = find(root, "HeroBuildList"), row = one(list, "Selected");
@@ -105,7 +112,8 @@ function createDemandReader($, hud) {
     // Revoke an existing drawing between scheduler samples. Never use this
     // cheaper check to authorize a selection, a cache hit or an engine call.
     function previewLoss(v) {
-        if (!live(v.root) || !v.root.visible || has(v.root, "BuildsLoading") ||
+        if (!live(v.popup) || !v.popup.visible || has(v.popup, "Hidden") ||
+                !live(v.root) || !v.root.visible || has(v.root, "BuildsLoading") ||
                 !live(v.box) || !live(v.details) || !live(v.list)) return "closed";
         if (!has(v.row, "Selected") || v.row.GetParent() !== v.list ||
                 has(v.row, "ActiveBuild") !== v.marked) return "row";

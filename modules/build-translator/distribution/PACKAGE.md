@@ -411,5 +411,45 @@ response, checks offline reload and exercises replacement of a stale
 translation. No real player text or model download is needed. Run
 `node distribution/runtime/verify-static.mjs <staged-engine-directory>`
 after installing the [browser test dependencies](../evaluation/webgpu/README.md).
-These checks do not establish behavior in Deadlock. A new Hideout run and a
-live post-merge check are still pending.
+The beta 11 Hideout run below used this engine. A live post-merge
+dictionary check is still pending.
+
+## Beta 11 checks
+
+The HUD retries after repeated panel failures, including failures while
+restoring native text. It waits for a stable redraw or a closed shop
+before resuming the model. A replacement translation needs readable text
+and a nonzero layout area before it can cover the original.
+
+On Deadlock 6913 in the Japanese Hideout, beta 9 lost its controls on
+the equipped build and an unrelated preview. In a separate check the
+equipped build had six section labels, all empty before translation.
+These are separate observations. The trigger for the original persistent
+loss of controls is unknown.
+
+A diagnostic VPK based on the beta 11 HUD deliberately failed six
+consecutive preview updates. Native text remained readable. Saved
+translations, the switch and the ready engine returned without a
+restart or a new selection. The diagnostic code stays out of the ZIP.
+
+To check a second failure, preview a different favorited public build,
+wait for saved translations, then switch to My Builds. The game can
+replace the selected row and mark it active while the equipped build
+stays unchanged. An earlier candidate lost the switch on this transition
+and the next manual selection. This reproduced without opening HIGH ELO.
+
+The VPK extracted from the beta 11 candidate ZIP kept the switch,
+translated overview and headings on the same transition. Selecting a
+different favorite showed its own translations. A different preview in
+HIGH ELO translated in place. Returning to My Builds, closing the list
+and reopening the shop kept the controls usable, including the language
+settings. The equipped build stayed unchanged throughout. This check
+covered the tab changes and shop reopening in one session. It did not
+establish the trigger for the original loss on the equipped build.
+
+The [shop tests](hud/integration.test.mjs) cover the rebuilt row, a
+subsequent selection, missing metadata, late replies, hidden popups,
+replaced controls and a match transition during recovery. A relisted
+preview without an independent row ID can only reuse exact in-memory
+matches for visible text. It cannot start new work or claim item notes.
+Changing the target or dictionary invalidates those cached results.

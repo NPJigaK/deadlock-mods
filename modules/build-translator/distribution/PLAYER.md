@@ -1,4 +1,4 @@
-# Build Translator 0.1.0-beta.10
+# Build Translator 0.1.0-beta.11
 
 Read player-written Deadlock build notes in your chosen language. A compatible
 WebGPU device, recent embedded browser and sufficient free disk space are required.
@@ -31,7 +31,8 @@ text to a translation service. Keep the browser's local data private.
 Open a build in the Hideout. Read the original while setup runs. Once ready,
 the mod translates visible descriptions and headings automatically. To translate
 an author's note, hover over the item in your equipped build. Build titles keep
-the author's wording.
+the author's wording. Some builds contain only item cards. Sections with
+no original heading or description stay blank even when translation is on.
 The language defaults to the game language when recognized. If prompted, pick
 a language. Use the arrow next to the translation switch to change it later.
 The switch shows the current view. Click it to toggle between the original
