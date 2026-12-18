@@ -5,7 +5,7 @@ import {test} from "node:test";
 import {runInNewContext} from "node:vm";
 
 const files = ["view-guard", "ui-fields", "controls", "demand-queue", "demand-state", "demand-reader", "lifecycle",
-    "strip-metrics", "shared-width", "paired-position", "paired-layer", "official-terms", "demand-browser", "hud"];
+    "strip-metrics", "shared-width", "paired-position", "paired-layer", "official-terms", "dictionary-hud", "demand-browser", "hud"];
 const directory = new URL("../ui/", import.meta.url);
 const ui = Object.fromEntries(readdirSync(directory).filter(f=>f.endsWith(".json")).map(f=>[
     f.slice(0,-5), JSON.parse(readFileSync(new URL(f,directory), "utf8"))
@@ -14,6 +14,8 @@ const base = readFileSync(new URL("../languages.js", import.meta.url),"utf8")
     .replace("/*UI_CATALOG*/",JSON.stringify(ui))
     .replace("/*LANGUAGE_CATALOG*/",readFileSync(new URL("../targets.json",import.meta.url),"utf8"));
 const script = base + "\nvar BUILD_TRANSLATOR_NAMES = {};\n" +
+    "var BUILD_TRANSLATOR_DICTIONARY = {schema:1,revision:1,aliases:[],terms:[],slang:[]};\n" +
+    readFileSync(new URL("../runtime/dictionary-data.mjs",import.meta.url),"utf8").replace("export {validateDictionary};","") +
     files.map(name=>readFileSync(new URL(name + ".js",import.meta.url),"utf8")).join("\n");
 
 function panel(parent, id = "", classes = "", y = 0, text = "") {

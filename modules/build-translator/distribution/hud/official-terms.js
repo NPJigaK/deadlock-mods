@@ -102,6 +102,97 @@ function officialLabel($, entry) {
     return "";
 }
 
+// Compile the validated dictionary once per activation. Each target has its own
+// literal trie, so matching costs depend on the field and possible prefixes,
+// and do not require a scan of unrelated entries or an executable pattern.
+function proseSpace(ch) {
+    return /[^\S\r\n\v\f\u2028\u2029]/.test(ch);
+}
+
+function proseBoundary(source, at) {
+    var ch = source.charAt(at);
+    if (!officialBoundary(ch)) return false;
+    // Quotes can surround a phrase, but an apostrophe inside a word cannot
+    // create a second word start or end (e.g. in "don't" or "rate's").
+    return !/['’]/.test(ch) || !/[a-z]/i.test(source.charAt(at-1)) ||
+        !/[a-z]/i.test(source.charAt(at+1));
+}
+
+function buildProseMatcher(rows) {
+    var targets = Object.create(null);
+    rows.forEach(function (row) {
+        var node = targets[row.target] || (targets[row.target] = {edges:Object.create(null)});
+        var key = row.source.toLowerCase().replace(/[^\S\r\n\v\f\u2028\u2029]+/g, " ");
+        for (var i = 0; i < key.length; i++) {
+            var ch = key.charAt(i);
+            node = node.edges[ch] || (node.edges[ch] = {edges:Object.create(null)});
+        }
+        node.translation = row.translation;
+    });
+    return function (source, target) {
+        var root = targets[target], cursor = 0, pieces = [], required = [];
+        if (!root) return {text:source, required:required};
+        for (var i = 0; i < source.length; i++) {
+            if (!proseBoundary(source, i-1) || /\s/.test(source.charAt(i))) continue;
+            var node = root, best = null, end = i;
+            for (var j = i; j < source.length;) {
+                var ch = source.charAt(j++);
+                if (/[A-Z]/.test(ch)) ch = ch.toLowerCase();
+                if (proseSpace(ch)) {
+                    ch = " ";
+                    while (j < source.length && proseSpace(source.charAt(j))) j++;
+                }
+                node = node.edges[ch];
+                if (!node) break;
+                if (node.translation !== undefined && proseBoundary(source, j)) {
+                    best = node.translation;
+                    end = j;
+                }
+            }
+            if (best === null) continue;
+            pieces.push(source.slice(cursor, i), best);
+            required.push(best);
+            cursor = end;
+            i = end-1;
+        }
+        pieces.push(source.slice(cursor));
+        return {text:pieces.join(""), required:required};
+    };
+}
+
+var buildProseRules = buildProseMatcher([]);
+
+function requiredBuildVocabulary(answer, required, target) {
+    if (!required.length) return true;
+    // Retain the existing Japanese stat check's tolerance of whitespace
+    // between characters. Other vocabularies retain word spacing.
+    function normalized(s) {
+        return s.toLowerCase().replace(/\s+/g, target === "ja" ? "" : " ");
+    }
+    function wordChar(ch) {
+        return /[0-9_]/.test(ch) || ch.toLowerCase() !== ch.toUpperCase();
+    }
+    var text = normalized(answer);
+    // Long translations claim their occurrences first. Each matched phrase
+    // needs its own occurrence, even when two approved translations overlap.
+    var words = required.map(normalized).sort(function (a, b) { return b.length-a.length; });
+    var occupied = [], next = Object.create(null);
+    return words.every(function (word) {
+        for (var i = text.indexOf(word, next[word] || 0); i >= 0; i = text.indexOf(word, i+1)) {
+            var end = i + word.length;
+            if (target !== "ja" && (wordChar(word.charAt(0)) && wordChar(text.charAt(i-1)) ||
+                    wordChar(word.charAt(word.length-1)) && wordChar(text.charAt(end)))) continue;
+            var j = i;
+            while (j < end && !occupied[j]) j++;
+            if (j < end) continue;
+            for (j = i; j < end; j++) occupied[j] = true;
+            next[word] = end;
+            return true;
+        }
+        return false;
+    });
+}
+
 // Keep names out of prose inference even when the two languages match.
 // This also keeps game labels from defeating the engine's English command
 // checks. The browser stores only the template. Rebind its references to
@@ -115,13 +206,12 @@ function prepareBuildTerms($, source, target) {
     });
     rest += source.slice(cursor);
     var list = !!hits.length && /^[\s,;/+&|:()[\].!?*<>→\-–—]*$/.test(rest);
-    var slots = [], pieces = [], resolved = Object.create(null), hasStat = false;
+    var slots = [], pieces = [], resolved = Object.create(null), required = [];
     function prose(s) {
-        if (target !== "ja") return s;
-        return s.replace(/\bfire rate\b/gi, function () {
-            hasStat = true;
-            return "発射速度";
-        });
+        if (list) return s;
+        var result = buildProseRules(s, target);
+        required = required.concat(result.required);
+        return result.text;
     }
     cursor = 0;
     hits.forEach(function (hit) {
@@ -146,7 +236,7 @@ function prepareBuildTerms($, source, target) {
     function restore(answer) {
         if (typeof answer !== "string" || !answer.trim() || translatorGameLanguage($) !== ui) return null;
         if (list) return answer === text ? text : null;
-        if (hasStat && answer.replace(/\s/g,"").indexOf("発射速度") < 0) return null;
+        if (!requiredBuildVocabulary(answer, required, target)) return null;
         if (slots.length) {
             var seen = [], invalid = false;
             answer = answer.replace(/BT([IHA])\s*(\d+)/gi, function (match, kind, n, at) {

@@ -12,7 +12,9 @@ Small contributions and feedback are welcome, even if you do not write code.
 
 | Area | How to help |
 | --- | --- |
-| Name aliases | Suggest a common spelling of an item, hero or ability in [name-aliases.json](distribution/name-aliases.json). See the [alias guide](distribution/PACKAGE.md#contribute-a-name-alias). |
+| Slang | [Suggest a phrase](distribution/DICTIONARY.md#game-terms-and-slang) and explain how it is used in a build. Include a case where it should stay unchanged. |
+| Game terms | Add a clear translation of a recurring English stat or term to the [community dictionary](distribution/dictionary-v1.json). |
+| Name aliases | Suggest a spelling of an item, hero or ability using the [alias guide](distribution/DICTIONARY.md#names). |
 | Interface translations | Correct or improve the wording in your language in the [UI locale files](distribution/ui). |
 | Translation quality | Write a short example of confusing or incorrect advice and include the actual translation and intended meaning. |
 | Shop UI and bugs | Describe what is difficult to read or use, or how to reproduce a problem in the shop. |
@@ -24,16 +26,22 @@ request. For reports, include the game and mod versions, language pair and
 shop view when relevant. Use examples you wrote yourself and keep player
 text, real build names, IDs and logs private.
 
+[How to contribute a dictionary change](distribution/DICTIONARY.md).
+On beta 10 and later, approved dictionary revisions on main reach players
+automatically when the engine is ready and the shop is closed in the Hideout.
+Executable changes still need a new release.
+
 ## Current status
 
-**0.1.0-beta.9 · December 18, 2026 · player package pending publication.**
+**0.1.0-beta.10 · December 18, 2026 · player package pending publication.**
 [Install and use the mod](distribution/PLAYER.md) · [Build a ZIP](distribution/PACKAGE.md) ·
 [Report a bug](https://github.com/NPJigaK/deadlock-mods/issues) · [Contribute](#contribute)
 
 Install one VPK. The first launch retrieves the engine and a verified
 **1.91 GB** Tencent Hy-MT3 1.8B Q8_0 model. Allow extra disk space. A
 WebGPU-capable GPU and working browser storage are required. Build text
-stays on the PC. No translation account or external app is required.
+stays on the PC. The mod checks one public JSON file on GitHub for dictionary
+updates. No translation account or external app is required.
 
 Open a build in the Hideout to translate the overview and section text.
 Hover over an item to prioritize its note. Click the switch to check the
@@ -54,9 +62,14 @@ before you play.
   [ADR 0008](../../adrs/0008-bound-build-translator-beta-work-and-storage.md)
   explains the 30-day model expiry request and the beta's limits.
 
+[Beta 10](distribution/PACKAGE.md#beta-10-checks) adds [independent dictionary updates](../../adrs/0009-update-build-translator-dictionaries-independently.md).
+It ships with four aliases and English-to-Japanese entries for a weapon
+stat and two spellings of a slang phrase. It can restore a saved revision
+offline. In-game validation of this version is pending.
+
 [Beta 9](distribution/PACKAGE.md#beta-9-checks) keeps the translated overview
 anchored while scrolling a build preview. Full English item, hero and
-ability names and [reviewed aliases](distribution/name-aliases.json) use
+ability names and [reviewed aliases](distribution/dictionary-v1.json) use
 the game UI language even when the prose uses another language. Matching
 ignores case and whitespace. Ambiguous words may need a nearby cue.
 The [name index](distribution/official_index.py) is built locally. Only the

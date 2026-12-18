@@ -45,14 +45,15 @@ export function createResultService(settings,reset) {
         }});
         async function read(source,equipped) {
             const generation=serial;
-            const ticket=await store.lookup(request(source,target),equipped);
+            const ticket=await store.lookup(request(source,target),equipped,
+                text => !contradictoryAdvice(source,target,text));
             if(serial!==generation)return undefined;
             if(!ticket||!store.valid(ticket))return null;
-            if(!ticket.text){
-                tickets.delete(source);
-                tickets.set(source,ticket);
-                if(tickets.size>384)tickets.delete(tickets.keys().next().value);
-            }
+            // Only the HUD can validate local names and required phrases.
+            // If it rejects a hit it may approve a new inference for this key.
+            tickets.delete(source);
+            tickets.set(source,ticket);
+            if(tickets.size>384)tickets.delete(tickets.keys().next().value);
             return ticket.text;
         }
         function offer(id,source,answer) {
@@ -66,7 +67,7 @@ export function createResultService(settings,reset) {
             if(!candidate || candidate.id!==id)return;
             const {ticket,text}=candidate;
             candidate=null;
-            track(store.commit(ticket,{text,finish:'stop'}));
+            track(store.commit(ticket,{text,finish:'stop'},{replaceRejected:true}));
         }
         return {read,offer,approve,maintain:store.maintain,close:store.close,
             discard(){candidate=null;}};

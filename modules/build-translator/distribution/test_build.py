@@ -35,7 +35,7 @@ class PackagingTests(unittest.TestCase):
             self.assertNotIn(flag, script)
         self.assertEqual(set(build.UI_LOCALES), {p.stem for p in (build.HERE / "ui").glob("*.json")})
         self.assertIn("BTThumb", script)
-        self.assertEqual(len(build.ASSETS), 19)
+        self.assertEqual(len(build.ASSETS), 21)
         self.assertFalse(any(name.endswith((".gguf", ".test.mjs", ".vpk")) for name in build.ASSETS))
 
     def test_player_guide_requires_verified_engine_to_drop_internal_banner(self):

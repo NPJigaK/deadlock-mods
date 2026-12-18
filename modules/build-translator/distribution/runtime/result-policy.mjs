@@ -81,7 +81,9 @@ function reversedExchange(verb, object, text) {
 
 export function contradictoryAdvice(source, target, text) {
     // The HUD may already have resolved an item to its Japanese shop label.
-    if (target !== 'Japanese' || !/^[\x20-\x7E’\u30A0-\u30FF\u3000]+$/.test(source.trim())) return false;
+    // Approved vocabulary can introduce kana and kanji into an English
+    // command before inference. The leading verb still has to match exactly.
+    if (target !== 'Japanese' || !/^[\x20-\x7E’\u3000\u3040-\u30FF\u3400-\u9fff]+$/.test(source.trim())) return false;
     const match = simpleCommand.exec(source.trim());
     if (!match || complexCommand.test(match[3]) || japaneseComplex.test(text)) return false;
     const [, negative, rawVerb, object = ''] = match;

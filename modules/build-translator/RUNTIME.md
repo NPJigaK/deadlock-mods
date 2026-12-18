@@ -5,7 +5,7 @@ See the [five responsibilities](../../adrs/0003-separate-translation-work-from-g
 for ownership. These rules describe required behavior. Signal availability,
 cancellation, storage and UI integration still need [verification](evaluation/README.md#first-checks).
 
-## Beta 9 behavior
+## Beta 10 behavior
 
 Apply [ADR 0008](../../adrs/0008-bound-build-translator-beta-work-and-storage.md)
 and the [player guide](distribution/PLAYER.md) to this package. The
@@ -128,8 +128,8 @@ priority and never displaces a reader waiting for a translation.
 
 The build selects active item definitions, heroes and their signature
 abilities and joins their resource tokens to English labels. Resolve
-[reviewed spellings](distribution/name-aliases.json) directly against
-this stock index at build time. Reject ambiguous, missing or wrong-kind
+[reviewed spellings](distribution/dictionary-v1.json) directly against
+this stock index at build time and again on update. Reject ambiguous, missing or wrong-kind
 targets and any key that shadows a stock spelling or another alias.
 The HUD index contains the type, token and normalized name fingerprints.
 The source bundle also includes the editable alias file. An ambiguous match
@@ -144,6 +144,32 @@ even when a localized label contains Japanese text. Restore the current
 game label or retain the original spelling if the resource is missing.
 Reject missing, duplicated or unknown references. Apply the same checks
 on cache reads before displaying any translation.
+
+## Community dictionary
+
+The [feed](distribution/runtime/dictionary.mjs) reads the public main-branch
+JSON with no credentials, redirects, referrer, identifiers or query string.
+The service worker only pins engine assets. The HUD ships a default snapshot.
+Restore saved data before the first lookup. Retry a missed startup transfer
+locally on an idle grant. A successful check runs at most once per browser
+session. A saved revision with a recent check suppresses another check for
+six hours across restarts. After a failed request, allow another check on
+a later grant after a minute. Cancelling a grant never counts as success.
+
+Use the closed-shop maintenance window after 1.5 seconds in a safe Hideout.
+The owner must have drained inference. The grant lasts at most 2.5 seconds.
+Revoke on other commands, cover or loss of permission. Only the current
+grant may acknowledge a complete new snapshot. Preserve the existing copy
+if any part is missing or incompatible. The browser and HUD share the
+[validator](distribution/runtime/dictionary-data.mjs). The HUD must also
+resolve aliases against its bundled stock names before the browser saves.
+
+Build a new matcher off to the side. Swap it only at a confirmed idle
+tick or when restoring before startup. Clear the old in-memory display
+bindings. The disk cache still uses the actual prepared input. Localized
+names can rebind to a compatible saved template. Recheck vocabulary and
+shopping contradictions before display. An approved replacement can repair
+a rejected hit only if the saved row has not changed since lookup.
 
 ## Translation storage
 

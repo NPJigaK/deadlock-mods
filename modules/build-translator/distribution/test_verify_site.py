@@ -18,6 +18,7 @@ HASH_ORDER = (
     "index.html", "sha256.js", "wllama.js", "wllama.wasm", "compat.wasm", "licenses.txt",
     "app.js", "preflight.js", "ui-engine.js", "model-storage.js", "overview.mjs", "targets.mjs",
     "demand-page.js", "demand-session.js", "result-service.mjs", "result-store.mjs", "result-policy.mjs",
+    "dictionary-data.mjs", "dictionary.mjs",
 )
 
 
@@ -114,7 +115,7 @@ class VerificationTests(unittest.TestCase):
         self.replace_response("app.js", body=gzip.compress(self.assets["app.js"]), encoding="gzip")
         self.replace_response("compat.wasm", body=gzip.compress(self.assets["compat.wasm"]), encoding="gzip")
         self.assertEqual(self.verify(), ORIGIN + self.scope)
-        self.assertEqual(len(self.requests), 19)
+        self.assertEqual(len(self.requests), 21)
         self.assertEqual({path for _, _, path, _ in self.requests}, set(self.responses))
         for host, method, path, headers in self.requests:
             self.assertEqual(host, "engine.examplestudio.dev")

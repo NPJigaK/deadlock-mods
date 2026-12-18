@@ -5,6 +5,7 @@ import {existsSync,mkdirSync,readFileSync,readdirSync,writeFileSync} from 'node:
 import {dirname,join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {settings as inference} from './overview.mjs';
+import {DICTIONARY_URL} from './dictionary.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const evaluation = resolve(here,'../../evaluation/webgpu');
@@ -59,7 +60,7 @@ const html = '<!doctype html><html lang="en"><meta charset="utf-8">' +
     '<meta name="referrer" content="no-referrer"><link rel="icon" href="data:,">' +
     '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; ' +
     'script-src \'self\' \'wasm-unsafe-eval\' blob:; worker-src \'self\' blob:; frame-src \'self\'; ' +
-    'connect-src \'self\' https://huggingface.co https://*.huggingface.co https://*.hf.co; ' +
+    'connect-src \'self\' https://huggingface.co https://*.huggingface.co https://*.hf.co ' + DICTIONARY_URL + '; ' +
     'img-src data:; base-uri \'none\'; form-action \'none\'">' +
     '<title>Build Translator</title><script src="./sha256.js"></script>' +
     '<script type="module" src="./app.js"></script><body><a href="./licenses.txt">Licenses</a></body></html>';
@@ -76,7 +77,8 @@ const assets = {
     'licenses.txt':notices,
 };
 for (const name of ['app.js','preflight.js','ui-engine.js','model-storage.js','overview.mjs','targets.mjs',
-    'demand-page.js','demand-session.js','result-service.mjs','result-store.mjs','result-policy.mjs']) {
+    'demand-page.js','demand-session.js','result-service.mjs','result-store.mjs','result-policy.mjs',
+    'dictionary-data.mjs','dictionary.mjs']) {
     assets[name] = read(name);
 }
 const hashes = Object.fromEntries(Object.entries(assets).map(([name,bytes]) => [name === 'index.html' ? './' : name,digest(bytes)]));

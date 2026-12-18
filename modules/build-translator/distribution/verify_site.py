@@ -18,6 +18,7 @@ HASHED_ASSETS = (
     "index.html", "sha256.js", "wllama.js", "wllama.wasm", "compat.wasm", "licenses.txt",
     "app.js", "preflight.js", "ui-engine.js", "model-storage.js", "overview.mjs", "targets.mjs",
     "demand-page.js", "demand-session.js", "result-service.mjs", "result-store.mjs", "result-policy.mjs",
+    "dictionary-data.mjs", "dictionary.mjs",
 )
 ASSETS = (*HASHED_ASSETS, "settings.js", "sw.js")
 MIME_TYPES = {

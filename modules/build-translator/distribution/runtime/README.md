@@ -12,11 +12,16 @@ node build-site.mjs ../../out/engine-site
 
 The last line prints the runtime lock. The new directory under
 `../../out/engine-site/build-translator/<lock>/` contains the complete
-19-file site for that version. Use a fresh output directory on each build.
+21-file site for that version. Use a fresh output directory on each build.
 Only deploy these files. Keep every active lock at its original URL.
 The player VPK uses the directory URL with a trailing slash. Serve the
 index there without redirecting. Serve JS and MJS as JavaScript and WASM
 as `application/wasm`. Disable HTML rewriting and fallback pages.
+
+The two dictionary modules are immutable engine code. The editable
+[JSON file](../dictionary-v1.json) is bundled with the HUD and read from
+the public main branch for updates. Do not stage the JSON or add it to
+the service worker inventory. See the [guide](../DICTIONARY.md).
 
 ```sh
 python -B ../verify_site.py --site "../../out/engine-site/build-translator/$LOCK" --origin "$ENGINE_ORIGIN"

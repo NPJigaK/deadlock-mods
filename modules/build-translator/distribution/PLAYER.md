@@ -1,4 +1,4 @@
-# Build Translator 0.1.0-beta.9
+# Build Translator 0.1.0-beta.10
 
 Read player-written Deadlock build notes in your chosen language. A compatible
 WebGPU device, recent embedded browser and sufficient free disk space are required.
@@ -21,7 +21,8 @@ directly from Tencent's repository on Hugging Face. The model alone is
 1,908,528,448 bytes (about 1.91 GB). Leave additional space for the engine,
 temporary writes and saved translations. The mod verifies the model before use.
 
-The browser and model hosts receive normal web requests. Translation runs locally.
+The engine host, model host and GitHub's raw file service receive normal web
+requests. Translation runs locally.
 The mod passes text within your PC using URL fragments and does not submit build
 text to a translation service. Keep the browser's local data private.
 
@@ -41,9 +42,10 @@ Not every language, script or translation direction has been checked in game.
 
 Full English item, hero and ability names use the game's display language
 even if you choose a different translation language. The matcher ignores
-case and spacing. It also recognizes four reviewed spellings, "T Pulse",
-"Weapon Shield", "Enchanter Emblem" and "Enchanters Emblem". It does
-not guess other abbreviations or correct spelling automatically.
+case and spacing. The initial dictionary recognizes "T Pulse", "Weapon
+Shield", "Enchanter Emblem" and "Enchanters Emblem". It also includes
+English game terms and selected slang phrases for Japanese translations.
+Use the original to check unfamiliar advice. Slang can change meaning in context.
 Ordinary words may need a nearby cue, such as a purchase or opponent.
 If the game cannot provide a name, the mod keeps the author's spelling.
 
@@ -73,11 +75,16 @@ also pause new work.
 
 ## Updating, storage and removal
 
-Disable the previous version in DMM before enabling this one. Beta 9 uses
-the same engine and model as betas 6 through 8. Text with newly recognized
-names may need translation again. Open those builds in the Hideout before
-queuing. Other compatible results stay available. If updating from beta 5
-or earlier, connect once for the engine.
+Disable the previous version in DMM before enabling this one. Connect once
+for the beta 10 engine. An existing verified model can be reused.
+
+When the engine is ready and the shop stays closed in the Hideout, the mod
+checks the public dictionary on GitHub for approved aliases, terms and slang.
+The request contains no build text or IDs. New translations use accepted rules
+automatically. You can keep playing offline with the last saved dictionary
+or the one in the VPK. Changes to these lists do not require another VPK.
+An affected field may need translation again before queuing. Compatible
+saved translations stay available.
 
 The mod manages saved translations automatically. When space runs low,
 it removes older results while the shop is closed and the Hideout is idle.

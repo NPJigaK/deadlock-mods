@@ -10,10 +10,12 @@ function createDemandBrowser($, hud, options, onTarget) {
     var covered = false, invalidate = false, view = 0;
     var lookup, reset, sentAt = 0, saving = 0;
     var idleSince = null, idleSent = null;
+    var receiveDictionary = createDictionaryReceiver(), pendingDictionary;
     var recovery = "", lostJob = false;
     var target = "und", needsChoice = true, targetPending = null, persisted = true;
     function send(id, action, suffix) {
         idleSince = idleSent = null;
+        pendingDictionary = null;
         sentAt = Date.now();
         frame.SetURL(options.url + "#dq-" + client + "-" + id + "-" + action + (suffix || ""));
     }
@@ -67,15 +69,27 @@ function createDemandBrowser($, hud, options, onTarget) {
     function observeIdle(closed, now) {
         if (!closed || phase !== "ready" || !issued || manual || blocked || covered || invalidate ||
                 targetPending || target === "und" || current || cancelPending || lookup || saving) {
+            pendingDictionary = null;
             if (idleSent !== null && phase === "ready" && now - idleSent < 2500 && frame.IsValid())
                 send(++seq, "wake");
             idleSince = idleSent = null;
             return;
         }
-        if (idleSent !== null) return;
+        if (idleSent !== null) {
+            // Recheck the shop on a HUD tick. Never replace the dictionary
+            // inside a title callback while a field might be bound.
+            var next = pendingDictionary;
+            pendingDictionary = null;
+            if (next && now >= idleSent && now - idleSent < 2500 && (next.installed || next.activate())) {
+                if (!next.installed) onTarget();
+                send(++seq, "accepted", "~" + next.revision);
+                idleSent = now;
+            }
+            return;
+        }
         if (idleSince === null || now < idleSince) idleSince = now;
         if (now - idleSince < 1500 || now - sentAt < 12) return;
-        send(++seq, "idle", "~" + issued + ":" + view + ":" + now);
+        send(++seq, "idle", "~" + issued + ":" + view + ":" + now + ":" + buildDictionaryRevision);
         idleSent = now;
     }
     function command(action) {
@@ -142,6 +156,17 @@ function createDemandBrowser($, hud, options, onTarget) {
         if (phase === "failed" || !m || m.client !== client || !Number.isSafeInteger(m.n) ||
             m.n <= last || !Number.isSafeInteger(m.id)) return false;
         last = m.n;
+        if (m.event === "dictionary") {
+            // Offline snapshots arrive before hello. A downloaded snapshot
+            // must belong to the most recent still-active idle interval.
+            if (m.id === 0 && phase === "connecting") {
+                var saved = receiveDictionary(m);
+                if (saved && saved.activate()) onTarget();
+            } else if (m.id === seq && phase === "ready" && idleSent !== null) {
+                pendingDictionary = receiveDictionary(m);
+            }
+            return false;
+        }
         if (m.event === "lookup" && lookup && lookup.seq === m.id) {
             var batch = lookup;
             var validBatch = Array.isArray(m.texts) && m.texts.length > 0 && m.texts.length <= lookup.count &&
@@ -310,6 +335,8 @@ function createDemandBrowser($, hud, options, onTarget) {
             if (frame && frame.IsValid()) frame.SetURL("about:blank");
             client = String(Date.now()) + String(Math.floor(Math.random() * 1000000));
             seq = last = issued = view = 0;
+            receiveDictionary = createDictionaryReceiver();
+            pendingDictionary = null;
             idleSince = idleSent = null;
             phase = "cold";
             recovery = ticket = trip = "";

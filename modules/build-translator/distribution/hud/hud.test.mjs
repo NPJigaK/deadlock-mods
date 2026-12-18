@@ -30,13 +30,22 @@ const names = {
     [key("Other Bold Step")]:null,
     [key("Step")]:["item","upgrade_step"],
 };
-const aliases = JSON.parse(readFileSync(new URL("../name-aliases.json", import.meta.url), "utf8"));
-for (const {alias,official,kind} of aliases) {
-    const entry = names[key(official)];
-    if (entry && entry[0] === kind) names[key(alias)] = entry;
-}
+// Stable test fixture. New community aliases must not need fake game
+// tokens here. The package build checks the real file against the client.
+const dictionary = {schema:1,revision:1,aliases:[
+    {kind:"item",alias:"Enchanter Emblem",official:"Enchanter's Emblem"},
+    {kind:"item",alias:"Enchanters Emblem",official:"Enchanter's Emblem"},
+    {kind:"item",alias:"T Pulse",official:"Torment Pulse"},
+    {kind:"item",alias:"Weapon Shield",official:"Weapon Shielding"}
+],terms:[{source:"fire rate",target:"ja",translation:"発射速度",example:"More fire rate."}],
+slang:[{source:"lowkey for-fundps",target:"ja",translation:"どちらかというと楽しさ重視の火力系",
+    example:"Try these lowkey for-fundps builds."}]};
+const validator = readFileSync(new URL("../runtime/dictionary-data.mjs", import.meta.url), "utf8")
+    .replace("export {validateDictionary};", "");
 const source = "var BUILD_TRANSLATOR_NAMES = "+JSON.stringify(names)+";\n"+
-    ["view-guard", "demand-queue", "demand-state", "ui-fields", "official-terms", "demand-browser",
+    "var BUILD_TRANSLATOR_LANGUAGES = " + readFileSync(new URL("../targets.json",import.meta.url),"utf8") + ";\n" +
+    "var BUILD_TRANSLATOR_DICTIONARY = "+JSON.stringify(dictionary)+";\n"+validator+
+    ["view-guard", "demand-queue", "demand-state", "ui-fields", "official-terms", "dictionary-hud", "demand-browser",
         "lifecycle", "dashboard"].map(n => readFileSync(new URL(n + ".js", import.meta.url), "utf8")).join("\n");
 const catalog = [{code:"ja"},{code:"en"},{code:"ru"}];
 
@@ -114,8 +123,92 @@ function transport(localize) {
         receipt("hello", {target:"ja",needsChoice:false}); gate(); browser.resume();
         receipt("phase", {phase:"ready",progress:1}); advance(20);
     }
-    return {browser, urls, latest, receipt, advance, gate, ready, resets:()=>resets};
+    return {browser, urls, latest, receipt, advance, gate, ready, resets:()=>resets,
+        idle:closed=>browser.observeIdle(closed,now),prepare:(s,target="ja")=>context.prepareBuildTerms($,s,target)};
 }
+
+function nextDictionary() {
+    const data = structuredClone(dictionary);
+    data.revision++;
+    data.aliases = [{kind:"item",alias:"Torm Pulse",official:"Torment Pulse"}];
+    data.slang.push({source:"fun pick",target:"ja",translation:"楽しさ重視の候補",example:"A fun pick."});
+    data.terms.push({source:"fire rate",target:"ru",translation:"темп огня",example:"More fire rate."});
+    return data;
+}
+function transfer(p, data, id, skip = -1) {
+    const body = JSON.stringify(data);
+    const parts = Math.ceil(body.length/300);
+    for (let part=0;part<parts;part++) if (part !== skip)
+        p.receipt("dictionary",{parts,part,chunk:body.slice(300*part,300*(part+1))},id);
+}
+function idle(p) {
+    p.idle(true); p.advance(1550); p.idle(true);
+    assert.equal(p.latest()[3],"idle");
+    return Number(p.latest()[2]);
+}
+test("only a fresh closed-shop tick accepts a complete compatible update and resets the HUD",()=>{
+    const p=transport(()=> "波動");
+    p.ready();
+    const same=p.prepare("Keep moving.").text;
+    const old=p.prepare("A fun pick.").text;
+    const id=idle(p);
+    transfer(p,nextDictionary(),id);
+    assert.equal(p.prepare("T Pulse").literal,"波動");
+    assert.equal(p.prepare("Torm Pulse").literal,null);
+    assert.equal(p.resets(),0);
+    p.idle(true);
+    assert.equal(p.resets(),1);
+    assert.equal(p.latest()[3],"accepted");
+    assert.equal(p.latest()[4],"2");
+    assert.equal(p.prepare("T Pulse").literal,null);
+    assert.equal(p.prepare("Torm Pulse","ru").literal,"波動");
+    assert.equal(p.prepare("Torment Pulse").literal,"波動");
+    assert.equal(p.prepare("More fire rate.","ru").text,"More темп огня.");
+    assert.equal(p.prepare("A fun pick.").text,"A 楽しさ重視の候補.");
+    assert.notEqual(p.prepare("A fun pick.").text,old);
+    assert.equal(p.prepare("Keep moving.").text,same);
+});
+test("offline dictionary restores before the first lookup and never falls back to an older revision",()=>{
+    const p=transport(()=> "波動");
+    p.browser.tick(false);
+    transfer(p,nextDictionary(),0);
+    transfer(p,dictionary,0);
+    p.receipt("hello",{target:"ja",needsChoice:false},0);
+    p.gate();
+    p.advance(30);
+    let read;
+    p.browser.results.read([{source:"Torm Pulse"}],texts=>{read=texts[0];});
+    assert.equal(read,"波動");
+    assert.equal(p.resets(),1);
+    assert.equal(p.urls.length,1);
+});
+test("a missing part, stale grant, shop reopen, match or incompatible identity preserves the working rules",()=>{
+    for (const reason of ["lost","stale","expired","reopened","match","wrong kind","collision","alias chain","absent"]) {
+        const p=transport(()=> "波動"); p.ready();
+        const id=idle(p), data=nextDictionary();
+        if (reason==="wrong kind") data.aliases[0].kind="hero";
+        if (reason==="collision") data.aliases[0].alias="Monster Rounds";
+        if (reason==="alias chain") data.aliases[0].official="T Pulse";
+        if (reason==="absent") data.aliases[0].official="Clockwork Parcel";
+        transfer(p,data,reason==="stale"?id-1:id,reason==="lost"?1:-1);
+        if (reason==="reopened") p.idle(false);
+        if (reason==="match") p.browser.tick(false);
+        if (reason==="expired") p.advance(2501);
+        p.idle(true);
+        assert.equal(p.resets(),0,reason);
+        assert.equal(p.prepare("T Pulse").literal,"波動");
+        assert.equal(p.prepare("A fun pick.").text,"A fun pick.");
+        assert.notEqual(p.latest()[3],"accepted");
+    }
+});
+test("approved vocabulary cannot hide a direct negation from the Japanese trade check",()=>{
+    const p=transport();
+    const field=p.prepare("Never buy lowkey for-fundps items.");
+    assert.match(field.text,/^Never buy どちらかというと楽しさ重視の火力系 items\.$/);
+    assert.equal(field.restore("かなり強力な装備を買う。"),null);
+    assert.equal(contradictoryAdvice(field.text,"Japanese","楽しさ重視の火力系装備を買う。"),true);
+    assert.equal(p.prepare("This is lowkey strong.").text,"This is lowkey strong.");
+});
 
 test("shop terms share the prepared cache input and never approve a lost label", () => {
     const p = transport(key => key === "#upgrade_tech_damage_pulse" ? "テスト名" : key);

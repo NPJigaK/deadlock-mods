@@ -19,7 +19,7 @@ from hud.assemble import source, SCRIPTS, UI_LOCALES
 from official_index import build_index, load_aliases
 from verify_site import ASSETS as SITE_FILES, check_stage, validate_origin, verify_site
 
-VERSION = "0.1.0-beta.9"
+VERSION = "0.1.0-beta.10"
 PREVIEW = "https://build-translator.invalid"
 SCRIPT = Path("panorama/scripts/build_translator.vjs_c")
 VPK = "build_translator_dir.vpk"
@@ -141,11 +141,15 @@ def stage(args, work, dest):
         check_stage(site)
     names = build_index(args.stock.resolve(strict=True), args.viewer.resolve(strict=True))
     aliases = load_aliases(names)
-    code = source(url, {**names, **aliases}).encode("utf-8")
+    # Keep the stock index immutable. The HUD can remove an alias as well as add one.
+    code = source(url, names).encode("utf-8")
     if any(token in code for token in (b"$.Msg(", b"BTMock", b"BTProbe", b"test_dir.vpk",
                                         b"trycloudflare.com", b"file://", b"127.0.0.1", b"localhost")):
         raise ValueError("Review test-only code in HUD")
     subprocess.run(["node", "--check"], input=code, check=True)
+    # Run the actual HUD dictionary compiler against this game's fingerprints.
+    subprocess.run(["node", "-e", "global.$={GetContextPanel:()=>({})};require('node:vm').runInThisContext("
+                    "require('node:fs').readFileSync(0,'utf8'))"], input=code, check=True)
     vpk, inputs, contents = pack(work, args.viewer.resolve(strict=True), args.stock.resolve(strict=True), code)
     name = "build-translator-" + VERSION
     suffix = "-UNCONFIGURED" if preview else "-candidate"
@@ -160,7 +164,7 @@ def stage(args, work, dest):
         "build_translator/source/build_translator.js.txt": code,
     }
     # Only reviewed text sources. Do not recurse through a development directory.
-    sources = ["languages.js", "targets.json", "hud/assemble.py", "official_index.py", "name-aliases.json",
+    sources = ["languages.js", "targets.json", "hud/assemble.py", "official_index.py", "dictionary-v1.json",
                *("ui/" + code + ".json" for code in UI_LOCALES),
                *("hud/" + n for n in SCRIPTS), "runtime/stage.mjs", "runtime/worker-fence.js",
                *("runtime/" + n for n in ASSETS if n.endswith((".js", ".mjs")) and

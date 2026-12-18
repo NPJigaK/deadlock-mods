@@ -97,8 +97,12 @@ class OfficialIndexTests(unittest.TestCase):
     def test_checked_in_aliases_can_be_reviewed_without_a_game_install(self):
         # Simulate only the target identities. The package build checks the
         # real tokens, kinds and collisions against the installed client.
-        path = Path(names.__file__).with_name("name-aliases.json")
-        rows = json.loads(path.read_text(encoding="utf-8"))
+        path = Path(names.__file__).with_name("dictionary-v1.json")
+        def unique(pairs):
+            self.assertEqual(len(pairs), len(dict(pairs)), "Duplicate dictionary property")
+            return dict(pairs)
+        self.assertLessEqual(path.stat().st_size, 32768)
+        rows = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique)["aliases"]
         index = {}
         for row in rows:
             self.assertIn(row["kind"], ("item", "hero", "ability"))

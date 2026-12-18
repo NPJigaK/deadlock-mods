@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 // One HUD selects the next request. This page has no backlog or priority policy.
 import {targets,supports} from './targets.mjs';
+import {createDictionaryFeed} from './dictionary.mjs';
 
 const languageKey='build-translator.target.v1';
 
-export function startDemandPage(engine, makeResults) {
+export function startDemandPage(engine, makeResults, makeFeed = createDictionaryFeed) {
     const boot = /^#dq-(\d{1,24})-0-cached~([a-z]{2,3}(?:-[A-Za-z]{2,4})?)$/.exec(location.hash);
     if (!boot || window.parent !== window || !engine?.safety || !makeResults) return;
     const client=boot[1], safety=engine.safety;
@@ -15,6 +16,8 @@ export function startDemandPage(engine, makeResults) {
     let writing = false, view = 0;
     const out = [];
     let lookup = null, maintenance;
+    const feed = makeFeed();
+    let candidate = null, receipt = null, replayed = false;
     const results = makeResults(() => {
         lookup = null;
         abort();
@@ -53,9 +56,43 @@ export function startDemandPage(engine, makeResults) {
         out.push({event, id, ...data});
         if (!writing) write();
     }
+    function transfer(id, pack) {
+        if (!pack) return;
+        const body = JSON.stringify(pack);
+        // Title envelopes must fit even after JSON-escaping the inner text.
+        const parts = Math.ceil(body.length / 1500);
+        for (let part = 0; part < parts; part++) {
+            send('dictionary', id, {part,parts,chunk:body.slice(part*1500,(part+1)*1500)});
+        }
+    }
+    async function refresh(id, grant) {
+        try {
+            // If the shop interrupted transfer, retry on the next grant
+            // without another request. Only the game knows its name index.
+            const saved = feed.saved();
+            // CEF can coalesce a boot title. Replay locally on the first
+            // idle grant if the HUD still has an older dictionary.
+            const missing = saved && saved.revision > grant.revision;
+            if (!candidate && missing && !replayed) {
+                replayed = true;
+                if (grant.idle()) transfer(id, saved);
+                return;
+            }
+            // An older game index may reject a saved alias. Always give a
+            // compatible later correction a chance on subsequent grants.
+            candidate ??= await feed.check(grant);
+            if (candidate && grant.idle()) {
+                receipt = {id,valid:grant.valid};
+                transfer(id, candidate);
+            } else if (missing && grant.idle()) transfer(id, saved);
+        } catch { /* Optional updates cannot prevent translation. */ }
+    }
     function revokeIdle() {
+        receipt = null;
         maintenance?.abort();
         maintenance = undefined;
+        for (let i = out.length-1; i >= 0; i--)
+            if (out[i].event === 'dictionary' && out[i].id) out.splice(i,1);
     }
     function abort() {
         revokeIdle();
@@ -64,7 +101,7 @@ export function startDemandPage(engine, makeResults) {
         results.discard();
         if (old) old.abort();
         for (let i = out.length - 1; i >= 0; i--) {
-            if (!['phase','hello','gate','cover','lookup','reset','target'].includes(out[i].event)) out.splice(i, 1);
+            if (!['phase','hello','gate','cover','lookup','reset','target','dictionary'].includes(out[i].event)) out.splice(i, 1);
         }
     }
     function update(state) {
@@ -77,24 +114,28 @@ export function startDemandPage(engine, makeResults) {
         send('phase', generation, {phase, reason:state.phase === 'duplicate' ? 'duplicate' : state.reason,
             progress:state.progress});
     }
-    async function maintain(hash, encoded) {
-        const stamp = /^(\d+):(\d+):(\d{1,16})$/.exec(encoded);
+    async function maintain(id, hash, encoded) {
+        const stamp = /^(\d+):(\d+):(\d{1,16})(?::(\d{1,10}))?$/.exec(encoded);
         if (!stamp || !generation || operation || !supports(target)) return;
         const issued = Number(stamp[1]), surface = Number(stamp[2]), observed = Number(stamp[3]);
         const controller = maintenance = new AbortController();
         const {signal} = controller;
         const deadline = observed + 2500;
-        function idle() {
+        function valid() {
             const now = Date.now();
-            return !signal.aborted && location.hash === hash && generation === issued && view === surface &&
+            return !signal.aborted && generation === issued && view === surface &&
                 now >= observed && now < deadline && phase === 'ready' && !operation && safety.canTranslate() &&
                 !signal.aborted;
         }
+        function idle() { return location.hash === hash && valid(); }
         let timer;
         try {
             if (!idle()) return;
             timer = setTimeout(() => controller.abort(), deadline - Date.now());
-            if (await engine.whenDrained() && idle()) await results.maintain({idle, signal});
+            if (await engine.whenDrained() && idle()) {
+                const grant = {idle, signal, valid, revision:Number(stamp[4] || 1)};
+                await Promise.allSettled([results.maintain(grant), refresh(id,grant)]);
+            }
         } catch { /* A failed idle pass must never interrupt the engine. */ }
         finally {
             clearTimeout(timer);
@@ -154,15 +195,22 @@ export function startDemandPage(engine, makeResults) {
         }
     }
     window.addEventListener('hashchange', event => {
-        revokeIdle();
         const hash = new URL(event.newURL).hash;
-        const m = /^#dq-(\d{1,24})-(\d+)-(resume|pause|manual|automatic|cancel|overview|description|heading|note|lookup|equipped|store|idle|wake|target)(?:~(.*))?$/.exec(hash);
+        // Only the immediate successor of this exact idle transfer may
+        // acknowledge it. A dashboard veto can precede the HUD's stop.
+        if (receipt && candidate && receipt.id === latest && location.hash === hash &&
+                hash === '#dq-'+client+'-'+(latest+1)+'-accepted~'+candidate.revision && receipt.valid()) {
+            feed.accept(candidate);
+            candidate = null;
+        }
+        revokeIdle();
+        const m = /^#dq-(\d{1,24})-(\d+)-(resume|pause|manual|automatic|cancel|overview|description|heading|note|lookup|equipped|store|idle|wake|target|accepted)(?:~(.*))?$/.exec(hash);
         if (!m || m[1] !== client) return;
         const id = Number(m[2]), action = m[3], encoded = m[4];
         if (!Number.isSafeInteger(id) || id <= latest) return;
         latest = id;
-        if (action === 'wake') return;
-        if (action === 'idle') return void maintain(hash, encoded);
+        if (action === 'wake' || action === 'accepted') return;
+        if (action === 'idle') return void maintain(id, hash, encoded);
         if (['resume','pause','manual','automatic'].includes(action)) {
             if (action === 'resume' && !supports(target)) return;
             if (action === 'resume' || action === 'automatic') {
@@ -181,6 +229,9 @@ export function startDemandPage(engine, makeResults) {
         if (action === 'target') return choose(id,encoded);
         void run(id, action, encoded);
     });
+    // No network on this path. Resolve the last accepted snapshot before
+    // the first lookup, even on a cache-only launch or an offline restart.
+    transfer(0,feed.saved());
     send('hello',0,{target,needsChoice:target==='und',persisted:supports(preferred)});
     engine.connect(update);
     safety.connect(state => {

@@ -5,8 +5,8 @@ Read public builds in your language, right in the Deadlock shop. Open a build in
 ## BEFORE YOU INSTALL
 
 - Install one VPK. First use automatically downloads the engine and a model of about 1.91 GB. Allow extra space for setup and saved translations.
-- You need internet access for setup, a WebGPU-capable GPU and working storage in the game's embedded browser. We tested beta 9 in the Hideout on Windows.
-- Translation runs on your PC with Tencent Hy-MT3 1.8B Q8_0. The mod sends no build text to a translation service. The engine host and Hugging Face receive normal download requests.
+- You need internet access for setup, a WebGPU-capable GPU and working storage in the game's embedded browser.
+- Translation runs on your PC with Tencent Hy-MT3 1.8B Q8_0. The engine host, Hugging Face and GitHub's raw file service receive normal download requests. Your build text and IDs stay on your PC.
 
 ## GET STARTED
 
@@ -25,19 +25,21 @@ Street Brawl, Standard, Ranked, bot matches and the Sandbox only show saved tran
 
 ## BETA LIMITS
 
-Machine translation can miss a condition, reverse a trade or misread an abbreviation. Check the original before buying or selling. Very long fields and uncertain previews may stay untranslated. The language picker includes 102 targets. Quality varies by language.
+Machine translation can miss a condition, reverse a trade or misread slang and abbreviations. Check the original before buying or selling. Very long fields and uncertain previews may stay untranslated. The language picker includes 102 targets. Quality varies by language.
 
 If the first Public Builds preview shows “Select another build” or the switch is missing, select another row, then return to the build you want. You do not need to equip it. Other HUD or dashboard mods can conflict. Game updates may require a new version.
 
 ## UPDATE OR REMOVE
 
-Disable any previous version before enabling this one. Beta 9 reuses the engine, verified model and compatible translations from betas 6 through 8. Text with newly recognized names may need translation again in the Hideout. When upgrading from beta 5 or earlier, connect once for the updated engine. The mod automatically makes room for new translations when the shop is closed and the Hideout is idle. This leaves your model and settings intact.
+Disable any previous version before enabling this one. Connect once for the beta 10 engine. It can reuse a verified copy of the same model and compatible translations.
+
+When the translator is ready and the shop is closed in the Hideout, the mod checks GitHub for reviewed name aliases, game terms and slang phrases. Compatible edits can reach you without a new VPK. If the connection fails, the mod keeps working with the last saved dictionary or its built-in copy. Updated phrases may need translating again before a match.
 
 To uninstall, close Deadlock and remove the mod in DMM. Manual users can remove the VPK they installed. The browser is asked to expire the model 30 days after its storage was last opened. Cleanup timing depends on the browser. Other cached files, settings and translations can remain. After a long break or storage eviction, setup may run again.
 
 ## FEEDBACK AND CREDITS
 
-Tell us about a translation that changed what to buy, sell or skip. You can also suggest a common spelling of an item name, improve the interface in your language or report a layout issue. Use a short example you wrote and include the mod and game versions, language pair and shop view. Leave out player names, build IDs, private text and logs.
+Help improve the [community dictionary](DICTIONARY.md) with an item spelling, a game term or a slang phrase in context. If a translation gets advice wrong, include an example you wrote, the actual translation and the intended meaning. Include your language pair and mod and game versions. Leave out player names, real build text, IDs and logs.
 
 [Report an issue](https://github.com/NPJigaK/deadlock-mods/issues) · [Contribute to Build Translator](../README.md#contribute)
 

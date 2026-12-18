@@ -16,7 +16,7 @@ UI_LOCALES = (
 SCRIPTS = (
     "view-guard.js", "ui-fields.js", "controls.js", "demand-queue.js",
     "demand-state.js", "demand-reader.js", "lifecycle.js", "strip-metrics.js",
-    "shared-width.js", "paired-position.js", "paired-layer.js", "official-terms.js", "demand-browser.js",
+    "shared-width.js", "paired-position.js", "paired-layer.js", "official-terms.js", "dictionary-hud.js", "demand-browser.js",
     "hud.js", "dashboard.js",
 )
 
@@ -55,7 +55,14 @@ def source(url, names):
     if {entry[0] for entry in names.values() if entry} != {"item", "ability", "hero"}:
         raise ValueError("Missing a required official name group")
     index = "var BUILD_TRANSLATOR_NAMES = " + json.dumps(names, separators=(",", ":"), sort_keys=True) + ";"
-    body = "\n".join([languages, index] + [(HERE / name).read_text(encoding="utf-8-sig") for name in SCRIPTS])
+    dictionary = json.loads((HERE.parent / "dictionary-v1.json").read_text(encoding="utf-8"))
+    defaults = "var BUILD_TRANSLATOR_DICTIONARY = " + json.dumps(dictionary, separators=(",", ":")) + ";"
+    validator = (HERE.parent / "runtime/dictionary-data.mjs").read_text(encoding="utf-8").rstrip()
+    export = "export {validateDictionary};"
+    if not validator.endswith(export):
+        raise ValueError("Unexpected dictionary module format")
+    body = "\n".join([languages, index, defaults, validator.removesuffix(export)] +
+                     [(HERE / name).read_text(encoding="utf-8-sig") for name in SCRIPTS])
     options = json.dumps({"url": url})
     return ('(function () {\n"use strict";\n' + body + '\n'
             'var p = $.GetContextPanel();\n'

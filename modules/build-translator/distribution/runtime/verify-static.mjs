@@ -57,6 +57,26 @@ try {
     await ordinary.goto(url);
     assert.equal(await ordinary.title(),'Build Translator');
     assert.equal(await ordinary.getByText('Licenses').isVisible(),true);
+    // Intercept exactly the approved request. A staged CSP or URL mistake
+    // must fail here, without sending anything to an external service.
+    const dictionaryURL = 'https://raw.githubusercontent.com/NPJigaK/deadlock-mods/main/modules/build-translator/distribution/dictionary-v1.json';
+    const dictionaryRequests = [];
+    await context.route(dictionaryURL, route => {
+        const req = route.request();
+        dictionaryRequests.push([req.method(),req.headers().referer,req.headers().cookie,req.postData()]);
+        return route.fulfill({status:200,contentType:'text/plain; charset=utf-8',
+            headers:{'access-control-allow-origin':'*'},
+            body:JSON.stringify({schema:1,revision:2,aliases:[],terms:[],slang:[
+                {source:'fun pick',target:'ja',translation:'楽しさ重視の候補',example:'This is a fun pick.'}
+            ]})});
+    });
+    assert.deepEqual(await ordinary.evaluate(async () => {
+        const {createDictionaryFeed}=await import('./dictionary.mjs');
+        const feed=createDictionaryFeed();
+        const data=await feed.check({idle:()=>true,signal:new AbortController().signal});
+        return [data?.revision,feed.saved(),feed.accept(data)];
+    }),[2,null,true]);
+    assert.deepEqual(dictionaryRequests,[['GET',undefined,undefined,null]]);
     // Persist one synthetic translation with the shipping result store, then
     // check it through the actual HUD protocol with the model still unloaded.
     await ordinary.evaluate(async () => {
@@ -84,6 +104,28 @@ try {
     isolated.on('pageerror',error => errors.push(error.message));
     await isolated.goto(url);
     await verifyMaintenance(isolated);
+    const repair = await isolated.evaluate(async()=>{
+        const {createResultService}=await import('./result-service.mjs');
+        const {settings}=await import('./settings.js');
+        const field='発射速度 early, 発射速度 late.';
+        const service=createResultService(settings,()=>{});
+        service.select('ja');
+        const saved=[];
+        for(const [id,text] of [[1,'序盤も終盤も発射速度を重視。'],[2,'序盤は発射速度、終盤も発射速度。']]){
+            saved.push(await service.read(field,false));
+            if (!service.offer(id,field,{text,finish:'stop'})) throw Error('Rejected test input');
+            service.approve(id);
+            // Wait for the approved write without granting any actual cleanup.
+            await service.maintain({idle:()=>false});
+        }
+        service.close();
+        const reopened=createResultService(settings,()=>{});
+        reopened.select('ja');
+        saved.push(await reopened.read(field,false));
+        reopened.close();
+        return saved;
+    });
+    assert.deepEqual(repair,[null,'序盤も終盤も発射速度を重視。','序盤は発射速度、終盤も発射速度。']);
     await scratch.close();
     // In the smoke test alone, preload the service worker without starting the
     // guarded model engine. This allows an offline shell check without GPU work.
@@ -114,8 +156,17 @@ try {
     assert.deepEqual(result,{oneBucket:true,same:true,files:2,size:29});
     await context.setOffline(true);
     const restart = await context.newPage();
+    await restart.addInitScript(() => {
+        window.receipts=[];
+        new MutationObserver(()=>{
+            if(document.title.startsWith('bt-dq:'))window.receipts.push(JSON.parse(document.title.slice(6)));
+        }).observe(document,{childList:true,subtree:true});
+    });
     await restart.goto(url+'#dq-987-0-cached~ja');
     await waitForTitle(restart,'gate',0);
+    const savedDictionary = await restart.evaluate(()=>window.receipts.filter(m=>m.event==='dictionary').map(m=>m.chunk));
+    assert.equal(JSON.parse(savedDictionary[0]).slang[0].translation,'楽しさ重視の候補');
+    assert.equal(dictionaryRequests.length,1);
     await restart.evaluate(() => { location.hash='#dq-987-1-lookup~Sample%20phrase'; });
     assert.deepEqual((await waitForTitle(restart,'lookup',1)).texts,['Пример текста']);
     assert.equal(restart.frames().length,1);
@@ -124,7 +175,7 @@ try {
     assert.equal(await ordinary.title(),'Build Translator');
     assert.equal(await ordinary.getByText('Licenses').isVisible(),true);
     assert.deepEqual(errors,[]);
-    console.log('Passed guarded boot, per-language results, saved choice on offline reopen, verified shell and one expiring model storage identity.');
+    console.log('Passed guarded boot, a mock GitHub dictionary request, offline dictionary and language restore, per-language results, verified shell and one expiring model storage identity.');
 } finally {
     await browser.close();
     server.close();

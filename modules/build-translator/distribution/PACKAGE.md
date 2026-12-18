@@ -40,9 +40,10 @@ when updating the client. Rebuild after additions or English name changes.
 
 ## Contribute a name alias
 
-Edit [name-aliases.json](name-aliases.json) and open a
+Edit `aliases` in [dictionary-v1.json](dictionary-v1.json) and increase the
+revision. Follow the [dictionary guide](DICTIONARY.md) to open a
 [pull request](../../../CONTRIBUTING.md). Keep one object per line, sorted
-by alias. A new spelling usually needs just that one line.
+by alias.
 
 ```json
 {"kind": "item", "alias": "T Pulse", "official": "Torment Pulse"}
@@ -59,8 +60,9 @@ reviewer checks the meaning. The builder rejects duplicate normalized
 keys, collisions with reserved or official names, missing or ambiguous
 targets, alias chains and kind mismatches. Check `nameAliases` in the
 manifest after rebuilding. The HUD resolves each accepted spelling
-through the same resource token as the full name. No server change is
-needed. Players get the update with the next VPK.
+through the same resource token as the full name. From beta 10 onward,
+compatible data changes on main can reach an existing VPK automatically.
+New stock identities and matcher changes still require a VPK update.
 
 From the module root, check the file and matcher without installing the
 game. A maintainer still needs to verify each target against the actual
@@ -356,7 +358,7 @@ original local position. A genuine inset change still moved it. Switching
 the build, source, version or language invalidated the old translation.
 
 The packaged script used all 383 stock identities from Deadlock 6913 and
-[four reviewed spellings](name-aliases.json). With a simulated localization
+four reviewed spellings. With a simulated localization
 callback backed by the installed tables, all 387 inputs matched in 17 UI
 locales. Four additional case and spacing variants per input in Japanese
 brought the total to 8,127 direct checks. Another 387 authored sentences
@@ -394,3 +396,20 @@ translation quality, clean-install behavior or match performance.
 | --- | ---: | --- |
 | Build-Translator-0.1.0-beta.9.zip | 263,767 | `bd38b139ff5a1aee91655864a6d14d980b9246dd040cec3f2c021099c2b93321` |
 | build_translator_dir.vpk | 319,829 | `88e7dfb01de91c640974705cc2819399c419a21b903d0e2b31a901131560fd3d` |
+
+## Beta 10 checks
+
+The [community dictionary](DICTIONARY.md) is separate from the pinned
+21-file engine. The public main-branch JSON must be available for live
+updates. Until then the VPK has a complete initial copy. Never substitute
+a pull request URL for a production check.
+
+Node tests simulate interrupted transfers, a match veto before receipt,
+missing startup parts, alias removal, changed input and unchanged cache
+keys. The isolated Chrome test intercepts the fixed URL with an authored
+response, checks offline reload and exercises replacement of a stale
+translation. No real player text or model download is needed. Run
+`node distribution/runtime/verify-static.mjs <staged-engine-directory>`
+after installing the [browser test dependencies](../evaluation/webgpu/README.md).
+These checks do not establish behavior in Deadlock. A new Hideout run and a
+live post-merge check are still pending.

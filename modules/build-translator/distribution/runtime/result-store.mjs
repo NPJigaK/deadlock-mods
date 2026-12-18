@@ -93,7 +93,7 @@ export function createResultStore(identity,{invalidate=()=>{},limit=4096,history
         if(equipped)remember(history.equipped,key,true,slots);
         if(read)remember(history.touched,key,Date.now(),slots);
     }
-    async function lookup(request,equipped=false) {
+    async function lookup(request,equipped=false,accept=()=>true) {
         const id=revision;
         if(!current(id))return null;
         try {
@@ -107,29 +107,40 @@ export function createResultStore(identity,{invalidate=()=>{},limit=4096,history
             const {row,epoch}=result;
             let text=null;
             if(row && row.model===scope.model && row.text===acceptedText(row.text,row.finish) &&
-               typeof row.text==='string' && row.proof===await digest([epoch,key,row.text])) {
+               typeof row.text==='string' && row.proof===await digest([epoch,key,row.text]) && accept(row.text)) {
                 text=row.text;
             }
             if(!current(id))return null;
             const ticket=Object.freeze({text,key});
-            grants.set(ticket,{id,epoch,key,equipped});
+            grants.set(ticket,{id,epoch,key,equipped,proof:row?.proof});
             if(text)touch(key,equipped,true);
             return ticket;
         }catch { return null; } // Private browsing or full disk must not break L1.
     }
-    async function commit(ticket,answer) {
+    async function commit(ticket,answer,{replaceRejected=false}={}) {
         const grant=grants.get(ticket);
         if(!grant)return false;
         grants.delete(ticket);
         const {id,epoch,key,equipped}=grant;
         const text=acceptedText(answer?.text,answer?.finish);
-        if(!text||ticket.text||!current(id))return false;
+        if(!text||ticket.text&&!replaceRejected||!current(id))return false;
         try {
             const proof=await digest([epoch,key,text]);
             if(!current(id))return false;
             const row={text,finish:'stop',model:scope.model,proof,at:Date.now()};
             const stored=await transact(await connection(),'readwrite',(live,store,meta,done)=>{
                 if(live!==epoch||!current(id))return;
+                if(replaceRejected && grant.proof) {
+                    // No new slot or deferred write. Never replace a row
+                    // another context repaired after our original lookup.
+                    const check=store.get(key);
+                    check.onsuccess=()=>{
+                        if(!current(id)||check.result?.proof!==grant.proof)return;
+                        store.put(row,key);
+                        done(true);
+                    };
+                    return;
+                }
                 const count=store.count();
                 count.onsuccess=()=>{
                     if(!current(id))return;

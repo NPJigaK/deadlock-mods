@@ -116,5 +116,5 @@ def compile_aliases(index, rows):
 
 
 def load_aliases(index):
-    path = Path(__file__).with_name("name-aliases.json")
-    return compile_aliases(index, json.loads(path.read_text(encoding="utf-8")))
+    path = Path(__file__).with_name("dictionary-v1.json")
+    return compile_aliases(index, json.loads(path.read_text(encoding="utf-8"))["aliases"])

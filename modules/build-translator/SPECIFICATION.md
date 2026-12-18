@@ -59,7 +59,7 @@ remain subject to verification on each supported client.
 - Match the complete English names of items, heroes and abilities. Ignore
   case and whitespace, preserve punctuation and require outer word boundaries.
   Reserve longer matches before shorter names. Also accept exact entries
-  in the [reviewed alias list](distribution/name-aliases.json). Each must
+  in the [reviewed alias list](distribution/dictionary-v1.json). Each must
   closely resemble one full name and resolve to the same game token.
   Skip other shorthand, search aliases, guesses and conflicting identities.
   For ambiguous common words, look for local evidence of a purchase,
@@ -72,6 +72,10 @@ remain subject to verification on each supported client.
   recurring error, example, applicable context and approved term. Use authored
   examples in this repository. Avoid automatic glossary generation and global
   substitution of ambiguous abbreviations.
+- Update aliases, game terms and contextual slang together from the public
+  main branch during a safe closed-shop interval. Keep the model and engine
+  pinned. Preserve the packaged dictionary and last accepted snapshot for
+  offline use. Follow [ADR 0009](../../adrs/0009-update-build-translator-dictionaries-independently.md).
 - Test the note alone against the note with its actual item name and category
   heading when available. Use context only if it improves disambiguation at an
   acceptable cost. Display just the translated field.

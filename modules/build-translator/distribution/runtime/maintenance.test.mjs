@@ -20,7 +20,7 @@ test('idle work needs a fresh grant and drained inference, and loses permission 
     startDemandPage(engine,()=>({
         select(){},discard(){},
         maintain(grant){grants.push(grant);return new Promise(resolve=>resolvers.push(resolve));}
-    }));
+    }),()=>({saved:()=>null,check:async()=>null}));
     function send(command) {
         location.hash='#dq-123-'+(++serial)+'-'+command;
         window.dispatchEvent(Object.assign(new Event('hashchange'),{newURL:'https://example.test/'+location.hash}));
