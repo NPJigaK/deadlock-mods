@@ -187,3 +187,22 @@ the installed client, plus Traditional Chinese. They check selection,
 fallback to English and independence from the 102 translation targets.
 Only Japanese received an in-game visual check. The DMM installation and
 private CPU match checks above apply to beta 3.
+
+## Beta 6 checks
+
+On December 18, 2026 the [HUD tests](hud/integration.test.mjs) and
+[engine tests](runtime/maintenance.test.mjs) covered the new five-note
+settings menu, the closed-shop delay, stale grants, pending inference,
+reopening, dashboard cover and a safety veto. All 12 Python and 41 Node
+distribution tests passed. An offline settings preview checked all 18
+interface locales. Beta 6 has not been installed in DMM or tested in
+Deadlock. Earlier in-game results apply to their respective versions.
+
+The [isolated Chrome check](runtime/verify-maintenance.mjs) used synthetic
+records in a temporary profile. At 3,839 entries the count stayed unchanged.
+At 3,840 it fell to 3,584, retaining recently accessed and equipped results
+and removing an obsolete model entry first. Revoking permission during
+the scan or before commit preserved all 3,840 entries. At 4,096 the next
+write was deferred, saved after cleanup, then read after reopening. The
+offline check also read a saved translation with the model unloaded.
+These checks do not measure frame times or confirm in-game storage timing.
