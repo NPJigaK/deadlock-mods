@@ -1,5 +1,7 @@
 # Build Translator
 
+[GameBanana](https://gamebanana.com/mods/758972) · [Player guide](distribution/PLAYER.md)
+
 ## Purpose
 
 Read a public build in a chosen language, directly in the shop. Players install
@@ -33,9 +35,9 @@ Executable changes still need a new release.
 
 ## Current status
 
-**[Download 0.2.0-beta](https://github.com/NPJigaK/deadlock-mods/releases/tag/build-translator-v0.2.0-beta)** · GitHub prerelease
+**[GitHub 0.2.0-beta](https://github.com/NPJigaK/deadlock-mods/releases/tag/build-translator-v0.2.0-beta)** · GitHub prerelease
 
-Choose `build-translator-0.2.0-beta.zip` under Assets. This release
+On GitHub, choose `build-translator-0.2.0-beta.zip` under Assets. This release
 includes dictionary revision 2 and uses the same engine as beta 11.
 
 [Install and use the mod](distribution/PLAYER.md) · [Build a ZIP](distribution/PACKAGE.md) ·
