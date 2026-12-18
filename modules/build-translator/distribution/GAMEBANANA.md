@@ -12,13 +12,15 @@ Read public builds in your language, right in the Deadlock shop. Open a build in
 
 1. Close Deadlock. In Deadlock Mod Manager, go to Mods Library → Add mods → Add Local Mod. Select the ZIP, choose HUD and enable Build Translator. Use Launch modded.
 2. Open the shop in the Hideout. The original stays readable while the small progress bar fills. Setup can take a while and may affect frame times.
-3. The translation language follows the game language when supported. Use the arrow beside the switch to choose a different language. Controls appear in English or Japanese.
-4. Switch to Original whenever you want to check a detail. Choose Translated to return to the saved text.
+3. The translation language follows the game language when supported. Use the arrow beside the switch to choose a different language. Settings, the switch and tooltips follow the game's language. The mod includes 18 interface locales and uses English for unrecognized languages.
+4. The switch shows the current view. Click it to see the original, then click again to return to the translation.
 5. Long category text wraps in the existing space. Hover over any shortened heading or description to read the rest.
 
 ## READ BEFORE A MATCH
 
-Open the build and hover over the item notes you want to read. Once a match starts, the mod stops new translations and releases the model. Saved translations remain available. Anything else stays in the original language. New translations can resume when you return to the Hideout.
+New translations run only in the Hideout. Open your build, hover over the items whose notes you need and wait for translation to finish before queuing. You can turn off new translations in settings if they affect performance.
+
+Street Brawl, Standard, Ranked, bot matches and the Sandbox only show saved translations. Everything else stays in the original language. The mod releases the model when you enter a match.
 
 ## BETA LIMITS
 
@@ -28,7 +30,7 @@ If the first Public Builds preview shows “Select another build” or the switc
 
 ## UPDATE OR REMOVE
 
-Disable any previous version before enabling this one. Beta 4 can reuse beta 3's engine, verified model and saved translations. Earlier versions may need to retrieve updated engine files and regenerate old translations.
+Disable any previous version before enabling this one. Beta 5 can reuse the engine, verified model and saved translations from betas 3 and 4. Earlier versions may need to retrieve updated engine files and regenerate old translations.
 
 To uninstall, close Deadlock and remove the mod in DMM. Manual users can remove the VPK they installed. The browser is asked to expire the model 30 days after its storage was last opened. Cleanup timing depends on the browser. Other cached files, settings and translations can remain. After a long break or storage eviction, setup may run again.
 

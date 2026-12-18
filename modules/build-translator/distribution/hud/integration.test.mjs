@@ -1,12 +1,17 @@
 // SPDX-License-Identifier: MPL-2.0
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
+import {readFileSync, readdirSync} from "node:fs";
 import {test} from "node:test";
 import {runInNewContext} from "node:vm";
 
 const files = ["view-guard", "ui-fields", "controls", "demand-queue", "demand-state", "demand-reader", "lifecycle",
     "strip-metrics", "shared-width", "paired-position", "paired-layer", "demand-browser", "hud"];
+const directory = new URL("../ui/", import.meta.url);
+const ui = Object.fromEntries(readdirSync(directory).filter(f=>f.endsWith(".json")).map(f=>[
+    f.slice(0,-5), JSON.parse(readFileSync(new URL(f,directory), "utf8"))
+]));
 const base = readFileSync(new URL("../languages.js", import.meta.url),"utf8")
+    .replace("/*UI_CATALOG*/",JSON.stringify(ui))
     .replace("/*LANGUAGE_CATALOG*/",readFileSync(new URL("../targets.json",import.meta.url),"utf8"));
 const script = base + "\n" + files.map(name=>readFileSync(new URL(name + ".js",import.meta.url),"utf8")).join("\n");
 
@@ -60,7 +65,7 @@ function fixture(language = "unknown-language"){
     function reply(event,id,extra={}){title(null,"bt-dq:"+JSON.stringify({client,n:++serial,event,id,...extra}));}
     function advance(dt){const until=now+dt;while(tasks.length){tasks.sort((a,b)=>a.at-b.at);if(tasks[0].at>until)break;
         const task=tasks.shift();now=task.at;task.fn();}now=until;}
-    return {hud,shop,note,commands,reply,advance};
+    return {hud,shop,note,commands,reply,advance,tooltips};
 }
 
 test("real controls expose language choice on first setup and stop old views while switching",()=>{
@@ -70,7 +75,7 @@ test("real controls expose language choice on first setup and stop old views whi
     p.reply("gate",0,{blocked:false,manual:false,trip:"",ticket:"11111111-1111-1111-1111-111111111111"});
     p.advance(1500);
     const root=p.hud.FindChildTraverse("BTTranslatorControls");
-    assert.ok(root?.visible);assert.equal(root.FindChildTraverse("BTOriginal").visible,false);
+    assert.ok(root?.visible);assert.equal(root.FindChildTraverse("BTView").visible,false);
     root.FindChildTraverse("BTLanguage").events.onactivate();
     const menu=p.hud.FindChildTraverse("BTLanguageCard");assert.ok(menu?.visible);
     menu.FindChildTraverse("BTLangru").events.onactivate();p.advance(30);
@@ -78,9 +83,9 @@ test("real controls expose language choice on first setup and stop old views whi
     p.advance(500);assert.equal(p.commands.some(c=>c.action==="resume"),false);
     p.reply("target",current.id,{target:"ru",needsChoice:false,persisted:true});p.advance(150);
     current=p.commands.find(c=>c.action==="resume");assert.ok(current);
-    assert.equal(root.FindChildTraverse("BTOriginal").visible,false);
+    assert.equal(root.FindChildTraverse("BTView").visible,false);
     p.reply("phase",current.id,{phase:"ready",progress:1});p.advance(200);
-    assert.equal(root.FindChildTraverse("BTOriginal").visible,true);
+    assert.equal(root.FindChildTraverse("BTView").visible,true);
     const lookup=p.commands.find(c=>c.action==="lookup");assert.ok(lookup);
     assert.equal(decodeURIComponent(lookup.data), "Buy this first.");
     p.reply("lookup",lookup.id,{texts:["Купите сначала."]});p.advance(150);
@@ -125,7 +130,7 @@ function previewFixture(language, width = 640) {
     }
     function visible() {
         const controls = bar.FindChildTraverse("BTTranslatorControls");
-        return !!(controls?.visible && controls.FindChildTraverse("BTOriginal").visible);
+        return !!(controls?.visible && controls.FindChildTraverse("BTView").visible);
     }
     function reads() { return p.commands.filter(c => c.action === "lookup"); }
     function controlPanel() { return bar.FindChildTraverse("BTTranslatorControls"); }
@@ -150,6 +155,110 @@ function previewFixture(language, width = 640) {
     return {p, root, text, select, show, visible, reads, controlPanel};
 }
 
+const locales = {
+    english:"en", japanese:"ja", russian:"ru", schinese:"zh", tchinese:"zh-TR",
+    thai:"th", korean:"ko", koreana:"ko", brazilian:"pt", portuguese:"pt",
+    spanish:"es", latam:"es-419", indonesian:"id", czech:"cs", german:"de", french:"fr",
+    polish:"pl", turkish:"tr", italian:"it", ukrainian:"uk", "es_MX":"es-419",
+    "zh-Hant-TW":"zh-TR", "pt-BR":"pt", "ja_JP":"ja", "zh_CN":"zh", "en-US":"en"
+};
+
+test("interface follows the game locale independently of the default model target",()=>{
+    const code=runInNewContext(base+"\n[translatorUI,translatorGameLanguage]");
+    assert.deepEqual(Object.keys(ui).sort(),[...new Set(Object.values(locales))].sort());
+    for(const [raw,locale] of Object.entries(locales)) {
+        const game={Language:()=>raw};
+        assert.deepEqual({...code[0](game)},ui[locale],raw);
+        assert.equal(code[1](game),locale==="es-419"?"es":locale,raw);
+    }
+    for(const game of [{}, {Language:()=>"__proto__"}, {Language:()=>"unknown-language"},
+        {Language:()=>{throw Error("not available");}}, {Language:()=>"finnish"}])
+        assert.deepEqual({...code[0](game)},ui.en);
+    assert.equal(code[1]({Language:()=>"finnish"}),"fi");
+    assert.equal(code[1]({Language:()=>"unknown-language"}),"und");
+});
+
+test("both surfaces use one toggle and a separate settings arrow at each width",()=>{
+    const setup=runInNewContext(script+"\ncreateTranslatorControls");
+    for(const role of ["preview","hud"]) for(const [width,space] of [[122,165],[86,92],[68,70]]) {
+        const {hud}=fixture("japanese"), events=[], tips=[];
+        const owner=hud.FindChildTraverse("ShopModsSelectedBuild");
+        owner.FindChildrenWithClassTraverse("BuildHeaderContainer")[0].actuallayoutwidth=364+space;
+        const bar=panel(panel(hud,"BuildDetails"),"ControlArea");
+        panel(bar,"","ExtraInfo");
+        panel(panel(bar),"BuildOptionButton");
+        bar.actuallayoutwidth=314+space;
+        const $={Language:()=>"japanese",CreatePanel:(type,p,id)=>panel(p,id),DispatchEvent:(...t)=>tips.push(t)};
+        const c=setup($,hud,role,b=>events.push(b));
+        const state={ready:true,translated:true,count:2,total:5,target:"ru"};
+        c.update({...state});
+        const get=id=>hud.FindChildTraverse("BT"+id);
+        const view=get("View"), arrow=get("Options");
+        assert.equal(get("TranslatorControls").style.width,width+"px");
+        assert.ok(view.visible && arrow.visible);
+        assert.equal(get("ViewLabel").visible,width!==68);
+        const size=view.style.width;
+        const pos=get("Thumb").style.marginLeft;
+        assert.equal(get("Rail").hittest,false);
+        assert.equal(get("Thumb").hittest,false);
+        view.events.onmouseover();
+        assert.match(tips.at(-1)[2],/原文を表示\n翻訳済み　2\/5件/);
+        view.events.onactivate();
+        assert.notEqual(get("Thumb").style.marginLeft,pos);
+        assert.equal(view.style.width,size);
+        if (width!==68) assert.equal(get("ViewLabel").text,"原文");
+        view.events.onactivate();
+        assert.deepEqual(events,[false,true]);
+        assert.equal(get("Thumb").style.marginLeft,pos);
+        c.update({...state,locked:true,cacheOnly:true,misses:true});
+        assert.equal(get("Paused").visible,true);
+        assert.equal(get("OptionsLabel").text,"▼");
+        arrow.events.onactivate();
+        assert.equal(get("Practice").events.onactivate,undefined);
+        assert.ok(get("Practice").children[0].text.endsWith("OFF"));
+        get("Close").events.onactivate();
+        view.events.onactivate();
+        assert.equal(get("Paused").visible,false);
+        c.update({...state,ready:false,progress:0.51});
+        assert.equal(get("Progress").style.width,"51%");
+        assert.equal(view.visible,false);
+        assert.equal(arrow.visible,false);
+        view.events.onactivate();
+        assert.deepEqual(events,[false,true,false]);
+        c.hide();
+        arrow.events.onactivate();
+        assert.equal(get("LanguageCard"),undefined);
+    }
+});
+
+test("settings, four usage notes, hover tips and confirmation follow each UI locale",()=>{
+    for(const [language,key] of Object.entries(locales)) {
+        const {p,controlPanel}=previewFixture(language);
+        const labels=ui[key];
+        p.advance(750);
+        const get=id=>p.hud.FindChildTraverse("BT"+id);
+        const arrow=controlPanel().FindChildTraverse("BTOptions");
+        arrow.events.onmouseover();
+        assert.equal(p.tooltips.at(-1)[2],labels.settings);
+        arrow.events.onactivate();
+        const card=get("LanguageCard");
+        assert.equal(card.children[0].text,labels.settings);
+        assert.equal(get("Choose").children[0].text,labels.target+"    日本語  ›");
+        assert.equal(get("Practice").children[0].text,labels.practice+"    "+labels.on);
+        const notes=get("Help").children;
+        assert.equal(notes.length,4);
+        for(const [i,id] of ["performance","matches","queue","hover"].entries()) {
+            assert.equal(notes[i].children[0].text,"※");
+            assert.equal(notes[i].children[1].text,labels[id]);
+            assert.equal(notes[i].children[1].style.whiteSpace,"normal");
+        }
+        get("Clear").events.onactivate();
+        assert.equal(card.children[0].text,labels.confirm);
+        get("Keep").events.onactivate();
+        assert.equal(get("LanguageCard"),undefined);
+    }
+});
+
 test("public previews drop stale replies, quarantine a false active badge and recover on a fresh selection", () => {
     const {p, text, select, show, visible, reads, controlPanel} = previewFixture();
     const automatic = select("Automatic", true);
@@ -165,7 +274,7 @@ test("public previews drop stale replies, quarantine a false active badge and re
     assert.equal(hint.hittest, false);
     assert.equal(control.hittest, false);
     assert.equal(control.hittestchildren, false);
-    for (const id of ["BTOriginal", "BTTranslated", "BTLanguage", "BTOptions", "BTPreparing"]) {
+    for (const id of ["BTView", "BTLanguage", "BTOptions", "BTPreparing"]) {
         assert.equal(control.FindChildTraverse(id).visible, false);
     }
     assert.notEqual(text.style.opacity, "0");

@@ -25,8 +25,10 @@ class PackagingTests(unittest.TestCase):
         build.validate_targets()
         script = build.source(build.PREVIEW + "/build-translator/" + "a" * 64 + "/")
         self.assertEqual(script.count(build.PREVIEW), 2)
-        for flag in ("BTMock", "BTProbe", "$.Msg(", "900000", "/*LANGUAGE_CATALOG*/"):
+        for flag in ("BTMock", "BTProbe", "$.Msg(", "900000", "/*LANGUAGE_CATALOG*/", "/*UI_CATALOG*/"):
             self.assertNotIn(flag, script)
+        self.assertEqual(set(build.UI_LOCALES), {p.stem for p in (build.HERE / "ui").glob("*.json")})
+        self.assertIn("BTThumb", script)
         self.assertEqual(len(build.ASSETS), 19)
         self.assertFalse(any(name.endswith((".gguf", ".test.mjs", ".vpk")) for name in build.ASSETS))
 

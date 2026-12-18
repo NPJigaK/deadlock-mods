@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 var BUILD_TRANSLATOR_LANGUAGES = /*LANGUAGE_CATALOG*/;
-function translatorGameLanguage($) {
+var BUILD_TRANSLATOR_UI = /*UI_CATALOG*/;
+function translatorLocale($) {
+    try { return String($.Language() || "").toLowerCase().replace(/_/g, "-"); } catch (_) { return ""; }
+}
+function translatorLanguageCode(raw) {
     var aliases = {
         english:"en", japanese:"ja", schinese:"zh", tchinese:"zh-TR", koreana:"ko", korean:"ko",
         russian:"ru", spanish:"es", latam:"es", portuguese:"pt", brazilian:"pt", thai:"th",
@@ -9,9 +13,8 @@ function translatorGameLanguage($) {
         norwegian:"nb", greek:"el", hungarian:"hu", bulgarian:"bg", finnish:"fi", czech:"cs",
         arabic:"ar", "zh-tw":"zh-TR", "zh-hant":"zh-TR", "zh-hk":"zh-TR"
     };
-    var raw = "";
-    try { raw = String($.Language() || "").toLowerCase().replace(/_/g, "-"); } catch (_) {}
     if (Object.prototype.hasOwnProperty.call(aliases, raw)) return aliases[raw];
+    if (/^zh-(hant|tw|hk|mo)(-|$)/.test(raw)) return "zh-TR";
     var code = raw.split("-")[0];
     for (var i=0; i<BUILD_TRANSLATOR_LANGUAGES.length; i++) {
         var item = BUILD_TRANSLATOR_LANGUAGES[i];
@@ -19,13 +22,24 @@ function translatorGameLanguage($) {
     }
     return BUILD_TRANSLATOR_LANGUAGES.some(function (item) { return item.code === code; }) ? code : "und";
 }
+function translatorGameLanguage($) {
+    return translatorLanguageCode(translatorLocale($));
+}
+// Use the game's locale even after a player saves a different translation
+// target. Both Spanish catalogs share one model target.
+function translatorUI($) {
+    var raw = translatorLocale($), key = translatorLanguageCode(raw);
+    if (raw === "latam" || /^es-(419|ar|bo|cl|co|cr|cu|do|ec|gt|hn|mx|ni|pa|pe|pr|py|sv|uy|ve)(-|$)/.test(raw))
+        key = "es-419";
+    return Object.prototype.hasOwnProperty.call(BUILD_TRANSLATOR_UI, key) ?
+        BUILD_TRANSLATOR_UI[key] : BUILD_TRANSLATOR_UI.en;
+}
 
 // Mount only on demand. The backdrop is a sibling of the card and consumes
 // outside activation so dismissing an open menu cannot select a shop item.
 function createLanguagePicker($, parent, currentCode, onTarget, actions) {
     var overlay, card, page = 0, perPage = 12, view = "", lifetime = 0;
-    var ja = translatorGameLanguage($) === "ja", language = BUILD_TRANSLATOR_LANGUAGES;
-    function text(en, jp) { return ja ? jp : en; }
+    var ui = translatorUI($), language = BUILD_TRANSLATOR_LANGUAGES;
     function valid(p) { return p && p.IsValid(); }
     function make(type, owner, id, style) {
         var p = $.CreatePanel(type, owner, id);
@@ -39,6 +53,17 @@ function createLanguagePicker($, parent, currentCode, onTarget, actions) {
         p.hittest = false;
         p.text = value;
         return p;
+    }
+    function note(owner, id, value, highlight) {
+        // Keep the marker in its own column, including after soft wraps.
+        var line=make("Panel",owner,id,{width:"100%",flowChildren:"right",marginTop:"6px"});
+        line.hittest=line.hittestchildren=false;
+        var marker=make("Label",line,"",{width:"21px",fontSize:"15px",fontWeight:"bold",
+            color:highlight ? "#69E799" : "#AFC7CF",verticalAlign:"top"});
+        marker.text="※";
+        var body=make("Label",line,"",{width:"fill-parent-flow(1)",whiteSpace:"normal",
+            fontSize:"15px",color:highlight ? "#FFEFD7" : "#D5DFE1",textAlign:"left"});
+        body.text=value;
     }
     function button(owner, id, value, width, fn, selected) {
         var round = lifetime;
@@ -65,9 +90,7 @@ function createLanguagePicker($, parent, currentCode, onTarget, actions) {
         lifetime++;
         view=next;
         card.RemoveAndDeleteChildren();
-        var title = next==="languages" ? text("Translation language","翻訳先の言語") :
-            next==="confirm" ? text("Clear all saved translations?","保存した訳文をすべて削除しますか？") :
-            text("Build Translator","翻訳設定");
+        var title = next==="languages" ? ui.picker : next==="confirm" ? ui.confirm : ui.settings;
         label(card,title,21).style.marginBottom="10px";
         var s=actions.status();
         if (!s) return close();
@@ -85,14 +108,14 @@ function createLanguagePicker($, parent, currentCode, onTarget, actions) {
             }
             var nav=make("Panel",card,"",{flowChildren:"right",horizontalAlign:"center",marginTop:"8px"});
             button(nav,"BTPrevious","‹","56px",page>0 ? function(){page--;redraw("languages");} : null);
-            button(nav,"BTDone",text("Close","閉じる")+"   "+(page+1)+" / "+Math.ceil(language.length/perPage),"276px",close);
+            button(nav,"BTDone",ui.close+"   "+(page+1)+" / "+Math.ceil(language.length/perPage),"276px",close);
             button(nav,"BTNext","›","56px",(page+1)*perPage<language.length ? function(){page++;redraw("languages");} : null);
             return;
         }
         if (next==="confirm") {
-            label(card,text("The model and your preferences will stay.","モデルと言語設定は残ります。"),14);
-            button(card,"BTKeep",text("Cancel","キャンセル"),"396px",close);
-            button(card,"BTErase",text("Clear translations","訳文を削除"),"396px",function(){
+            label(card,ui.keep,14);
+            button(card,"BTKeep",ui.cancel,"396px",close);
+            button(card,"BTErase",ui.erase,"396px",function(){
                 if(!actions.status() || !actions.status().canClear) return close();
                 redraw("clearing");
                 var epoch=lifetime;
@@ -101,25 +124,29 @@ function createLanguagePicker($, parent, currentCode, onTarget, actions) {
             return;
         }
         if(next!=="main") {
-            label(card,next==="clearing" ? text("Clearing…","削除中…") : next==="cleared" ?
-                text("Saved translations cleared","保存した訳文を削除しました") : text("Could not clear translations","訳文を削除できませんでした"),16);
+            label(card,next==="clearing" ? ui.clearing : next==="cleared" ? ui.cleared : ui.clearError,16);
         } else {
             var selected=language.filter(function(x){return x.code===currentCode;})[0];
-            button(card,"BTChoose",text("Translate to","翻訳先")+"    "+(selected ? selected.label : "—")+"  ›","396px",function(){
+            button(card,"BTChoose",ui.target+"    "+(selected ? selected.label : "—")+"  ›","444px",function(){
                 page=Math.max(0,Math.floor(language.indexOf(selected)/perPage));redraw("languages");
             });
             if(s.persisted===false && !s.needsChoice)
-                label(card,text("Saved for this session only","今回の起動中のみ有効です"),14);
-            button(card,"BTPractice",text("Translate in practice","練習環境で新しく翻訳")+"    "+
-                (s.cacheOnly ? "OFF" : "ON"),"396px", s.locked || s.failed ? null : function(){
+                label(card,ui.sessionOnly,14);
+            button(card,"BTPractice",ui.practice+"    "+
+                (s.cacheOnly ? ui.off : ui.on),"444px", s.locked || s.failed ? null : function(){
                     var state=actions.status(); close(); if(state && !state.locked && !state.failed)actions.cache(!state.cacheOnly);
                 },!s.cacheOnly&&!s.locked);
-            label(card,s.locked ? text("Matches use saved translations only.","試合中は保存済みの訳だけを表示します。") :
-                text("Translation during practice can affect performance.","翻訳中はゲームの動作が重くなることがあります。"),14);
-            button(card,"BTClear",text("Clear saved translations…","保存した訳文を削除…"),"396px",s.canClear?function(){redraw("confirm");}:null);
-            if(s.canRetry)button(card,"BTRetrySetup",text("Retry setup","準備を再試行"),"396px",function(){close();actions.retry();});
+            var help=make("Panel",card,"BTHelp",{flowChildren:"down",width:"438px",
+                horizontalAlign:"center",marginBottom:"10px"});
+            help.hittest=help.hittestchildren=false;
+            note(help,"BTPerformance",ui.performance);
+            note(help,"BTMatches",ui.matches);
+            note(help,"BTQueue",ui.queue,true);
+            note(help,"BTHover",ui.hover);
+            button(card,"BTClear",ui.clear,"444px",s.canClear?function(){redraw("confirm");}:null);
+            if(s.canRetry)button(card,"BTRetrySetup",ui.retry,"444px",function(){close();actions.retry();});
         }
-        button(card,"BTClose",text("Close","閉じる"),"396px",close);
+        button(card,"BTClose",ui.close,"444px",close);
     }
     function open(choose) {
         if(active() || !valid(parent))return;
@@ -130,7 +157,7 @@ function createLanguagePicker($, parent, currentCode, onTarget, actions) {
         bg.SetPanelEvent("onactivate",close);
         card=make("Panel",overlay,"BTLanguageCard",{horizontalAlign:"center",verticalAlign:"center",
             backgroundColor:"#172330",border:"1px solid #B8D3CA55",borderRadius:"8px",
-            padding:"16px",flowChildren:"down",width:"438px"});
+            padding:"16px",flowChildren:"down",width:"482px"});
         card.hittest=true;
         card.SetPanelEvent("oncancel",close);
         page=0;

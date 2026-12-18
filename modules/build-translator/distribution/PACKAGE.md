@@ -156,3 +156,34 @@ The game exited normally. The previous VPK was restored and verified by
 size and SHA-256. Beta 4 was not installed through DMM. The private CPU
 match and restart results above apply to beta 3. This layout check does
 not establish fit for every resolution, build or language.
+
+## Beta 5 checks
+
+On December 18, 2026 the `0.1.0-beta.5` ZIP contained one VPK and 53 text
+files, including the 18 editable [interface catalogs](ui). This update
+uses the same engine, model and translation cache format as betas 3 and 4.
+
+| Artifact | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Build-Translator-0.1.0-beta.5.zip | 225,116 | `46d434b08ba98ee3a92cde50f8700e3bd310023b335393e38cf51e22e4811a68` |
+| build_translator_dir.vpk | 284,279 | `ef233652eead28fab9c31e8dd079bd1f354ffed11c045bd4f3fcbf76507a210a` |
+
+The VPK from the ZIP ran in a temporary slot in the Japanese Hideout on
+Deadlock 6913 for Windows at 1920 × 1080 with a 144 FPS cap and three
+other mods.
+
+- In the equipped shop and the narrower build preview, clicking the track
+  showed the original and clicking the label restored translated text.
+  The information icon, Quick Buy and Build Options stayed accessible.
+- The arrow opened settings in both views. Four marked notes fit without
+  truncation. The language picker opened and closed in the preview
+  without changing the selected target.
+- Hovering over a shortened translated description in the equipped shop
+  revealed the full text. The game exited normally. The previous VPK
+  was restored and verified by size and SHA-256.
+
+Automated tests cover the 17 interface locales with populated strings in
+the installed client, plus Traditional Chinese. They check selection,
+fallback to English and independence from the 102 translation targets.
+Only Japanese received an in-game visual check. The DMM installation and
+private CPU match checks above apply to beta 3.

@@ -69,8 +69,11 @@ remain subject to verification on each supported client.
 
 ## Reading a build
 
-Use a native-looking **Original | Translated | ⌄** control (原文｜翻訳｜⌄).
-Use the game's UI language for controls, independent of the translation target.
+Use a single switch with a thumb and the current view's label. Left means
+Original and right means Translated. Clicking either the track or label
+switches views. Keep the settings arrow separate. Use the game's language
+for controls, settings and tooltips, with English as the fallback.
+Changing the translation target affects build text only.
 
 | Surface | Position and behavior |
 | --- | --- |
@@ -166,7 +169,7 @@ pass. Keep short fields and headings atomic.
 ### Settings and input
 
 The arrow opens a compact menu with **Translation language ›** and its
-current value, **Automatic translation in practice**, and a separated
+current value, **Translate in the Hideout**, and a separated
 **Clear saved translations…** action. Use a second level in the same panel
 for language selection. Only the initial no-target case bypasses the menu.
 
@@ -175,10 +178,13 @@ for language selection. Only the initial no-target case bypasses the menu.
   restarts. List endonyms without flags. Search locally by
   endonym, English name, localized name or language code. Require a click
   before taking keyboard focus for search.
-- Practice includes the Hideout and verified solo practice. The setting
-  (練習中の自動翻訳) persists and defaults on after validation. Explain that
-  it translates the selected build, translation may affect performance,
-  and saved text remains available when off. It cannot enable match inference.
+- **Translate in the Hideout** persists and defaults on after validation.
+  Turning it off keeps saved text available. Below it, show four notes
+  with distinct markers. Explain the performance cost and the Hideout
+  restriction. Street Brawl, Standard, Ranked, bot matches and the Sandbox
+  use saved translations only. Advise players to open their build, hover
+  over important item notes and wait for translation before queuing.
+  Explain that hovering over an ellipsis reveals the full translation.
 - Confirm [clearing translations](RUNTIME.md#translation-storage) in a
   standard dialog. Disable it in matches. Keep this separate from uninstall.
 - Prefer stock dropdown behavior when safe. Consume the first outside
@@ -197,9 +203,9 @@ including localized labels and UI scale.
 
 | Space | Ready | Preparing |
 | --- | --- | --- |
-| Normal | Both segments plus arrow | Full preparation label over a bar |
-| Compact | Current mode plus arrow | Short label over a bar |
-| Minimum | Translation icon with selected state plus arrow | Circular progress with hover details |
+| Normal | Switch, current view and settings arrow | Full preparation label over a bar |
+| Compact | Small switch, short label and arrow | Short label over a bar |
+| Minimum | Switch thumb and settings arrow | Circular progress with hover details |
 
 Keep one-click toggling, settings and status available at each ready size.
 Reserve stable widths for both modes and status icons. Avoid oscillating at

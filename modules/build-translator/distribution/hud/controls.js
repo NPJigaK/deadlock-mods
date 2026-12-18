@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 function createTranslatorControls($, root, role, onMode, onCache, onTarget, onClear, onRetry) {
     var preview = role === "preview", host, anchor, left, row, setup, caption, fill;
-    var original, translated, arrow, state, hovered, picker, choice, recovery;
-    var ja = translatorGameLanguage($) === 'ja';
-    function t(en,jp) { return ja ? jp : en; }
+    var toggle, rail, thumb, pauseMark, arrow, state, hovered, picker, choice, recovery;
+    var ui = translatorUI($);
     var lastPaint = "", lastHint = "", width = 0, gap = 0;
     var ink = "#10130D", paper = "#FFEFD7", green = "#69E799";
-    var fullWidth = 152, narrowWidth = 86, compactWidth = 68, arrowWidth = 28;
+    var shortLabels = Math.max(ui.original.length, ui.translated.length) <= 2;
+    var fullWidth = shortLabels ? 122 : 162, narrowWidth = shortLabels ? 86 : 116;
+    var compactWidth = 68, arrowWidth = 28;
 
     function live(p) { return !!p && p.IsValid(); }
     function find(p, id) { return live(p) ? p.FindChildTraverse(id) : null; }
@@ -48,15 +49,15 @@ function createTranslatorControls($, root, role, onMode, onCache, onTarget, onCl
         if (live(row) && row.visible) row.visible = false;
     }
     function hint(button) {
-        if (button === arrow.button) return t("Translation settings","翻訳設定");
-        if (button === choice.button) return state.failed ? t("Setup failed. Retry","準備に失敗しました。再試行") :
-            t("Choose the translation language","翻訳先の言語を選択");
-        var text = (width === compactWidth ? !state.translated : button === translated.button) ?
-            t("Show translations","訳文を表示") : t("Read original","原文を表示");
-        if (state.count >= 0) text += "  " + state.count + (state.total > 0 ? "/" + state.total : "") + t(" translated","件 翻訳済み");
-        if (state.failed) return text + t("\nSetup failed. Retry in settings.","\n準備失敗。翻訳設定から再試行できます。");
-        if (state.locked) return text + t("\nNew translations paused in matches","\n試合中は新規翻訳を停止中");
-        return text + (state.cacheOnly ? t("\nSaved translations only","\n保存済みの訳だけを表示") : "");
+        if (button === arrow.button) return ui.settings;
+        if (button === choice.button) return state.failed ? ui.retry : ui.choose;
+        var text = state.translated ? ui.showOriginal : ui.showTranslation;
+        if (state.count >= 0) {
+            var count = String(state.count) + (state.total > 0 ? "/" + state.total : "");
+            text += "\n" + ui.translatedCount.replace("{count}", count);
+        }
+        if (state.failed) return text + "\n" + ui.setupError;
+        return text + (state.cacheOnly || state.locked ? "\n" + ui.savedOnly : "");
     }
     function enabled() { return !!state && !state.selectAnother && !state.targetPending && (state.ready || state.canRetry || (state.needsChoice && state.targetSelectable)); }
     function refreshHint() {
@@ -79,7 +80,7 @@ function createTranslatorControls($, root, role, onMode, onCache, onTarget, onCl
         p.style.textOverflow = "shrink";
         return p;
     }
-    function segment(id, size, activate) {
+    function button(id, size, activate) {
         var p = $.CreatePanel("Button", row, "BT" + id);
         p.style.height = "100%";
         p.hittest = true;
@@ -97,7 +98,40 @@ function createTranslatorControls($, root, role, onMode, onCache, onTarget, onCl
             refreshHint();
         });
         p.SetPanelEvent("onmouseout", function () { if (p === hovered) leave(); });
-        return { button: p, label: label(p, size) };
+        return { button: p, label: label(p, size, "BT" + id + "Label") };
+    }
+    function shape(owner, id) {
+        var p = $.CreatePanel("Panel", owner, id);
+        p.hittest = p.hittestchildren = false;
+        p.style.verticalAlign = "center";
+        p.style.borderRadius = "12px";
+        return p;
+    }
+    function showSwitch(w, paused) {
+        // One hit target, including the label. Never shift the options
+        // button when the displayed mode changes or a result arrives.
+        var full = width === fullWidth, compact = width === compactWidth;
+        var small = width === 86, size = small ? 16 : 20;
+        var span = small ? 27 : 36, inset = full ? 10 : 6;
+        var offset = inset + span + (small ? 3 : shortLabels ? 8 : 5);
+        var on = state.translated;
+        toggle.button.style.width = w + "px";
+        rail.style.width = span + "px";
+        rail.style.height = size + "px";
+        rail.style.marginLeft = inset + "px";
+        rail.style.backgroundColor = on ? green : "#566067";
+        thumb.style.width = thumb.style.height = (size - 6) + "px";
+        thumb.style.marginLeft = (on ? span - size + 3 : 3) + "px";
+        thumb.style.backgroundColor = on ? ink : paper;
+        pauseMark.visible = !!paused;
+        toggle.label.visible = !compact;
+        if (!compact) {
+            toggle.label.style.fontSize = full ? "16px" : "14px";
+            toggle.label.style.marginLeft = offset + "px";
+            toggle.label.style.width = (w - offset - (small ? 1 : 4)) + "px";
+            toggle.label.style.color = on ? green : paper;
+            toggle.label.text = on ? ui.translated : ui.original;
+        }
     }
     function mount() {
         row = $.CreatePanel("Panel", host, "BTTranslatorControls");
@@ -107,14 +141,23 @@ function createTranslatorControls($, root, role, onMode, onCache, onTarget, onCl
         row.style.verticalAlign = "center";
         row.style.horizontalAlign = preview ? "right" : "left";
         row.style.backgroundColor = ink;
-        row.style.borderRadius = preview ? "2px" : "18px";
+        row.style.borderRadius = "18px";
         row.style.height = preview ? "34px" : "36px";
         if (preview) row.style.marginBottom = "14px";
         row.hittest = true;
-        original = segment("Original", 17, function () { onMode(false); });
-        translated = segment("Translated", 17, function () {
-            onMode(width === compactWidth ? !state.translated : true);
+        toggle = button("View", 16, function () {
+            // Update immediately so two clicks within one HUD tick cancel.
+            state.translated = !state.translated;
+            onMode(state.translated);
+            paint();
         });
+        toggle.label.style.horizontalAlign = "left";
+        toggle.label.style.textAlign = "center";
+        rail = shape(toggle.button, "BTRail");
+        thumb = shape(rail, "BTThumb");
+        pauseMark = label(thumb, 10, "BTPaused");
+        pauseMark.style.color = green;
+        pauseMark.text = "Ⅱ";
         function menu(choose) {
             if (!picker) picker=createLanguagePicker($,root,state.target,onTarget,{
                 status:function(){return state;}, cache:onCache, clear:onClear, retry:onRetry
@@ -122,11 +165,15 @@ function createTranslatorControls($, root, role, onMode, onCache, onTarget, onCl
             picker.setTarget(state.target);
             picker.open(choose);
         }
-        choice = segment("Language",14,function(){
+        choice = button("Language",14,function(){
             if(state.failed && state.canRetry)onRetry();
             else if(state.targetSelectable)menu(true);
         });
-        arrow = segment("Options",12,function(){menu(false);});
+        arrow = button("Options",12,function(){menu(false);});
+        var divider = shape(arrow.button, "BTDivider");
+        divider.style.width = "1px";
+        divider.style.height = "18px";
+        divider.style.backgroundColor = "#FFEFD74D";
         recovery = label(row, 14, "BTSelectAnother");
         recovery.style.width = "100%";
         recovery.style.whiteSpace = "normal";
@@ -138,6 +185,7 @@ function createTranslatorControls($, root, role, onMode, onCache, onTarget, onCl
         setup.style.width = "100%";
         setup.style.height = "100%";
         caption = label(setup, 15);
+        caption.style.maxWidth = "90%";
         caption.style.marginBottom = "4px";
         var track = $.CreatePanel("Panel", setup, "");
         track.hittest = false;
@@ -150,14 +198,6 @@ function createTranslatorControls($, root, role, onMode, onCache, onTarget, onCl
         fill.hittest = false;
         fill.style.height = "100%";
         fill.style.backgroundColor = green;
-    }
-    function show(part, visible, w, text, active) {
-        part.button.visible = visible;
-        if (!visible) return;
-        part.button.style.width = w + "px";
-        part.button.style.backgroundColor = active ? green : ink;
-        part.label.style.color = active ? ink : paper;
-        part.label.text = text;
     }
     function paint() {
         var ready = state.ready && !state.targetPending && !state.needsChoice;
@@ -172,29 +212,30 @@ function createTranslatorControls($, root, role, onMode, onCache, onTarget, onCl
         row.hittest = row.hittestchildren = !state.selectAnother;
         recovery.visible = !!state.selectAnother;
         if (state.selectAnother) {
-            original.button.visible = translated.button.visible = choice.button.visible = arrow.button.visible = setup.visible = false;
+            toggle.button.visible = choice.button.visible = arrow.button.visible = setup.visible = false;
             recovery.style.fontSize = compact ? "11px" : width === fullWidth ? "14px" : "12px";
-            recovery.text = width === fullWidth ? t("Select another build","別のビルドを選択") :
-                compact ? t("Select\nanother build","別のビルド\nを選択") : t("Select\nanother build","別のビルドを\n選択");
+            recovery.text = width === fullWidth ? ui.another : ui.anotherShort;
             row.visible = true;
             return;
         }
         setup.visible=!ready && !selectable;
         if(setup.visible) {
-            caption.text = state.targetPending ? t("Changing…","切替中") : state.failed ? t("Unavailable","準備失敗") :
-                width < fullWidth ? t("Setup…","準備中") : t("Preparing translator","翻訳ツールを準備中");
-            fill.GetParent().style.width = width < fullWidth ? "46px" : "135px";
+            caption.text = state.targetPending ? ui.changing : state.failed ? ui.unavailable :
+                width < fullWidth ? ui.setup : ui.preparing;
+            fill.GetParent().style.width = (width < fullWidth ? width - 22 : width - 18) + "px";
             fill.style.width = progress+"%";
         }
         var arrowSize = width === fullWidth ? arrowWidth : 20;
-        var w = width-arrowSize;
-        original.label.style.fontSize = translated.label.style.fontSize = width === narrowWidth ? "14px" : "16px";
-        var full = width === fullWidth;
-        show(original,ready && !compact,w/2,t(full?"Original":"Orig.","原文"),!state.translated);
-        show(translated,ready,compact?w:w/2,compact&&!state.translated?t("Orig.","原文"):t(full?"Translated":"Trans.","翻訳"),state.translated);
-        show(choice,selectable,width,state.canRetry?t("Retry setup","準備を再試行"):t("Language","翻訳先を選択"),false);
-        show(arrow,ready,arrowSize,paused?"Ⅱ":"▼",false);
-        arrow.label.style.color=paused?green:paper;
+        toggle.button.visible = arrow.button.visible = !!ready;
+        choice.button.visible = !!selectable;
+        if (ready) {
+            showSwitch(width-arrowSize, paused);
+            arrow.button.style.width = arrowSize+"px";
+            arrow.label.text = "▼";
+        } else if (selectable) {
+            choice.button.style.width = width+"px";
+            choice.label.text = state.canRetry ? ui.retry : ui.language;
+        }
         row.visible=true;
     }
     function update(next) {
