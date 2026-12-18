@@ -141,8 +141,9 @@ function createDemandRunner(engine) {
         if (!released) { released = true; engine.release(); }
     }
     function key(scope, field) {
-        // In the guarded whole-field path only the exact source reaches
-        // the pinned request. Panel identity is checked separately.
+        // In-memory display values include localized names. Scope includes
+        // the game UI locale, target and name policy. Disk keys use the
+        // prepared model input. Panel identity is checked separately.
         if (disk) return JSON.stringify([scope, field.source]);
         return JSON.stringify([scope, field.kind, field.source, field.item || ""]);
     }

@@ -8,6 +8,16 @@ and [seven-language timing screen](webgpu/PRIORITY-LATENCY.md). These checks
 do not certify a language pair. Earlier experiments and proposed comparisons
 below remain useful for future model or UI changes.
 
+## Official names
+
+Check the [beta 8 results](../distribution/PACKAGE.md#beta-8-checks) before
+changing the [matcher](../distribution/hud/official-terms.js). Run both
+distribution suites. Check each kind with and without spaces, ambiguous
+nouns in ordinary prose, overlapping names, mismatched UI and target
+languages, missing labels, direct names and mixed cache batches.
+Keep game text local. A simulated localization callback cannot confirm
+the live lookup or the translation model's fidelity.
+
 ## First checks
 
 Use these checks when changing the affected behavior. The existing

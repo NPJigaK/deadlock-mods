@@ -16,7 +16,7 @@ UI_LOCALES = (
 SCRIPTS = (
     "view-guard.js", "ui-fields.js", "controls.js", "demand-queue.js",
     "demand-state.js", "demand-reader.js", "lifecycle.js", "strip-metrics.js",
-    "shared-width.js", "paired-position.js", "paired-layer.js", "demand-browser.js",
+    "shared-width.js", "paired-position.js", "paired-layer.js", "official-terms.js", "demand-browser.js",
     "hud.js", "dashboard.js",
 )
 
@@ -38,7 +38,7 @@ def ui_catalog():
     return labels
 
 
-def source(url):
+def source(url, names):
     """Provide one script for each patched HUD and dashboard layout."""
     parsed = urlsplit(url)
     if not (parsed.scheme == "https" and parsed.hostname and
@@ -52,7 +52,10 @@ def source(url):
         if languages.count(slot) != 1:
             raise ValueError(f"Expected one {slot} slot")
         languages = languages.replace(slot, json.dumps(data, ensure_ascii=True, separators=(",", ":")))
-    body = "\n".join([languages] + [(HERE / name).read_text(encoding="utf-8-sig") for name in SCRIPTS])
+    if {entry[0] for entry in names.values() if entry} != {"item", "ability", "hero"}:
+        raise ValueError("Missing a required official name group")
+    index = "var BUILD_TRANSLATOR_NAMES = " + json.dumps(names, separators=(",", ":"), sort_keys=True) + ";"
+    body = "\n".join([languages, index] + [(HERE / name).read_text(encoding="utf-8-sig") for name in SCRIPTS])
     options = json.dumps({"url": url})
     return ('(function () {\n"use strict";\n' + body + '\n'
             'var p = $.GetContextPanel();\n'

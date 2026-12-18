@@ -1,36 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // HUD transport. Only the scheduler chooses a field. A reply is staged until
 // its owning surface, native source and current permission have been rechecked.
-// A short, reviewed list. Resolve labels in the running shop instead of
-// embedding translated game resources. Never guess a one-word name or alias.
-function prepareBuildTerms($, source, target) {
-    var required = [], ui = translatorGameLanguage($);
-    var tokens = {"torment pulse":"upgrade_tech_damage_pulse", "monster rounds":"upgrade_non_player_bonus",
-        "mystic burst":"upgrade_magic_burst", "titanic magazine":"upgrade_titan_round"};
-    var text = source.replace(/\b(torment pulse|monster rounds|mystic burst|titanic magazine|fire rate)\b/gi,
-        function (match, name, pos) {
-            if (pos && !/[\s"'([{,:;!?]/.test(source.charAt(pos - 1))) return match;
-            var key = name.toLowerCase(), label;
-            if (key === "fire rate") {
-                if (target !== "ja") return match;
-                label = "発射速度";
-            } else {
-                if (ui !== target) return match;
-                try { label = $.Localize("#" + tokens[key]); } catch (_) { return match; }
-                if (typeof label !== "string" || !label.trim() || label.length > 64 ||
-                    label === tokens[key] || /[#<>{}\x00-\x1f\x7f]/.test(label)) return match;
-            }
-            if (required.indexOf(label) < 0) required.push(label);
-            return label;
-        });
-    if (!uiInput(text)) { text = source; required = []; }
-    return {text:text, accepts:function (answer) {
-        return required.every(function (label) {
-            return answer.replace(/\s/g,"").indexOf(label.replace(/\s/g,"")) >= 0;
-        });
-    }};
-}
-
 function createDemandBrowser($, hud, options, onTarget) {
     "use strict";
     var frame, registeredFrame, client = String(Date.now()) + String(Math.floor(Math.random() * 1000000));
@@ -53,6 +23,17 @@ function createDemandBrowser($, hud, options, onTarget) {
         if (Date.now()-sentAt >= 12) fn();
         else $.Schedule(0.015, function () { if (hud.IsValid()) later(fn); });
     }
+    function finishRead(job, texts) {
+        var values = [], next = 0;
+        for (var i = 0; i < job.inputs.length; i++) {
+            var input = job.inputs[i];
+            if (input.blocked) values.push(null);
+            else if (input.literal) values.push(input.restore(input.literal));
+            else if (next < texts.length) values.push(input.restore(texts[next++]));
+            else break; // The browser can return just a prefix of the batch.
+        }
+        job.done(values.length ? values : [null]);
+    }
     function read(fields, done, equipped) {
         if (targetPending || target === "und") { done([null]); return; }
         var job = lookup = {done:done, inputs:[]};
@@ -64,13 +45,16 @@ function createDemandBrowser($, hud, options, onTarget) {
             for (var i = 0; i < fields.length; i++) {
                 if (!uiInput(fields[i].source)) break;
                 var input = prepareBuildTerms($, fields[i].source, target);
+                // A label or list of labels needs neither inference nor a
+                // disk request. Preserve its position in a mixed batch.
+                if (input.literal || input.blocked) { job.inputs.push(input); continue; }
                 var part = (count ? ":" : "") + encodeURIComponent(input.text);
                 if (encoded.length + part.length > 10800) break;
                 job.inputs.push(input);
                 encoded += part;
                 count++;
             }
-            if (!count) { lookup = null; done([null]); return; }
+            if (!count) { lookup = null; finishRead(job, []); return; }
             job.count = count;
             job.seq = ++seq;
             send(seq, equipped ? "equipped" : "lookup", "~" + encoded);
@@ -159,17 +143,14 @@ function createDemandBrowser($, hud, options, onTarget) {
             m.n <= last || !Number.isSafeInteger(m.id)) return false;
         last = m.n;
         if (m.event === "lookup" && lookup && lookup.seq === m.id) {
-            var finish = lookup.done;
+            var batch = lookup;
             var validBatch = Array.isArray(m.texts) && m.texts.length > 0 && m.texts.length <= lookup.count &&
                 m.texts.every(function (text) {
                     return text === null || typeof text === "string" && text.trim() && text.length <= 1600 &&
                         !/<\||[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(text);
                 });
-            var prepared = lookup.inputs;
             lookup = null;
-            finish(validBatch ? m.texts.map(function (value, i) {
-                return value && prepared[i].accepts(value) ? value : null;
-            }) : [null]);
+            finishRead(batch, validBatch ? m.texts : []);
             return false;
         }
         if (m.event === "reset" && m.id === 0) {
@@ -233,8 +214,8 @@ function createDemandBrowser($, hud, options, onTarget) {
                 var valid = m.event === "finished" && !targetPending && job.target === target &&
                     typeof m.text === "string" && m.text.trim() && m.text.length <= 1600 &&
                     Number.isSafeInteger(m.submit) && m.submit > 0 && !/<\||[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(m.text);
-                valid = valid && job.input.accepts(m.text);
-                job.done(valid ? m.text : "", valid ? function () {
+                var restored = valid && job.input.restore(m.text);
+                job.done(restored || "", restored ? function () {
                     // The runner calls this only on a revalidated binding.
                     if (phase !== "ready" || covered || blocked || targetPending || target !== job.target) return;
                     saving = job.seq;
@@ -285,9 +266,10 @@ function createDemandBrowser($, hud, options, onTarget) {
     }
     function start(id, field, done, started) {
         if (phase !== "ready" || covered || current || targetPending || target === "und" || !uiInput(field.source)) { done(""); return; }
+        var input = prepareBuildTerms($, field.source, target);
+        if (input.blocked || input.literal) { done(input.literal || ""); return; }
         cancelPending = false;
-        var job = current = {id:id, at:Date.now(), done:done, started:started, target:target};
-        job.input = prepareBuildTerms($, field.source, target);
+        var job = current = {id:id, at:Date.now(), done:done, started:started, target:target, input:input};
         function launch() {
             if (current !== job || phase !== "ready" || covered || targetPending || target !== job.target) return;
             if (saving) { $.Schedule(0.015, function () { later(launch); }); return; }

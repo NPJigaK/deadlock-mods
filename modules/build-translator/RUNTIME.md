@@ -5,7 +5,7 @@ See the [five responsibilities](../../adrs/0003-separate-translation-work-from-g
 for ownership. These rules describe required behavior. Signal availability,
 cancellation, storage and UI integration still need [verification](evaluation/README.md#first-checks).
 
-## Beta 7 behavior
+## Beta 8 behavior
 
 Apply [ADR 0008](../../adrs/0008-bound-build-translator-beta-work-and-storage.md)
 and the [player guide](distribution/PLAYER.md) to this package. The
@@ -120,6 +120,23 @@ priority and never displaces a reader waiting for a translation.
   Discard incomplete generations. Separate cancellation from a failed
   translation. On engine failure, pause dispatch and recover centrally.
 
+## Official names
+
+The build selects active item definitions, heroes and their signature
+abilities and joins their resource tokens to English labels. Ship only
+the type, token and normalized name fingerprints. An ambiguous match
+reserves its span and supplies no label. Keep reviewed common-word cues
+and the manual stat glossary separate from generated identifiers.
+
+[HUD name handling](distribution/hud/official-terms.js) reads localized
+labels from the game. A field containing only names and separators needs
+no inference. In mixed prose, substitute a numbered reference per occurrence
+before lookup and inference. This keeps the English command checks active
+even when a localized label contains Japanese text. Restore the current
+game label or retain the original spelling if the resource is missing.
+Reject missing, duplicated or unknown references. Apply the same checks
+on cache reads before displaying any translation.
+
 ## Translation storage
 
 Persist translations across game restarts. Reuse a result across authors,
@@ -129,6 +146,11 @@ glossary or instruction changes. Include any other output-affecting setting,
 such as the UI language used for item names, when it changes the result.
 Build and version identifiers can locate fields and track changes. They are
 insufficient to establish a cache hit.
+
+The HUD scopes restored text by the UI locale. The embedded browser hashes
+the prepared request and stores model output before restoration. A reference
+in saved text always resolves through the current field's own bindings.
+Never use restored names from another field or an earlier locale.
 
 A purchase-order edit alone can reuse all identical inputs. A changed note
 invalidates its own result. A changed heading also affects the notes that

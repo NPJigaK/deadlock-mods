@@ -30,6 +30,14 @@ notices. Only the static site belongs on the engine origin. Keep the local
 manifest to compare independently built copies. The `published` field
 refers to the player package. `httpsVerified` reports the site check.
 
+Build against the installed game and its English localization files from
+the same client. The [index builder](official_index.py) reads item and
+hero definitions and signature ability slots. The HUD receives normalized
+name fingerprints, resource tokens and kinds. It looks up display labels
+through the running game. No extracted language tables enter the source
+tree or engine site. Review the `officialNames` counts in the manifest
+when updating the client. Rebuild after additions or English name changes.
+
 For an offline inventory preview omit both `--origin` and `--verify-live`.
 The resulting UNCONFIGURED archive cannot run translations. Never distribute it.
 A verified candidate is still subject to live compatibility, removal and
@@ -242,3 +250,37 @@ and matched by size and SHA-256.
 | --- | ---: | --- |
 | Build-Translator-0.1.0-beta.7.zip | 230,753 | `e02fc295fa7a8c7d6b32e8bb963d92299d74f2c238dde985068a58cc5c7bac20` |
 | build_translator_dir.vpk | 286,274 | `220d0f15651af88e07205d4ad533e3122d1941952983cc4e3e3a49e36a47a6b8` |
+
+## Beta 8 checks
+
+On December 18, 2026 the index built from Deadlock 6913 contained 173
+items, 42 heroes and 168 signature abilities. The three groups had no
+conflicting normalized names. The [index tests](test_official_index.py)
+cover aliases, inactive definitions, collisions and deterministic output.
+The [HUD tests](hud/hud.test.mjs) cover ordinary English, full names,
+unresolved tokens, cache batches, damaged references and trade checks.
+All 16 Python and 55 Node distribution tests passed, as did four Python
+tests for the shared game definition reader.
+
+An offline check used the script from the player ZIP, verified it was in
+the VPK and supplied a simulated localization callback backed by the
+installed tables. For Japanese, all 383 names matched in the original
+spelling, uppercase, lowercase, lowercase without spaces and with extra
+spacing (1,915 checks). Each name also round-tripped in an authored
+sentence using an item, hero or ability cue. All 383 direct labels matched
+in 17 UI locales (6,511 checks). The installed Traditional Chinese files
+had no entries in these three tables. In-game fallbacks remain unverified.
+
+The mixed-field checks supplied simulated replies. They establish reference
+handling, not model accuracy. No game, DMM or model session was run for
+beta 8. Check the live tokens, translated commands and saved results after
+restart in a Hideout before release.
+
+The HTTPS check verified the same 19 engine files as beta 7. The player
+archive contains one VPK and 55 text files. All three VPK resources were
+re-extracted and matched by size and SHA-256.
+
+| Artifact | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Build-Translator-0.1.0-beta.8.zip | 261,267 | `d9429f14dd48e3fcb61e03aaa9898daa5d8c3293bbf755c296ad9358792dc526` |
+| build_translator_dir.vpk | 318,138 | `b87a882f4324a6cbc572107005b4c8cdc6f5252bacaf030321628c4a4f22dde2` |

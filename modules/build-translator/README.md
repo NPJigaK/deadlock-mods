@@ -8,7 +8,7 @@ title, and the game's own item descriptions stay intact.
 
 ## Current status
 
-**0.1.0-beta.7 · December 18, 2026 · player package pending publication.**
+**0.1.0-beta.8 · December 18, 2026 · player package pending publication.**
 [Install and use the mod](distribution/PLAYER.md) · [Build a ZIP](distribution/PACKAGE.md) ·
 [Report a bug](https://github.com/NPJigaK/deadlock-mods/issues) · [Contribute](../../CONTRIBUTING.md)
 
@@ -35,6 +35,13 @@ before you play.
 - DMM removal stops the mod. The browser controls storage cleanup.
   [ADR 0008](../../adrs/0008-bound-build-translator-beta-work-and-storage.md)
   explains the 30-day model expiry request and the beta's limits.
+
+[Beta 8](distribution/PACKAGE.md#beta-8-checks) recognizes full English item,
+hero and ability names, ignoring case and whitespace. Recognized names
+follow the game UI even if you select another language for the prose.
+The matcher uses nearby words for ambiguous names and skips abbreviations.
+The [name index](distribution/official_index.py) is built locally. Only the
+game needs to supply the localized labels.
 
 [Beta 7 checks](distribution/PACKAGE.md#beta-7-checks) cover scrolling and the
 simplified settings menu in a simulated shop. Beta 7 uses the same engine

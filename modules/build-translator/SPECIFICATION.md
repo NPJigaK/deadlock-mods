@@ -56,9 +56,16 @@ remain subject to verification on each supported client.
 - Preserve what the author advises, including conditions, exceptions, negation,
   quantities, timing and priority. Preserve voice and humor where natural.
   Do not invent instructions or expand an ambiguous reference.
-- Use game UI names for identified items and abilities, and target-language
-  terms for stats. For example, an English UI with Japanese translation keeps
-  the English item name and uses 発射速度 for fire rate. Keep unresolved shorthand.
+- Match the complete English names of items, heroes and abilities. Ignore
+  case and whitespace, preserve punctuation and require outer word boundaries.
+  Reserve longer matches before shorter names. Skip abbreviations, partial
+  names, search aliases, spelling guesses and conflicting identities.
+  For ambiguous common words, look for local evidence of a purchase,
+  opponent or ability use. Treat standalone names as labels.
+- Resolve recognized names in the game's display language. Use the selected
+  translation language for prose and stat terms. For example, an English UI
+  with Japanese translation keeps English hero and item names and uses
+  発射速度 for fire rate. Keep unresolved shorthand.
 - Maintain a small, editable glossary in version control. A human reviews each
   recurring error, example, applicable context and approved term. Use authored
   examples in this repository. Avoid automatic glossary generation and global

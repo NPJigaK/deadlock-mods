@@ -23,7 +23,13 @@ class PackagingTests(unittest.TestCase):
 
     def test_release_surface(self):
         build.validate_targets()
-        script = build.source(build.PREVIEW + "/build-translator/" + "a" * 64 + "/")
+        url = build.PREVIEW + "/build-translator/" + "a" * 64 + "/"
+        names = {"4:1:2": ["item", "upgrade_test"], "5:2:3": ["hero", "hero_test"],
+                 "6:3:4": ["ability", "ability_test"]}
+        script = build.source(url, names)
+        self.assertIn('var BUILD_TRANSLATOR_NAMES = {"4:1:2":["item","upgrade_test"]', script)
+        with self.assertRaises(ValueError):
+            build.source(url, {"4:1:2": names["4:1:2"]})
         self.assertEqual(script.count(build.PREVIEW), 2)
         for flag in ("BTMock", "BTProbe", "$.Msg(", "900000", "/*LANGUAGE_CATALOG*/", "/*UI_CATALOG*/"):
             self.assertNotIn(flag, script)

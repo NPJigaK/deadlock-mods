@@ -103,7 +103,8 @@ function startBuildTranslatorHud($, options) {
         owner = "";
     }
     function resultScope(status) {
-        return status.targetPending || status.target === "und" ? "" : "hy-q8/" + status.target + "/whole/1";
+        return status.targetPending || status.target === "und" ? "" :
+            "hy-q8/" + status.target + "/whole/2/" + translatorLocale($);
     }
     function sample(now) {
         var covered = browser.takeCover() || hudCover();

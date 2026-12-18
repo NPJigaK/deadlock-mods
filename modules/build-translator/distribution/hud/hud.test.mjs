@@ -2,10 +2,37 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {test} from "node:test";
+import {contradictoryAdvice} from "../runtime/result-policy.mjs";
 import {runInNewContext} from "node:vm";
 
-const source = ["view-guard", "demand-queue", "demand-state", "ui-fields", "demand-browser",
-    "lifecycle", "dashboard"].map(n => readFileSync(new URL(n + ".js", import.meta.url), "utf8")).join("\n");
+// Authored examples only. The package generates this input at build time.
+function key(text) {
+    const name = text.toLowerCase().replace(/\s/g,"");
+    let a=2166136261, b=5381;
+    for(const c of name){
+        a=Math.imul(a^c.charCodeAt(0),16777619)>>>0;
+        b=(b*33+c.charCodeAt(0))>>>0;
+    }
+    return [name.length,a,b].join(":");
+}
+const names = {
+    [key("Torment Pulse")]:["item","upgrade_tech_damage_pulse"],
+    [key("Monster Rounds")]:["item","upgrade_non_player_bonus"],
+    [key("Weapon Shielding")]:["item","upgrade_weapon_shielding"],
+    [key("Enchanter's Emblem")]:["item","upgrade_magic_shield"],
+    [key("Lady Geist")]:["hero","hero_ghost"],
+    [key("Seven")]:["hero","hero_seven"],
+    [key("Pocket")]:["hero","hero_pocket"],
+    [key("Unstoppable")]:["item","upgrade_stop"],
+    [key("Long Range")]:["item","upgrade_range"],
+    [key("Combo")]:["ability","ability_combo"],
+    [key("Bold Step")]:["ability","ability_step"],
+    [key("Other Bold Step")]:null,
+    [key("Step")]:["item","upgrade_step"],
+};
+const source = "var BUILD_TRANSLATOR_NAMES = "+JSON.stringify(names)+";\n"+
+    ["view-guard", "demand-queue", "demand-state", "ui-fields", "official-terms", "demand-browser",
+        "lifecycle", "dashboard"].map(n => readFileSync(new URL(n + ".js", import.meta.url), "utf8")).join("\n");
 const catalog = [{code:"ja"},{code:"en"},{code:"ru"}];
 
 test("only a settled automatic badge redraw can release a separate public selection", () => {
@@ -92,7 +119,7 @@ test("shop terms share the prepared cache input and never approve a lost label",
     let hit, displayed, committed;
     p.browser.results.read([field], values => { hit = values[0]; });
     const encoded = p.latest()[4];
-    assert.equal(decodeURIComponent(encoded), "Never buy テスト名.");
+    assert.equal(decodeURIComponent(encoded), "Never buy BTI1.");
     p.receipt("lookup", {texts:["不明な名前"]});
     assert.equal(hit, null);
     p.advance(30);
@@ -104,10 +131,160 @@ test("shop terms share the prepared cache input and never approve a lost label",
     const prepare=runInNewContext(source+"\nprepareBuildTerms",{translatorGameLanguage:()=>"ja"});
     const $={Localize:()=>"テスト名"};
     assert.equal(prepare($,"TP, a pulse and torment pulses.","ja").text,"TP, a pulse and torment pulses.");
-    assert.equal(prepare($,"Monster Rounds","ru").text,"Monster Rounds");
+    assert.equal(prepare($,"Monster Rounds","ru").literal,"テスト名");
     assert.equal(prepare({},"fire rate","ja").text,"発射速度");
     assert.equal(prepare({},"fire rate","ru").text,"fire rate");
-    assert.equal(prepare($,"Monster Rounds","ja").accepts("テスト 名を買う"),true);
+    assert.equal(prepare($,"Monster Rounds","ja").restore("別の表記"),null);
+});
+
+function localized(input) { return input.restore(input.text); }
+
+function prepareTerms(language="ja", labels={}) {
+    const table = {
+        "#upgrade_weapon_shielding":"盾装備", "#upgrade_magic_shield":"星章",
+        "#upgrade_tech_damage_pulse":"波動", "#hero_ghost:n":"#|f|#幽霊嬢",
+        "#hero_seven":"セブン", "#hero_pocket":"ポケット", "#upgrade_stop":"無敵",
+        "#upgrade_range":"遠距離装備", "#ability_combo":"連撃", "#ability_step":"大前進",
+        "#upgrade_step":"一歩", ...labels
+    };
+    const prepare = runInNewContext(source+"\nprepareBuildTerms",{translatorGameLanguage:()=>language});
+    const calls=[];
+    const $={Localize:key=>{calls.push(key);return table[key]??key;}};
+    return {calls, run:(s,target="ja")=>prepare($,s,target)};
+}
+
+test("full item, hero and ability names use stock tokens, case and spacing are immaterial",()=>{
+    const {run,calls}=prepareTerms();
+    for(const s of ["Weapon Shielding","weaPOnShielding","WEAPON   SHIELDING","weapon\tshielding","WeaPon　SHIELDING"])
+        assert.equal(run(s).literal,"盾装備");
+    const all=run("weaponshielding / LADYgeist + Bold Step / Enchanter'sEmblem");
+    assert.equal(all.literal,"盾装備 / 幽霊嬢 + 大前進 / 星章");
+    assert.ok(calls.includes("#hero_ghost:n"));
+    assert.ok(!calls.includes("#upgrade_step"));
+    assert.equal(localized(run("Buy Enchanter's Emblem instead of WEAPONSHIELDING.")),"Buy 星章 instead of 盾装備.");
+    assert.equal(localized(run("A Lady Geist with BoldStep")),"A 幽霊嬢 with 大前進");
+    assert.equal(localized(run("Torment   Pulse swaps")),"波動 swaps");
+    assert.equal(run("Other Bold Step").text,"Other Bold Step");
+    assert.equal(localized(run("Use bold step/step.")),"Use 大前進/一歩.");
+});
+
+test("no aliases, partial names, spelling repairs, ambiguous longer spans or interior substrings",()=>{
+    const {run,calls}=prepareTerms();
+    for(const t of ["T Pulse", "TPulse", "TP", "T-Pulse", "Pulse", "Geist", "Enchanters Emblem",
+        "Weapon Shield", "Weapon-Shielding", "SuperWeaponShielding", "TormentPulses", "tormentpulse2",
+        "my_ladygeist", "Other Bold Step", "torment pulse_extra", "ÉTorment Pulse", "Buy T Pulse."]){
+        assert.equal(run(t).text,t);
+    }
+    assert.deepEqual(calls,[]);
+});
+
+test("ambiguous nouns require local evidence, independently at each occurrence",()=>{
+    const {run}=prepareTerms();
+    for(const t of ["Wait seven seconds.", "You are unstoppable.", "You are UNSTOPPABLE!",
+        "Buy seven items.", "In your pocket", "Fight at long range.", "This combo works."])
+        assert.equal(run(t).text,t);
+    for(const [text,expected] of [
+        ["Against seven for seven seconds.", "Against セブン for seven seconds."],
+        ["Good against pocket","Good against ポケット"],
+        ["Buy unstoppable","Buy 無敵"],["vs. POCKET and Seven","vs. ポケット and セブン"],
+        ["Buy longrange first.", "Buy 遠距離装備 first."],
+        ["Cast Combo, then try a combo.", "Cast 連撃, then try a combo."],
+        ["Seven / Pocket", "セブン / ポケット"]
+    ]) assert.equal(localized(run(text)),expected);
+});
+
+test("UI names survive a different prose language, damaged references never reach the player",()=>{
+    const {run}=prepareTerms("en",{"#hero_ghost":"Lady Geist","#upgrade_weapon_shielding":"Weapon Shielding",
+        "#ability_step":"Bold Step"});
+    const a=run("Use BoldStep against ladygeist before buying WeaponShielding for fire rate.");
+    assert.equal(a.text,"Use BTA1 against BTH2 before buying BTI3 for 発射速度.");
+    assert.equal(a.restore("発射速度のためにBTI3を買う前にBTH2にBTA1を使う。"),
+        "発射速度のためにWeapon Shieldingを買う前にLady GeistにBold Stepを使う。");
+    for (const t of ["BTA1 BTH2 BTI3", "BTA1 BTH2 発射速度", "BTA1 BTH2 BTH2 BTI3 発射速度",
+        "BTI1 BTH2 BTI3 発射速度", "BTA1 BTH2 BTI3 BTH4 発射速度", "BTA1 BTH2 BTI30 発射速度",
+        "BTA1 BTH2 XBTI3 発射速度"]) assert.equal(a.restore(t),null,t);
+    assert.ok(run("Buy Weapon Shielding BTI1").blocked);
+    assert.equal(run("Weapon Shielding").literal,"Weapon Shielding");
+    assert.equal(prepareTerms().run("Try ladygeist","ru").restore("Выберите BTH1"),"Выберите 幽霊嬢");
+    assert.equal(prepareTerms("ja").run("Try LadyGeist","ja").restore("別の人物"),null);
+});
+
+test("exact labels are counted, missing localization and malformed labels cannot invent a name",()=>{
+    const {run}=prepareTerms();
+    const both=run("Buy Torment Pulse and sell TormentPulse.");
+    assert.equal(both.restore("波動を買う。"),null);
+    assert.equal(both.restore("BTI1を買ってBTI2を売る。"),"波動を買って波動を売る。");
+    for(const value of ["#bad","upgrade_weapon_shielding","<bad>","a".repeat(100)," ", "{unbound}"]){
+        const missing=prepareTerms("ja",{"#upgrade_weapon_shielding":value}).run("Buy WeaponShielding");
+        assert.equal(localized(missing),"Buy WeaponShielding");
+    }
+    const long=prepareTerms("ja",{"#upgrade_weapon_shielding":"x".repeat(90)});
+    assert.ok(long.run("Weapon Shielding ".repeat(64)).blocked);
+});
+
+test("Japanese labels do not bypass trade checks or revive obsolete literal translations",()=>{
+    const {run}=prepareTerms();
+    for(const [source,wrong] of [
+        ["Buy Weapon Shielding.", "BTI1を売る。"],
+        ["Sell Enchanter's Emblem.", "BTI1を買う。"],
+        ["Never buy weaponshielding.", "BTI1を購入する。"],
+        ["Swap Torment Pulse for Weapon Shielding.", "BTI2をBTI1に交換する。"]
+    ]) assert.equal(contradictoryAdvice(run(source).text,"Japanese",wrong),true,source);
+    const a=run("Buy Weapon Shielding.");
+    assert.notEqual(a.text,"Buy 盾装備.");
+    assert.equal(a.restore("盾装備を売る。"),null);
+    assert.equal(a.restore("BTI1を買う。"),"盾装備を買う。");
+    assert.equal(run("Buy Torment Pulse.").restore("BTI1を買う。"),"波動を買う。");
+    const hero=prepareTerms("en",{"#hero_seven":"Seven"}).run("Against Seven.","en");
+    assert.equal(hero.restore("Against Seventeen."),null);
+    assert.equal(hero.restore("Against BTH1."),"Against Seven.");
+});
+
+test("direct official labels share batches without displacing cache hits or warming the model",()=>{
+    const p=transport(key=>({"#upgrade_weapon_shielding":"防具","#hero_ghost":"人物","#ability_step":"技"})[key] || key);
+    p.ready();
+    const field=source=>({source,kind:"heading"});
+    let got;
+    const before=p.urls.length;
+    p.browser.results.read([field("WEAPONSHIELDING"),field("Lady Geist / Bold Step")],v=>{got=Array.from(v);});
+    assert.deepEqual(got,["防具","人物 / 技"]);
+    assert.equal(p.urls.length,before);
+    const mixed=["LadyGeist","Buy weapon shielding.","BoldStep","Last"].map(field);
+    p.browser.results.read(mixed,v=>{got=Array.from(v);},true);
+    assert.equal(decodeURIComponent(p.latest()[4]),"Buy BTI1.:Last");
+    p.receipt("lookup",{texts:["BTI1を買う。"]});
+    assert.deepEqual(got,["人物","防具を買う。","技"]);
+    p.advance(25);
+    p.browser.results.read(mixed,v=>{got=Array.from(v);},true);
+    p.receipt("lookup",{texts:["古い誤訳","末尾"]});
+    assert.deepEqual(got,["人物",null,"技","末尾"]);
+});
+
+test("only validated restored results can be displayed from the browser or approved for storage",()=>{
+    const p=transport(k=>k==="#hero_ghost"?"幽霊嬢":k);
+    p.ready();
+    p.browser.setTarget("ru");
+    p.advance(30);
+    p.receipt("target",{target:"ru",needsChoice:false,persisted:true});
+    p.advance(30);
+    const field={kind:"note",source:"Avoid LadyGeist."};
+    let hit,done,approved;
+    p.browser.results.read([field],v=>{hit=v[0];});
+    const input=p.latest()[4];
+    assert.equal(decodeURIComponent(input),"Avoid BTH1.");
+    p.receipt("lookup",{texts:["Избегайте BTH1."]});
+    assert.equal(hit,"Избегайте 幽霊嬢.");
+    p.advance(25);
+    p.browser.start(1,field,(v,approve)=>{done=v;approved=approve;},()=>{});
+    assert.equal(p.latest()[4],input);
+    p.receipt("finished",{text:"Избегайте BTH2.",submit:1});
+    assert.equal(done,"");assert.equal(approved,null);
+    p.advance(25);
+    p.browser.start(2,field,(v,approve)=>{done=v;approved=approve;},()=>{});
+    p.receipt("finished",{text:"Избегайте BTH1.",submit:2});
+    assert.equal(done,hit);assert.equal(typeof approved,"function");
+    approved();p.advance(25);
+    assert.equal(p.latest()[3],"store");
 });
 
 test("release boot waits for target and a live gate; unknown target cannot resume", () => {
