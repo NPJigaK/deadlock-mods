@@ -6,19 +6,33 @@ from targets. The [evaluation plan](evaluation/README.md) covers unproven behavi
 
 ## What the player installs
 
-Install exactly one edition. Both editions work through the stock game UI,
-run inference locally and keep build text on the player's PC. No translation
-service, companion program, browser extension, extra account or manual model
-setup is required. Each VPK pins its tested model. Settings, translation caches and
-model storage are independent across editions, including after switching.
+Install Build Translator as [one VPK](../../adrs/0007-distribute-build-translator-as-one-mod.md)
+through DMM or manually. The game retrieves its pinned engine and the
+1,908,528,448-byte Hy-MT3 1.8B Q8_0 model during initial online setup.
+The embedded browser performs translation locally with WebGPU. Keep build
+text on the player's PC and reuse verified files on subsequent starts.
+Disclose the initial transfer, storage and hardware requirements before
+installation. The [player guide](distribution/PLAYER.md) covers this beta.
 
-| Edition | Model delivery and runtime | Time to a complete item note |
-| --- | --- | --- |
-| Lite | Bundle the runtime and binary weights in the VPK. A viable loading path in the game is still open. | Target at most 1.5 seconds. |
-| Download | Fetch verified assets at initial setup. Target the embedded browser and WebGPU. A WebGPU requirement is acceptable. | Aim for 2–4 seconds or faster, including the first note with assets installed. |
+The time target is 2–4 seconds or faster for a complete item note, including
+any remaining startup work after hovering with assets already installed.
+Measure initial acquisition separately. Favor gameplay when resources are
+limited. Keep cached translations readable during a match.
 
-Keep weights in a model format supported by the runtime. The experimental
-JavaScript conversion of weights has been retired. See [the edition decision](../../adrs/0001-package-build-translator-editions-separately.md).
+The browser receives a [30-day model expiry request](RUNTIME.md#distribution-and-removal)
+when the mod opens or renews its model storage. Removing or disabling the
+VPK stops use. The browser determines when it reclaims storage.
+
+### Beta scope
+
+[ADR 0008](../../adrs/0008-bound-build-translator-beta-work-and-storage.md)
+defines the beta when a longer-term design goal below goes further.
+Use whole fields, a limited set of name and meaning checks and a manual
+fallback for an uncertain preview. The picker offers 102 targets. Do not
+assume every language pair has been tested, that same-language detection
+is reliable or that every official name is protected. The targets for
+offline recovery, other practice environments and more granular progress
+remain subject to verification on each supported client.
 
 ## Language and meaning
 
@@ -42,21 +56,37 @@ JavaScript conversion of weights has been retired. See [the edition decision](..
 - Preserve what the author advises, including conditions, exceptions, negation,
   quantities, timing and priority. Preserve voice and humor where natural.
   Do not invent instructions or expand an ambiguous reference.
-- Use game UI names for identified items and abilities, and target-language
-  terms for stats. For example, an English UI with Japanese translation keeps
-  the English item name and uses 発射速度 for fire rate. Keep unresolved shorthand.
+- Match the complete English names of items, heroes and abilities. Ignore
+  case and whitespace, preserve punctuation and require outer word boundaries.
+  Reserve longer matches before shorter names. Also accept exact entries
+  in the [reviewed alias list](distribution/dictionary-v1.json). Each must
+  closely resemble one full name and resolve to the same game token.
+  Skip other shorthand, search aliases, guesses and conflicting identities.
+  For ambiguous common words, look for local evidence of a purchase,
+  opponent or ability use. Treat standalone names as labels.
+- Resolve recognized names in the game's display language. Use the selected
+  translation language for prose and stat terms. For example, an English UI
+  with Japanese translation keeps English hero and item names and uses
+  発射速度 for fire rate. Keep unresolved shorthand.
 - Maintain a small, editable glossary in version control. A human reviews each
   recurring error, example, applicable context and approved term. Use authored
   examples in this repository. Avoid automatic glossary generation and global
   substitution of ambiguous abbreviations.
+- Update aliases, game terms and contextual slang together from the public
+  main branch during a safe closed-shop interval. Keep the model and engine
+  pinned. Preserve the packaged dictionary and last accepted snapshot for
+  offline use. Follow [ADR 0009](../../adrs/0009-update-build-translator-dictionaries-independently.md).
 - Test the note alone against the note with its actual item name and category
   heading when available. Use context only if it improves disambiguation at an
   acceptable cost. Display just the translated field.
 
 ## Reading a build
 
-Use a native-looking **Original | Translated | ⌄** control (原文｜翻訳｜⌄).
-Use the game's UI language for controls, independent of the translation target.
+Use a single switch with a thumb and the current view's label. Left means
+Original and right means Translated. Clicking either the track or label
+switches views. Keep the settings arrow separate. Use the game's language
+for controls, settings and tooltips, with English as the fallback.
+Changing the translation target affects build text only.
 
 | Surface | Position and behavior |
 | --- | --- |
@@ -95,7 +125,7 @@ over the normal switch once the control is available.
 | Mandatory setup, including a local reload, GPU initialization or a model change with no usable model yet | Show “Preparing translation” (翻訳ツールを準備中) over a thin bar as wide as the text. Leave misses readable. Skip the bar if already ready on opening. |
 | Setup interrupted by a match before installation finished | In the build area when opened, explain that play takes priority, new text stays original and preparation resumes in the main menu. No match-start notification. |
 | Setup ready but no supported target selected | Keep originals and show **Select translation language ⌄**. Give one unobtrusive hint. Open the picker directly on click, without forcing a dialog. Keep the button until a choice is made. |
-| Ready, or intentionally cache-only with setup complete | Show the switch, including in matches and with practice translation off. Serving cached text does not require a resident model. |
+| Ready, or intentionally cache-only with setup complete | Show the switch, including in matches. Serving cached text does not require a resident model. |
 | A compatible old model works during an update | Keep the switch usable. Put update text and progress in its hover tooltip. A failed or deferred update gets a discreet warning and the reason there. |
 | Setup cannot continue and no usable model is available | Keep valid cached text and originals. Explain the reason on hover. Missing files while the host is offline mean incomplete setup, even for supported languages. Offer Retry in the same slot after bounded automatic recovery, only when retry is possible. |
 
@@ -129,6 +159,8 @@ Do not report completion while loading or verification is pending.
 
 ### Long text
 
+**Future work.** The beta shows a complete field or its original.
+
 Start with whole-field measurements, then try progressive display in the
 overview. The target extends to long category descriptions and long item
 notes once [meaning and layout checks](evaluation/README.md#first-checks)
@@ -149,22 +181,26 @@ pass. Keep short fields and headings atomic.
 
 ### Settings and input
 
-The arrow opens a compact menu with **Translation language ›** and its
-current value, **Automatic translation in practice**, and a separated
-**Clear saved translations…** action. Use a second level in the same panel
-for language selection. Only the initial no-target case bypasses the menu.
+The arrow opens a compact menu that shows the current translation
+language. Selecting it opens a language picker in the same panel.
+Only the initial no-target case bypasses the menu.
 
 - Pin **Use game language** as the default and follow game language changes.
-  If unsupported, offer the picker as above. Persist explicit targets per
-  edition across restarts. List endonyms without flags. Search locally by
+  If unsupported, offer the picker as above. Persist explicit targets across
+  restarts. List endonyms without flags. Search locally by
   endonym, English name, localized name or language code. Require a click
   before taking keyboard focus for search.
-- Practice includes the Hideout and verified solo practice. The setting
-  (練習中の自動翻訳) persists and defaults on after validation. Explain that
-  it translates the selected build, translation may affect performance,
-  and saved text remains available when off. It cannot enable match inference.
-- Confirm [clearing translations](RUNTIME.md#translation-storage) in a
-  standard dialog. Disable it in matches. Keep this separate from uninstall.
+- New translations start automatically in the Hideout. Keep the original
+  and translated view switch independent. Show five notes below the target.
+  Only an earlier manual stop or a recoverable failure needs Retry setup.
+  Explain automatic heading and description translation, the possible
+  performance cost and how to translate an author's note by hovering over
+  the item in the equipped build. Text that would move item buttons ends
+  with an ellipsis. Hover over that text to read it in full. Wait for the
+  translations you need before queuing. Street Brawl, Standard, Ranked,
+  bot matches and the Sandbox use saved translations only.
+- [Manage saved translations automatically](RUNTIME.md#translation-storage).
+  No manual cleanup or confirmation is required.
 - Prefer stock dropdown behavior when safe. Consume the first outside
   left or right click to dismiss. No purchase, Quick Buy or favorite action
   underneath. Keep wheel input inside the menu and suppress covered item
@@ -181,21 +217,28 @@ including localized labels and UI scale.
 
 | Space | Ready | Preparing |
 | --- | --- | --- |
-| Normal | Both segments plus arrow | Full preparation label over a bar |
-| Compact | Current mode plus arrow | Short label over a bar |
-| Minimum | Translation icon with selected state plus arrow | Circular progress with hover details |
+| Normal | Switch, current view and settings arrow | Full preparation label over a bar |
+| Compact | Small switch, short label and arrow | Short label over a bar |
+| Minimum | Switch thumb and settings arrow | Circular progress with hover details |
 
 Keep one-click toggling, settings and status available at each ready size.
 Reserve stable widths for both modes and status icons. Avoid oscillating at
 breakpoints or measuring the entire layout every frame.
 
-For headings, try native text size first, then modest shrinkage, then up
-to two lines within existing room. Ellipsize only as a last resort and
-expose full text on hover. Wrap overviews and note tooltips naturally.
+Measure translated headings and descriptions at their final width. Use
+spare width, wrapping and modest font adjustments before truncating. A
+heading and its description may stack when the full pair fits. A section
+without items may use the empty area below its header. Keep native item
+positions, controls and badges intact. If the text still overflows,
+ellipsize the last visible line and show the full text on hover. Wrap
+overviews and note tooltips naturally.
 Keep the reading position stable as text or indicators change.
 
-While scrolling, continue eligible work, caching and priority updates.
-Hold build layout changes until scrolling settles. Recheck what is visible,
-preserve the scroll position and spread large updates across frames.
-An independent item tooltip can still show a cache hit immediately.
+While scrolling within the same confirmed build, keep translated headings,
+descriptions and overview text attached to their native rows. Reuse visible
+in-memory hits. Leave unknown text in the original until scrolling settles.
+Dismiss hover-only text and progress indicators as the pointer passes items.
+The first stationary sample must not flash the original. Keep the overview
+at its established local position if the scroll offset and native text
+position update on separate ticks. Recheck the layout once motion stops.
 See [hover and scheduling](RUNTIME.md#scheduling) for passing items.

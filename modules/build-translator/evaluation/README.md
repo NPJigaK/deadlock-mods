@@ -2,12 +2,26 @@
 
 Use the [player specification](../SPECIFICATION.md) and
 [runtime rules](../RUNTIME.md) for decisions. The [observations](../README.md#current-status)
-are scoped to the tested builds. Hy-MT3 Q8 is the speed baseline. Both it
-and PLaMo 8B remain on quality hold. No production model is selected.
+are scoped to the tested builds. [ADR 0008](../../../adrs/0008-bound-build-translator-beta-work-and-storage.md)
+pins Hy-MT3 1.8B Q8_0 for the single-VPK beta. See the [tested package](../distribution/PACKAGE.md#beta-3-checks)
+and [seven-language timing screen](webgpu/PRIORITY-LATENCY.md). These checks
+do not certify a language pair. Earlier experiments and proposed comparisons
+below remain useful for future model or UI changes.
+
+## Official names
+
+Check the [beta 8 results](../distribution/PACKAGE.md#beta-8-checks) and
+[beta 9 alias checks](../distribution/PACKAGE.md#beta-9-checks) before
+changing the [matcher](../distribution/hud/official-terms.js). Run both
+distribution suites. Check each kind with and without spaces, ambiguous
+nouns in ordinary prose, overlapping names, mismatched UI and target
+languages, missing labels, direct names and mixed cache batches.
+Keep game text local. A simulated localization callback cannot confirm
+the live lookup or the translation model's fidelity.
 
 ## First checks
 
-These are proposed checks for the next development session. The existing
+Use these checks when changing the affected behavior. The existing
 [offline suite](../README.md#development) covers the experiment. Extend
 coverage with authored inputs before relying on the new behavior.
 
@@ -17,10 +31,8 @@ coverage with authored inputs before relying on the new behavior.
    lost signals and late callbacks during every model phase. No heavy work
    may start in an unknown state. Keep simulated transitions distinct from
    real observations.
-2. **Prove storage ownership.** Check whether a single VPK can read binary
-   Lite assets, and whether Download can persist a verified model without
-   duplicate copies. Investigate DMM-managed storage and supported removal
-   integration. Do not assume an event can delete browser data. Measure what
+2. **Prove storage ownership.** Verify model reuse without duplicate copies.
+   Check inactivity expiry and recovery on return. Do not assume an event can delete browser data. Measure what
    remains after disable, re-enable, update and removal with the game closed.
    Include incomplete setup and an unavailable host. Protect unrelated data.
 3. **Establish a whole-field reference**, then compare progressive overviews
@@ -48,12 +60,12 @@ Keep desktop timings separate from the in-game checks below.
 
 1. At selection time, check current upstream releases, model cards, runtime
    support and distribution terms. Compare translation-specific models and
-   compact multilingual language models. Include Download candidates above
+   compact multilingual language models. Include candidates above
    1 GB. Record the total initial download, largest file and installed size.
 2. Require automatic source detection and direct translation from multiple
    languages, including English, into Japanese. Document supported direct
    pairs separately from quality-checked pairs. The English-only Bergamot
-   prototype provides a baseline. Evaluate both editions on the same inputs.
+   prototype provides a baseline. Evaluate candidates on the same inputs.
 3. Record the exact model, tokenizer, runtime, precision, revision and file
    digests. For an official-host-only candidate, verify permitted automatic
    access without login, a stable pinned version, hash verification and real
@@ -81,7 +93,7 @@ advice from different authors and heroes.
 | Split | Use |
 | --- | --- |
 | Development | Investigate known failures, prompts, context, glossary and runtime settings. |
-| Benchmark | Repeat identical comparisons across candidates, editions and updates. |
+| Benchmark | Repeat identical comparisons across candidates and updates. |
 | Blind | Reserve fresh material for the two finalists. Keep it out of tuning and candidate selection. |
 
 Keep duplicates, copied builds and near-identical revisions together across
@@ -147,7 +159,7 @@ English-to-Japanese comparisons on the same notes. Keep gameplay settings fixed.
 any debounce or queue wait, and ends when the complete translation appears in
 its original slot. Include remaining startup time and scheduling delays. Track
 initial asset acquisition separately. Keep actual overruns and failures.
-The targets are 1.5 seconds for Lite and 2–4 seconds or faster for Download.
+The beta target is 2–4 seconds or faster with assets already installed.
 Four seconds is a goal, never a display timeout.
 
 | Check | Method and evidence |
@@ -161,7 +173,7 @@ Four seconds is a goal, never a display timeout.
 | Solo practice | Compare no mod, resident idle model and active translation. Measure FPS, 1% lows, frame times, VRAM, cancellation latency and GPU activity immediately after closing the shop. Repeat rapid closes, reopening and exit. |
 | Scroll and hover | Compare a fresh hover alone and during a long overview. Include time to real GPU stop, wasted work, repeated cancellations, memory drift and effects on frame time and exit. Scrolling under a stationary pointer must not trigger a succession of interrupts. |
 | Progressive display | Measure time to first readable unit, intervals between units, full text, and 50%, 90% and 100% of the known visible fields. Record layout shifts and translation quality separately. |
-| Cache tiers | Separate L1, L2 and misses. Check first visible frame, end-to-end latency and source flashes. Change only a heading, term, locale, model, or input boundary. Clear during pending writes and verify no resurrection. |
+| Cache tiers | Separate L1, L2 and misses. Check first visible frame, end-to-end latency and source flashes. Change only a heading, term, locale, model, or input boundary. Revoke maintenance during pending work and check rollback. |
 | Storage limits | Measure bytes per unit and build, deduplication, lookup cost, quota, peak disk use and frame impact of cleanup. Set caps and eviction headroom from evidence. Confirm pruning preserves model assets and settings. |
 
 Take prefetch snapshots at **15, 30, 60 and 120 seconds**. Report early
@@ -184,12 +196,12 @@ long interval distinct from a reproducible regression.
 | No supported default language | Untranslated build, one hint, direct picker on click. Subsequent manual choices survive restart. Explicit Original survives a target change. |
 | Match acceptance during a transfer, a generation or a replacement | Stop at every phase. Preserve verified files and completed units. Late results cannot revive work. Stay paused through reconnect. |
 | Match interrupts a reload versus an unfinished first install | An installed model enters cache-only mode with the switch. An incomplete install shows the pause explanation. On menu return hide the switch during required reload. |
-| Clear saved translations with the same note open | Complete an old L2 lookup, pending inference and queued draw after the clear. None may restore text or repopulate either tier. |
+| Automatic translation maintenance | Check below and at the high-water mark, revoke during scan and commit, fill disk slots, then reopen. Keep equipped and recently used results. Verify that settings and the model survive. |
 | Update changes supported languages | Only a successful switch can change available targets and cache identity. A dropped target must never cause a silent language change. |
 | Search or shop opens during replacement | Defer before old model release. Continue after release unless blocked by game state. Prevent repeated unload and reload cycles. |
 | New model fails after a valid hash | Fail a real uncached call or storage reopen. Retain the old installation. On success confirm same-session cleanup and separately test an offline restart. |
 | Low storage or quota | No destructive fallback or retry loop. Preserve the old model, recover on menu return or next launch when space permits. |
-| Practice off or identification fails | Cache only in the affected environment. Verify the Hideout setting separately from normal main-menu preparation. |
+| Legacy manual stop or uncertain state | Use saved results only. Check that an explicit Retry setup needs a safe Hideout and a fresh resume ticket. |
 | Transient note failure versus device loss | Retry just the failed group on request or deliberate re-hover. Stop dispatch on engine failure. Do not fan out failed jobs or retry during matches. |
 | Native controls and layout | Check the two anchors across widths, UI scales and locales. Test both buttons, wheel, Escape, search, focus restoration, overlays and scene changes against native dropdowns. No unintended purchase, Quick Buy or favorite action. |
 
@@ -204,10 +216,10 @@ These are trials or conditional fallbacks. They do not change the
 | Practice shop close | Cancel promptly and keep the resident model | Finish the active unit if safer. Try a short grace period only for measured waste on repeated opens. |
 | Search | Allow low-impact download and verification | Suspend updates during search if they affect play. |
 | Long text | Start with overviews, then long fields | Whole field on unsafe splits. Compare splitting shorter text separately. |
-| Scrolling | Defer build repaints until settled | Compare deferring only geometry changes. Consider speed-sensitive hover handling only if needed. |
+| Scrolling | Retain bound translations and memory hits during motion and settling | Compare deferring only geometry changes. Consider speed-sensitive hover handling only if needed. |
 | Setup display | Bar at normal and compact widths, ring at minimum | Compare a circular indicator at every size in motion. |
 | Background model update | Progress in the switch tooltip | Compare a very thin lower edge on the switch. |
-| Removal | One DMM removal action | Manual VPK cleanup only if practical. Validate each edition separately. |
+| Removal | [Request 30-day model expiry](../RUNTIME.md#distribution-and-removal). | Test renewal, recovery after expiry and retention of unrelated data. Immediate DMM cleanup remains a future option. |
 
 **Provisional values.** Try roughly 300 ms of stable preview,
 150–250 ms on the same note and 100–150 ms after scroll movement. Overlap
@@ -216,7 +228,7 @@ heading font floor near 90%. Tune against measured behavior. The unknown
 state grace period, retry counts, storage budgets and acceptable frame
 impact remain open.
 
-Defer adaptive preview delays, bulk retry, per-language clearing, performance
+Defer adaptive preview delays, bulk retry, performance
 presets, manual update postponement, deleting the working model to reclaim
 space and custom download sharding or byte-range resume. Revisit only with
 measurements or concrete user feedback. Keep [pivot translation](https://github.com/NPJigaK/deadlock-mods/issues/1)

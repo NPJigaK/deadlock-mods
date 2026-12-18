@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "revision": 1,
+  "aliases": [
+    {"kind": "item", "alias": "Enchanter Emblem", "official": "Enchanter's Emblem"},
+    {"kind": "item", "alias": "Enchanters Emblem", "official": "Enchanter's Emblem"},
+    {"kind": "item", "alias": "T Pulse", "official": "Torment Pulse"},
+    {"kind": "item", "alias": "Weapon Shield", "official": "Weapon Shielding"}
+  ],
+  "terms": [
+    {"source": "fire rate", "target": "ja", "translation": "発射速度", "example": "This improves fire rate."}
+  ],
+  "slang": [
+    {"source": "lowkey for-fun dps", "target": "ja", "translation": "どちらかというと楽しさ重視の火力系", "example": "These are lowkey for-fun DPS picks."},
+    {"source": "lowkey for-fundps", "target": "ja", "translation": "どちらかというと楽しさ重視の火力系", "example": "Try these lowkey for-fundps builds."}
+  ]
+}

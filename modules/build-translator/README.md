@@ -6,12 +6,110 @@ Read a public build in a chosen language, directly in the shop. Players install
 one VPK. Translation runs on their PC. The author keeps control of the build
 title, and the game's own item descriptions stay intact.
 
+## Contribute
+
+Small contributions and feedback are welcome, even if you do not write code.
+
+| Area | How to help |
+| --- | --- |
+| Slang | [Suggest a phrase](distribution/DICTIONARY.md#game-terms-and-slang) and explain how it is used in a build. Include a case where it should stay unchanged. |
+| Game terms | Add a clear translation of a recurring English stat or term to the [community dictionary](distribution/dictionary-v1.json). |
+| Name aliases | Suggest a spelling of an item, hero or ability using the [alias guide](distribution/DICTIONARY.md#names). |
+| Interface translations | Correct or improve the wording in your language in the [UI locale files](distribution/ui). |
+| Translation quality | Write a short example of confusing or incorrect advice and include the actual translation and intended meaning. |
+| Shop UI and bugs | Describe what is difficult to read or use, or how to reproduce a problem in the shop. |
+| Tests and fixes | Improve coverage or correct a problem using the [package checks](distribution/PACKAGE.md). |
+
+Open an [issue](https://github.com/NPJigaK/deadlock-mods/issues) with feedback
+or follow the [contribution guide](../../CONTRIBUTING.md) to submit a pull
+request. For reports, include the game and mod versions, language pair and
+shop view when relevant. Use examples you wrote yourself and keep player
+text, real build names, IDs and logs private.
+
+[How to contribute a dictionary change](distribution/DICTIONARY.md).
+On beta 10 and later, approved dictionary revisions on main reach players
+automatically when the engine is ready and the shop is closed in the Hideout.
+Executable changes still need a new release.
+
 ## Current status
 
-**Design checkpoint · 2026-12-13.** The first release is specified. The
-[Hideout experiment](evaluation/webgpu/hideout/README.md) covers individual
-English-to-Japanese shop notes and simulated state changes. There is no
-release package. No production model or language pair has passed review.
+**0.1.0-beta.11 · December 18, 2026 · player package pending publication.**
+[Install and use the mod](distribution/PLAYER.md) · [Build a ZIP](distribution/PACKAGE.md) ·
+[Report a bug](https://github.com/NPJigaK/deadlock-mods/issues) · [Contribute](#contribute)
+
+Install one VPK. The first launch retrieves the engine and a verified
+**1.91 GB** Tencent Hy-MT3 1.8B Q8_0 model. Allow extra disk space. A
+WebGPU-capable GPU and working browser storage are required. Build text
+stays on the PC. The mod checks one public JSON file on GitHub for dictionary
+updates. No translation account or external app is required.
+
+Open a build in the Hideout to translate the overview and section text.
+Hover over an item to prioritize its note. Click the switch to check the
+original before buying, selling or swapping. The game keeps its own
+item tooltips. The title stays in the author's language. During a match,
+new work stops and saved translations remain available. Read the build
+before you play.
+
+- Use the arrow to change the target language. The 102 translation
+  targets are independent of the [18 interface locales](distribution/ui).
+  Controls follow the game's language and default to English if
+  unrecognized. Translation quality and script support vary.
+- If the first Public Builds preview has no switch or asks for a new
+  selection, choose another row and return. You can keep the equipped build.
+- A completed translation can still reverse advice or mistake a name for
+  an ordinary word. Long or ambiguous fields may stay in the original.
+- DMM removal stops the mod. The browser controls storage cleanup.
+  [ADR 0008](../../adrs/0008-bound-build-translator-beta-work-and-storage.md)
+  explains the 30-day model expiry request and the beta's limits.
+
+[Beta 11](distribution/PACKAGE.md#beta-11-checks) restores the switch after a
+shop redraw and retries interrupted updates. If a tab rebuilds the list
+around the same published preview, the mod can redisplay exact matches
+from memory while it waits for a distinct selection. An empty section
+heading stays empty.
+
+[Beta 10](distribution/PACKAGE.md#beta-10-checks) adds [independent dictionary updates](../../adrs/0009-update-build-translator-dictionaries-independently.md).
+It ships with four aliases and English-to-Japanese entries for a weapon
+stat and two spellings of a slang phrase. It can restore a saved revision
+offline. A live check of a new dictionary revision on main is pending.
+
+[Beta 9](distribution/PACKAGE.md#beta-9-checks) keeps the translated overview
+anchored while scrolling a build preview. Full English item, hero and
+ability names and [reviewed aliases](distribution/dictionary-v1.json) use
+the game UI language even when the prose uses another language. Matching
+ignores case and whitespace. Ambiguous words may need a nearby cue.
+The [name index](distribution/official_index.py) is built locally. Only the
+game needs to supply the localized labels.
+
+[Beta 7 checks](distribution/PACKAGE.md#beta-7-checks) cover scrolling and the
+simplified settings menu in a simulated shop. Beta 7 uses the same engine
+as beta 6. [Beta 6 checks](distribution/PACKAGE.md#beta-6-checks) cover
+automatic storage management in a local browser.
+[Beta 5 UI checks](distribution/PACKAGE.md#beta-5-checks) cover the switch
+and settings in both Japanese views and full text on hover in the shop.
+[Beta 4 layout checks](distribution/PACKAGE.md#beta-4-checks) cover four builds
+in the Hideout. [Beta 3 checks](distribution/PACKAGE.md#beta-3-checks) cover
+restarting and a private CPU match on the same Windows PC. See the
+[listing copy](distribution/GAMEBANANA.md), [engine guide](distribution/runtime/README.md)
+and [follow-up tasks](https://github.com/NPJigaK/deadlock-mods/issues/17).
+
+### Short English inputs on a warm model
+
+| Target | Example 1 | Example 2 |
+| --- | ---: | ---: |
+| Japanese | 398 ms | 438 ms |
+| Russian | 372 ms | 475 ms |
+| Chinese | 280 ms | 300 ms |
+| Portuguese | 375 ms | 369 ms |
+| Spanish | 343 ms | 362 ms |
+| Thai | 416 ms | 524 ms |
+| Korean | 375 ms | 433 ms |
+
+[Method and reproducible examples](evaluation/webgpu/PRIORITY-LATENCY.md).
+These are two complete inference calls per target in Chrome on an RTX 3080 Ti
+with Deadlock closed. Loading the local model took 4.138 seconds before
+warmup. Shop latency also includes game load, queueing and display.
+The timings do not measure translation quality.
 
 ### Resume work here
 
@@ -27,15 +125,13 @@ original observations, including failed trials.
 | Why separate these responsibilities? Which earlier ideas changed? | [Architecture and tradeoffs](../../adrs/0003-separate-translation-work-from-game-state-and-display.md) |
 | What needs evidence before shipping? | [Evaluation plan](evaluation/README.md), [first checks](evaluation/README.md#first-checks) and [alternatives](evaluation/README.md#alternatives-to-compare) |
 | What has actually run? | [Hideout frame and exit checks](#hideout-frame-and-exit-checks), [GPU trials](#webgpu-check-on-deadlock-client-6913) and [CPU baseline](#verified-on-deadlock-client-6911) |
-| What may go in a package or this repository? | [Editions](../../adrs/0001-package-build-translator-editions-separately.md), [data boundary](../../adrs/0002-separate-private-evaluation-data.md) and [release checks](../../LICENSES/README.md#build-translator-release-checks) |
+| What may go in a package or this repository? | [Single VPK](../../adrs/0007-distribute-build-translator-as-one-mod.md), [data boundary](../../adrs/0002-separate-private-evaluation-data.md) and [release checks](../../LICENSES/README.md#build-translator-release-checks) |
 
-**Start with the unverified boundaries.** The prototype simulates match
-entry, queues whole notes in order and uses an explicit cleanup package.
-It does not establish reliable game-state detection, safe preemption, access
-to both full build views or automatic removal of browser data. Check those
-assumptions before depending on them. Keep the [offline tests](#development)
-independent of a game installation. A design decision or a previous test
-run does not authorize another live session, public test host or release.
+**Historical evidence below.** The edition split, experimental cleanup
+packages and earlier model comparisons describe prototypes. Refer to
+the [current package](distribution/PACKAGE.md) for build and verification
+steps. Prior experiments do not grant permission for further live tests,
+deployment or publication.
 
 ### What the prototype demonstrates
 

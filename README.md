@@ -10,7 +10,7 @@ Community-made mods for Valve's Deadlock. Select a mod for setup and build instr
 | --- | --- | --- |
 | [Doom Projector](modules/doom-projector/README.md) | Play Freedoom Phase 1 on the Hideout projector with sound and music. | [GameBanana](https://gamebanana.com/mods/745004) |
 | [Tinfoil Hats for Everyone](modules/tinfoil-hat/README.md) | Give your favorite heroes foil hats and matching top-bar portraits. | [GameBanana](https://gamebanana.com/mods/756828) |
-| [Build Translator](modules/build-translator/README.md) | Translate English item notes from public builds into Japanese on your PC. | Prototype |
+| [Build Translator](modules/build-translator/README.md) | Read build descriptions, headings and item notes in your language. Translation runs locally. | [Beta candidate](modules/build-translator/distribution/PLAYER.md) · pending publication |
 
 ## Contributing
 

@@ -37,10 +37,19 @@ govern reuse and redistribution of those components.
 
 ## Build Translator release checks
 
-Build Translator is experimental. Before distributing a build, verify the
-rights for its particular model, loader, engine, generated layout and
-staged files. Preserve notices and provide corresponding source where the
-applicable license requires it.
+The [beta builder](../modules/build-translator/distribution/build.py)
+ships a VPK, a guide, readable source under `build_translator/source/`,
+the MPL-2.0 text and `build_translator/licenses/runtime.txt`. Keep the
+license notices for each component. The [runtime stage](../modules/build-translator/distribution/runtime/stage.mjs)
+also serves `licenses.txt` with notices for wllama and wllama-compat 4.0.0,
+llama.cpp and hash-wasm 4.12.0. It records the adapter and GPU changes.
+
+The player downloads the [Tencent Hy-MT3 1.8B GGUF model](https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF)
+from the pinned upstream location. Neither the ZIP nor the engine site
+redistributes the weights. The VPK contains layouts derived from the
+installed game. Valve retains its rights in game material. Review the
+applicable distribution terms before posting a package. Third-party
+notices do not grant rights to Valve assets.
 
 ### Earlier CPU prototypes
 
