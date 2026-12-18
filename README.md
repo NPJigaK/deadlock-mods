@@ -6,6 +6,9 @@ Community-made mods for Valve's Deadlock. Select a mod for setup and build instr
 
 ## Modules
 
+Open a GitHub release and download the ZIP linked at the top of the notes
+to install that mod in Deadlock Mod Manager (DMM).
+
 | Mod | What it does | Download |
 | --- | --- | --- |
 | [Doom Projector](modules/doom-projector/README.md) | Play Freedoom Phase 1 on the Hideout projector with sound and music. | [GitHub 1.0.0](https://github.com/NPJigaK/deadlock-mods/releases/tag/doom-projector-v1.0.0) · [GameBanana](https://gamebanana.com/mods/745004) |
@@ -14,7 +17,7 @@ Community-made mods for Valve's Deadlock. Select a mod for setup and build instr
 
 ## Contributing
 
-Contributions to existing mods are welcome. [How to contribute](CONTRIBUTING.md).
+Contributions to existing mods are welcome. [How to contribute](CONTRIBUTING.md) · [Development guide](DEVELOPMENT.md)
 
 [License and terms](LICENSE.md) · [Design decisions](adrs/README.md) · [Agent guide](AGENTS.md) · [Review guide](.agents/skills/diff-review/SKILL.md)
 

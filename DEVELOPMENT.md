@@ -32,6 +32,41 @@ Publish only reviewed examples and summaries. See the
 4. Update the root README's module list and any shared configuration affected by the module. Run the module's checks and the checks for any affected dependents.
 5. Record any lasting architectural decision in [adrs/](adrs/) and link it from the module README.
 
+## GitHub releases
+
+Release each mod independently. Use `<module>-v<version>` for the tag and
+the mod's display name and version for the title. Mark betas as prereleases.
+Link the mod's own release page from both the [catalog](README.md#modules)
+and its README. A repository-wide “Latest” link can lead to a different mod.
+
+### Write for players
+
+Start with a direct link to the ZIP for Deadlock Mod Manager (DMM).
+Give the most important reason to install or update in the next sentence.
+Choose the rest according to what players need to decide.
+
+| Release | Lead with | Example |
+| --- | --- | --- |
+| First release | What the mod does, where to find it and the first action to take | [Doom Projector](https://github.com/NPJigaK/deadlock-mods/releases/tag/doom-projector-v1.0.0) |
+| Update | What changed since the previous version of this mod, who is affected and any action required | [Tinfoil Hats for Everyone](https://github.com/NPJigaK/deadlock-mods/releases/tag/tinfoil-hat-v1.1.0) |
+| Beta | Setup cost, requirements, limits and a workaround or feedback link | [Build Translator](https://github.com/NPJigaK/deadlock-mods/releases/tag/build-translator-v0.2.0-beta) |
+
+Group related changes. Give each player-visible effect one short bullet.
+For a fix, describe the symptom and when it occurred. Call out removals,
+incompatible mods and changes to saved data before the install steps.
+Skip empty sections, internal refactors and unrelated commits.
+
+Distinguish the game build used for packaging from versions tested in game.
+Keep the first useful action in the notes and link to the tagged guide for
+full controls, troubleshooting and credits. Keep the ZIP's SHA-256 in a
+collapsed section. Check the [package contents](AGENTS.md#sensitive-information-in-commits-and-uploads)
+before upload, then verify the public links, filename, size and digest.
+
+Examples from other projects include [SMAPI's game requirements](https://github.com/Pathoschild/SMAPI/releases/tag/4.1.0),
+[BepInEx's upgrade advice](https://github.com/BepInEx/BepInEx/releases/tag/v6.0.0-pre.2)
+and [Tauri's regression notes](https://github.com/tauri-apps/tauri/releases/tag/tauri-v2.3.1).
+See [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) for change categories.
+
 ## Module README example
 
 Copy the example into `modules/<name>/README.md` and replace the example details with the module's actual paths, commands, and constraints.
