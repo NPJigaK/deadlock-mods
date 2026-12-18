@@ -411,8 +411,7 @@ response, checks offline reload and exercises replacement of a stale
 translation. No real player text or model download is needed. Run
 `node distribution/runtime/verify-static.mjs <staged-engine-directory>`
 after installing the [browser test dependencies](../evaluation/webgpu/README.md).
-The beta 11 Hideout run below used this engine. A live post-merge
-dictionary check is still pending.
+The beta 11 Hideout run below used this engine.
 
 ## Beta 11 checks
 
@@ -453,3 +452,7 @@ replaced controls and a match transition during recovery. A relisted
 preview without an independent row ID can only reuse exact in-memory
 matches for visible text. It cannot start new work or claim item notes.
 Changing the target or dictionary invalidates those cached results.
+
+After dictionary revision 2 reached main, the same beta 11 VPK picked up
+the new Japanese translation in the Hideout. The verified model was reused.
+Version 0.2.0-beta bundles revision 2 as its fallback dictionary.

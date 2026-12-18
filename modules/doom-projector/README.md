@@ -8,7 +8,7 @@ Play Freedoom Phase 1 on the projector screen in Deadlock's Hideout. The Deadloc
 
 ## Install and play
 
-[Download Doom Projector on GameBanana](https://gamebanana.com/mods/745004).
+[Download 1.0.0 on GitHub](https://github.com/NPJigaK/deadlock-mods/releases/tag/doom-projector-v1.0.0) · [GameBanana](https://gamebanana.com/mods/745004)
 
 1. In DMM, open **Mods Library → Add mods → Add Local Mod** and select `doom-projector.zip`.
 2. Enable **Doom Projector** and select **Launch modded**.

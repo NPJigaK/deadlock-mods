@@ -19,7 +19,7 @@ from hud.assemble import source, SCRIPTS, UI_LOCALES
 from official_index import build_index, load_aliases
 from verify_site import ASSETS as SITE_FILES, check_stage, validate_origin, verify_site
 
-VERSION = "0.1.0-beta.11"
+VERSION = "0.2.0-beta"
 PREVIEW = "https://build-translator.invalid"
 SCRIPT = Path("panorama/scripts/build_translator.vjs_c")
 VPK = "build_translator_dir.vpk"
